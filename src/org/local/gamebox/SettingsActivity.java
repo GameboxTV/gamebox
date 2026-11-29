@@ -228,7 +228,7 @@ public class SettingsActivity extends BaseActivity {
                             detail.append(p.label).append(' ').append(feed.games(p).size());
                         }
                         final String text = "目录正常：" + feed.size() + " 个游戏（" + detail + "）"
-                                + (feed.updatedAt() == null ? "" : " · " + feed.updatedAt().substring(0, 10));
+                                + (feed.updatedAt() == null ? "" : " · " + day(feed.updatedAt()));
                         runOnUiThread(new Runnable() { @Override public void run() {
                             Notify.success(text);
                         }});
@@ -240,6 +240,11 @@ public class SettingsActivity extends BaseActivity {
                 }}).start();
             }
         });
+    }
+
+    /** "2026-11-29T17:32:48Z" → "2026-11-29"；不合格式就原样给。 */
+    private static String day(String iso) {
+        return iso.length() >= 10 ? iso.substring(0, 10) : iso;
     }
 
     private void buildProviders() {
