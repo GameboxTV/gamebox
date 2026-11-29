@@ -11,10 +11,10 @@
 `assets/feed/<平台>.{names,games}.json.gz`），切分只为按需读，语义是同一份。
 
 **内置 feed（bundled feed）** —— 随 APK 打包的那一份，id `gamebox-official`。
-当前是 App 唯一读的 feed。
+它**不是特例**：它是订阅源列表里的默认项，可以被 URL 源顶掉，也可以切回来。
 
-**订阅（subscription）** —— 将来如果有，就是「一份 feed 从 URL 来」，
-**单份、整份生效、不合并**（ADR-0010）。换订阅＝整份替换。
+**订阅源（source）** —— 一份 feed 的出处：内置那条，或者某个 URL。
+列表里可以有多条，**同时生效只有一条（当前源）**；单份、整份生效、不合并（ADR-0010）。
 
 **规范名（canonical name）** —— No-Intro / FBNeo 的原始命名，含地区/版本标签，
 不含扩展名：`Snow Bros. (Japan)`、`mslug`。**它就是身份的第二半**，不剥标签、不改写。
