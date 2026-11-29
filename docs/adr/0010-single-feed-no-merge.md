@@ -49,6 +49,30 @@
 去掉「多份同时生效」这个前提，上面四个问题全部消失。这正是「一个 feed 就是唯一真源」
 的本意 —— 它不是「内置那份」的特权，而是「任何一份」的性质。
 
+## 订阅长什么样（一句话）
+
+**订阅 = 把这一组文件换掉。**
+
+一份 feed 就是「一个清单 + 每个平台两份」，清单里已经写清了每个文件在哪
+（`platforms[].names` / `platforms[].games`）。所以发布者要做的只有两件：
+
+1. 把这 9 个文件放到任意静态托管上；
+2. 清单里写它们的**绝对地址** —— 生成器一条命令就行：
+   `python3 tools/gen-feed.py --base https://user.github.io/gamebox-feed`
+
+```json
+"platforms": [
+  { "id": "FC", "count": 2544,
+    "names": "https://user.github.io/gamebox-feed/feed/FC.names.json.gz",
+    "games": "https://user.github.io/gamebox-feed/feed/FC.games.json.gz" }
+]
+```
+
+随包那一份用的是**相对路径**（`feed/FC.names.json.gz`，从 assets 读）；
+订阅那一份是绝对 URL（从网上读）。除此之外没有任何区别：
+同样的 `schema`、同样的 `count` 校验、同样的解析代码、同样的缓存。
+「换订阅」= 换掉当前源那一组文件，本地的封面/游戏文件一律不动。
+
 ## 后果
 
 * `docs/feed.md` 不再有「多 feed 合并」这一节。

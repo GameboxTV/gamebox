@@ -322,6 +322,9 @@ def main():
     argv = sys.argv[1:]
     full = "--full" in argv
     out = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(ROOT, "assets")
+    # 发布到网站上时给个基地址：清单里的分片位置就写成绝对 URL（随包时是相对路径）。
+    # 订阅就是这么简单 —— 同样的文件放到别处，清单里写清在哪。
+    base = argv[argv.index("--base") + 1].rstrip("/") if "--base" in argv else None
 
     games = []
     for p in ("FC", "SFC", "MD"):
@@ -402,9 +405,11 @@ def main():
                 open(os.path.join(feeddir, "%s.%s.json" % (p, kind)), "wb").write(raw)
             total_raw += len(raw)
             total_gz += len(gz)
+        names_rel = "feed/%s.names.json.gz" % p
+        games_rel = "feed/%s.games.json.gz" % p
         platforms.append({"id": p, "count": len(sub),
-                          "names": "feed/%s.names.json.gz" % p,
-                          "games": "feed/%s.games.json.gz" % p})
+                          "names": base + "/" + names_rel if base else names_rel,
+                          "games": base + "/" + games_rel if base else games_rel})
 
     manifest = {
         "feed": {
@@ -415,6 +420,7 @@ def main():
             "generator": "gen-feed@4",
             "filter": "none" if full else "official",
             "count": len(picked),
+            "base": base,
             "origins": {
                 "rom": urllib.parse.urlsplit(next(g["files"][0]["urls"][0] for g in picked)).scheme
                        + "://" + urllib.parse.urlsplit(next(g["files"][0]["urls"][0] for g in picked)).netloc,
