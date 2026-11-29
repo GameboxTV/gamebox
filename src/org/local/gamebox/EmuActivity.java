@@ -1,10 +1,11 @@
 package org.local.gamebox;
 
+import org.local.gamebox.core.CoreSession;
+import org.local.gamebox.core.Cores;
 import org.local.gamebox.ui.Icons;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
+import android.content.Intent;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.util.Log;
@@ -13,8 +14,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Window;
 import android.view.WindowManager;
-
-import com.xiaoji.emu.BaseVrActivity;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -26,36 +25,34 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /**
- * Emulation activity. Runs in process ":emu" (see manifest) because all
- * XiaoJi core libs export the same Java_com_xiaoji_emu_BaseVrActivity_*
- * symbols — one core per process, kill the process to unload.
+ * 模拟器界面。跑在 :emu 进程（见 manifest）—— 所有小鸡核心导出同一批
+ * Java_com_xiaoji_emu_BaseVrActivity_* 符号，一个进程只能载一个核，退出就杀进程。
  *
- * Contract (reverse engineered from XiaoJi TV v1.1.8):
- *  - GLSurfaceView with DEFAULT EGL config (RGB565, GLES1 fixed-function Java side)
- *  - on GL thread: startGame(emuType, romPath) once, then runFrame(0) per frame;
- *    the core renders into its own GL texture, getTextureId() returns it.
- *  - Audio is handled natively by the core (OpenSL ES).
- *  - Input: putKey(player, androidKeyCode, 1|0). Standard codes:
- *    DPAD 19-22, A=96 B=97 X=99 Y=100, L1=102 R1=103 L2=104 R2=105,
- *    SELECT=109 START=108.
- *  - Saves: saveState(slot)/loadState(slot); menu via BACK or SELECT+START.
+ * 这里只做三件事：把按键翻译成「玩家 + 原始码」交给内核、管菜单、铺一块 GL 画布。
+ * 内核之间的差异（载哪个 so、认什么键、帧缓冲什么形状、怎么存档）都在
+ * {@link CoreSession} 的两个 adapter 里。
+ *
+ * GL 约定：
+ *  - GLSurfaceView + 默认 EGL 配置（RGB565），Java 侧用 GLES1 固定管线
+ *  - 每帧：内核跑一帧 → 拿它渲染好的纹理 → 按比例居中画一个带纹理的四边形
+ *  - 音频由内核自己出（OpenSL ES）
  */
 public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     private static final String TAG = "gamebox";
 
     private String emuType = "FC";
     private String romPath;
-    private boolean arcade = false;
-    private boolean arcadeVertical = false;
+    private CoreSession session;
     private GLSurfaceView view;
     private EmuRenderer renderer;
     private volatile boolean coreReady = false;
     private boolean menuShowing = false;
     private boolean selectDown = false, startDown = false;
+    private boolean logInput = false;
 
-    // deviceId -> player index (0=1P, 1=2P, ...), first-seen gets lowest slot
+    // deviceId -> player index（0=1P, 1=2P, ...），先到先得
     private final HashMap<Integer, Integer> devicePlayer = new HashMap<>();
-    // deviceId -> pressed dpad bitmask from analog sticks (UP=1 DOWN=2 LEFT=4 RIGHT=8)
+    // deviceId -> 摇杆推出来的方向位（UP=1 DOWN=2 LEFT=4 RIGHT=8）
     private final HashMap<Integer, Integer> stickState = new HashMap<>();
 
     @Override
@@ -66,31 +63,21 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        if (getIntent() != null) {
-            String e = getIntent().getStringExtra("emu");
-            String r = getIntent().getStringExtra("rom");
+        Intent intent = getIntent();
+        if (intent != null) {
+            String e = intent.getStringExtra("emu");
+            String r = intent.getStringExtra("rom");
             if (e != null) emuType = e;
             if (r != null) romPath = r;
         }
-        if (romPath == null) { finish(); return; }
-        logInput = getIntent().getBooleanExtra("loginput", false);
-        dirMode = getSharedPreferences("gamebox", 0).getInt("arcadeDirMode", 0);
-        Log.i(TAG, "emu=" + emuType + " rom=" + romPath);
-        Platform platform = Platform.of(emuType);
-        arcade = platform != null && platform.arcade;
-
-        if (arcade) {
-            // bridge 会 dlopen app lib 目录里的 libfba.so；BIOS zip 必须紧挨着 rom
-            // （fbaInit 的 dir 就是搜索根）
-            System.loadLibrary("arcadebridge");
-            Log.i(TAG, "loaded libarcadebridge");
-            ensureArcadeBios(new java.io.File(romPath).getParentFile());
-        } else {
-            // 认不出来的平台名交给 nesmain 兜底（和以前一样）
-            String lib = (platform != null && platform.coreLib() != null) ? platform.coreLib() : "nesmain";
-            System.loadLibrary(lib);
-            Log.i(TAG, "loaded lib" + lib);
+        if (romPath == null) {
+            finish();
+            return;
         }
+        logInput = intent.getBooleanExtra("loginput", false);
+        Log.i(TAG, "emu=" + emuType + " rom=" + romPath);
+
+        session = Cores.create(getApplicationContext(), Platform.of(emuType), romPath, intent);
 
         view = new GLSurfaceView(this);
         view.setKeepScreenOn(true);
@@ -102,195 +89,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         setContentView(view);
     }
 
-    // ---- key mapping ----
-
-    /** 把随包的 BIOS 拷到 rom 旁边（缺的跳过）。名单来自 Platform。 */
-    private void ensureArcadeBios(java.io.File romDir) {
-        if (romDir == null) return;
-        for (String base : Platform.ARCADE.biosNames()) {
-            String name = base + ".zip";
-            java.io.File dest = new java.io.File(romDir, name);
-            if (dest.exists()) continue;
-            java.io.InputStream in = null;
-            java.io.FileOutputStream out = null;
-            try {
-                in = getAssets().open("bios/" + name);
-                out = new java.io.FileOutputStream(dest);
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                Log.i(TAG, "installed bios " + name);
-            } catch (java.io.FileNotFoundException e) {
-                // 这个 BIOS 没随包带（只带了 neogeo / pgm），用不到就算了
-                dest.delete();
-            } catch (Exception e) {
-                Log.w(TAG, "bios " + name + " not installed: " + e);
-                dest.delete();
-            } finally {
-                try { if (in != null) in.close(); } catch (Exception ignored) {}
-                try { if (out != null) out.close(); } catch (Exception ignored) {}
-            }
-        }
-    }
-
-    // ---- arcade input: per-player 32-bit mask (AppConfig.keyMapValue order) ----
-    //
-    // The bundled pad reports generic KEYCODE_BUTTON_1..8 (188..195) rather than
-    // BUTTON_A/B/X/Y, and XiaoJi's own arcade keymap (AppConfig.fbaDefaultKeymap)
-    // pairs them as 191=A 190=B 188=C 189=D — so arcade input must be mapped from
-    // the RAW code, not through translateLegacy() (which exists for the console
-    // cores and would scramble the face buttons).
-    // Standard gamepad codes stay supported for other pads.
-
-    private final int[] padMask = new int[4];
-    private boolean logInput = false;
-
-    // Vertical boards: FBA stores the frame rotated 90°, and the game's own
-    // direction inputs live in that rotated frame — so pressing "up" on an
-    // upright portrait picture scrolls sideways. XiaoJi ships two keymaps for
-    // exactly this (AppConfig.keyMapValue vs keyMapValueRot); ours defaults to
-    // "auto" and can be flipped live from the in-game menu because the sign
-    // depends on which way a given board's artwork was rotated.
-    //   0 = auto (rotate when the driver is vertical)
-    //   1 = never rotate
-    //   2 = always rotate the other way
-    private int dirMode = 0;
-
-    private static final int BIT_UP = 1 << 0, BIT_DOWN = 1 << 1,
-            BIT_LEFT = 1 << 2, BIT_RIGHT = 1 << 3,
-            BIT_COIN = 1 << 4, BIT_START = 1 << 5;
-
-    /** Bit for a raw key code, or 0 when the key is not a game input. */
-    private static int arcadeBitFor(int code) {
-        switch (code) {
-            // bundled pad: generic buttons, XiaoJi arcade order
-            case 191: return 1 << 6;   // A
-            case 190: return 1 << 7;   // B
-            case 188: return 1 << 8;   // C
-            case 189: return 1 << 9;   // D
-            case 193: return 1 << 10;  // E
-            case 195: return 1 << 11;  // F
-            case 196: return BIT_COIN;
-            case 197: return BIT_START;
-            case 192: return 1 << 10;  // L1 -> E
-            case 194: return 1 << 11;  // L2 -> F
-            // standard gamepad
-            case KeyEvent.KEYCODE_BUTTON_A: return 1 << 6;
-            case KeyEvent.KEYCODE_BUTTON_B: return 1 << 7;
-            case KeyEvent.KEYCODE_BUTTON_X: return 1 << 8;
-            case KeyEvent.KEYCODE_BUTTON_Y: return 1 << 9;
-            case KeyEvent.KEYCODE_BUTTON_L1: return 1 << 10;
-            case KeyEvent.KEYCODE_BUTTON_R1: return 1 << 11;
-            case KeyEvent.KEYCODE_BUTTON_SELECT: return BIT_COIN;
-            case KeyEvent.KEYCODE_BUTTON_START:
-            case KeyEvent.KEYCODE_ENTER: return BIT_START;
-            // directions (dpad keys and stick-derived codes)
-            case KeyEvent.KEYCODE_DPAD_UP: return BIT_UP;
-            case KeyEvent.KEYCODE_DPAD_DOWN: return BIT_DOWN;
-            case KeyEvent.KEYCODE_DPAD_LEFT: return BIT_LEFT;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return BIT_RIGHT;
-            default: return 0;
-        }
-    }
-
-    /** Rotate a direction bit by 90° (physical -> game axes). */
-    private int rotateDir(int bit) {
-        switch (bit) {
-            case BIT_UP:    return BIT_RIGHT;
-            case BIT_RIGHT: return BIT_DOWN;
-            case BIT_DOWN:  return BIT_LEFT;
-            case BIT_LEFT:  return BIT_UP;
-            default:        return bit;
-        }
-    }
-
-    private int rotateDirReverse(int bit) {
-        switch (bit) {
-            case BIT_UP:    return BIT_LEFT;
-            case BIT_LEFT:  return BIT_DOWN;
-            case BIT_DOWN:  return BIT_RIGHT;
-            case BIT_RIGHT: return BIT_UP;
-            default:        return bit;
-        }
-    }
-
-    private boolean dirRotated() {
-        if (dirMode == 1) return false;
-        if (dirMode == 2) return true;
-        return arcadeVertical;   // auto
-    }
-
-    /** @return true when the event was an arcade input and was consumed. */
-    private boolean arcadeKey(int player, int code, boolean down) {
-        int bit = arcadeBitFor(code);
-        if (bit == 0 || player < 0 || player > 3) return false;
-        if ((bit & (BIT_UP | BIT_DOWN | BIT_LEFT | BIT_RIGHT)) != 0) {
-            if (dirRotated()) bit = (dirMode == 2) ? rotateDirReverse(bit) : rotateDir(bit);
-        }
-        if (logInput) Log.i(TAG, "arcade key " + code + " -> bit 0x"
-                + Integer.toHexString(bit) + (down ? " down" : " up"));
-        if (down) padMask[player] |= bit; else padMask[player] &= ~bit;
-        ArcadeBridge.nativeSetKey(player, padMask[player]);
-        return true;
-    }
-
-    private void putKey(int player, int mapped, int down) {
-        if (arcade) arcadeKey(player, mapped, down != 0);
-        else BaseVrActivity.putKey(player, mapped, down);
-    }
-
-    private String statePath() {
-        return romPath + ".state0";
-    }
-
-    private static int translateLegacy(int code) {
-        switch (code) {
-            case 190: return 96;  // A
-            case 189: return 97;  // B
-            case 191: return 99;  // X
-            case 188: return 100; // Y
-            case 192: return 102; // L1
-            case 193: return 103; // R1
-            case 194: return 104; // L2
-            case 195: return 105; // R2
-            case 197: return 108; // START
-            case 196: return 109; // SELECT
-            default:  return code;
-        }
-    }
-
-    /** Return what the core expects; 0 = not a game key. */
-    private static int mapKey(int rawCode) {
-        switch (translateLegacy(rawCode)) {
-            case KeyEvent.KEYCODE_DPAD_UP:    return 19;
-            case KeyEvent.KEYCODE_DPAD_DOWN:  return 20;
-            case KeyEvent.KEYCODE_DPAD_LEFT:  return 21;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return 22;
-            case KeyEvent.KEYCODE_BUTTON_A:   return 96;
-            case KeyEvent.KEYCODE_BUTTON_B:   return 97;
-            case KeyEvent.KEYCODE_BUTTON_X:   return 99;
-            case KeyEvent.KEYCODE_BUTTON_Y:   return 100;
-            case KeyEvent.KEYCODE_BUTTON_L1:  return 102;
-            case KeyEvent.KEYCODE_BUTTON_R1:  return 103;
-            case KeyEvent.KEYCODE_BUTTON_L2:  return 104;
-            case KeyEvent.KEYCODE_BUTTON_R2:  return 105;
-            case KeyEvent.KEYCODE_BUTTON_START:
-            case KeyEvent.KEYCODE_ENTER:      return 108; // START
-            case KeyEvent.KEYCODE_BUTTON_SELECT:
-            case KeyEvent.KEYCODE_MENU:       return 109; // SELECT
-            default:                          return 0;
-        }
-    }
-
-    private int playerFor(int deviceId) {
-        Integer p = devicePlayer.get(deviceId);
-        if (p == null) {
-            p = devicePlayer.size();
-            devicePlayer.put(deviceId, p);
-            Log.i(TAG, "input device " + deviceId + " assigned to player " + (p + 1));
-        }
-        return p;
-    }
+    // ---- 按键：翻译成「玩家 + 原始码」，内核自己认 ----
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent ev) {
@@ -300,48 +99,41 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         }
         int code = ev.getKeyCode();
         boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
-        // while the in-game menu is open, don't feed the core or re-open the menu
-        if (menuShowing) return true;
+
+        if (menuShowing) return true;   // 菜单开着就别喂内核，也别再开菜单
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (!down) showMenu();
             return true;
         }
         if (!coreReady) return true;
-        if (arcade) {
-            // raw-code path: the pad's 188..195 must not go through translateLegacy
-            if (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == 196) selectDown = down;
-            if (code == KeyEvent.KEYCODE_BUTTON_START || code == 197 || code == KeyEvent.KEYCODE_ENTER) startDown = down;
-            if (down && selectDown && startDown) {
-                selectDown = startDown = false;
-                showMenu();
-                return true;
-            }
-            if (logInput) Log.i(TAG, "rawkey code=" + code + " action=" + ev.getAction()
-                    + " dev=" + ev.getDeviceId() + " src=0x" + Integer.toHexString(ev.getSource()));
-            if (arcadeKey(playerFor(ev.getDeviceId()), code, down)) return true;
-            return super.dispatchKeyEvent(ev);
-        }
-        int mapped = mapKey(code);
-        if (mapped == 0) return super.dispatchKeyEvent(ev);
 
-        // SELECT+START combo opens menu
-        if (mapped == 109) selectDown = down;
-        if (mapped == 108) startDown = down;
+        // SELECT+START 开菜单。这套手柄发的是 196/197，标准手柄是 BUTTON_SELECT/START
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == 196) selectDown = down;
+        if (code == KeyEvent.KEYCODE_BUTTON_START || code == 197 || code == KeyEvent.KEYCODE_ENTER) {
+            startDown = down;
+        }
         if (down && selectDown && startDown) {
-            selectDown = startDown = false;
+            selectDown = false;
+            startDown = false;
             showMenu();
             return true;
         }
-        putKey(playerFor(ev.getDeviceId()), mapped, down ? 1 : 0);
+
+        if (logInput) {
+            Log.i(TAG, "rawkey code=" + code + " action=" + ev.getAction()
+                    + " dev=" + ev.getDeviceId() + " src=0x" + Integer.toHexString(ev.getSource()));
+        }
+        if (!session.key(playerFor(ev.getDeviceId()), code, down)) return super.dispatchKeyEvent(ev);
         return true;
     }
 
-    // ---- analog stick -> digital dpad (XiaoJi EmuJoystick equivalent) ----
-
-    // press/release thresholds differ so a stick resting near the edge does not
-    // oscillate, and diagonals are easier to reach than with a single 0.5 cut
+    // ---- 摇杆 → 方向键 ----
+    //
+    // 按下和松开的阈值不一样，免得摇杆停在边缘时来回抖；
+    // 斜方向比单阈值 0.5 更好按。
     private static final float STICK_PRESS = 0.45f;
     private static final float STICK_RELEASE = 0.30f;
+    private static final int[] STICK_CODES = {19, 20, 21, 22};   // UP DOWN LEFT RIGHT
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent ev) {
@@ -350,6 +142,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
             return super.onGenericMotionEvent(ev);
         }
         if (!coreReady || menuShowing) return true;
+
         float x = ev.getAxisValue(MotionEvent.AXIS_HAT_X);
         float y = ev.getAxisValue(MotionEvent.AXIS_HAT_Y);
         if (Math.abs(x) < 0.01f && Math.abs(y) < 0.01f) {
@@ -366,82 +159,85 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         bits |= axisToBit(x, -1, (old & 4) != 0) ? 4 : 0;   // LEFT
         bits |= axisToBit(x, +1, (old & 8) != 0) ? 8 : 0;   // RIGHT
         if (logInput && bits != old) {
-            float hx = ev.getAxisValue(MotionEvent.AXIS_HAT_X);
-            float hy = ev.getAxisValue(MotionEvent.AXIS_HAT_Y);
             Log.i(TAG, "stick bits " + old + " -> " + bits + "  X=" + x + " Y=" + y
-                    + " HAT=" + hx + "," + hy + " dev=" + dev);
+                    + " HAT=" + ev.getAxisValue(MotionEvent.AXIS_HAT_X)
+                    + "," + ev.getAxisValue(MotionEvent.AXIS_HAT_Y) + " dev=" + dev);
         }
         if (bits != old) {
             stickState.put(dev, bits);
             int player = playerFor(dev);
-            int[] codes = {19, 20, 21, 22}; // UP DOWN LEFT RIGHT
             for (int i = 0; i < 4; i++) {
                 int b = 1 << i;
                 if ((bits & b) != (old & b)) {
-                    putKey(player, codes[i], (bits & b) != 0 ? 1 : 0);
+                    session.key(player, STICK_CODES[i], (bits & b) != 0);
                 }
             }
         }
         return true;
     }
 
-    /** Hysteresis: latch at STICK_PRESS, drop only below STICK_RELEASE. */
     private static boolean axisToBit(float v, int sign, boolean wasOn) {
         float t = wasOn ? STICK_RELEASE : STICK_PRESS;
         return sign > 0 ? v > t : v < -t;
     }
 
-    // ---- in-game menu ----
+    private int playerFor(int deviceId) {
+        Integer p = devicePlayer.get(deviceId);
+        if (p == null) {
+            p = devicePlayer.size();
+            devicePlayer.put(deviceId, p);
+            Log.i(TAG, "input device " + deviceId + " assigned to player " + (p + 1));
+        }
+        return p;
+    }
 
-    private static final String[] DIR_MODE_LABELS = {"自动", "不旋转", "反向旋转"};
+    // ---- 游戏内菜单 ----
+
+    private static final int DIR_INDEX = 4;
 
     private void showMenu() {
         if (menuShowing) return;
         menuShowing = true;
         renderer.paused = true;
-        if (coreReady && !arcade) BaseVrActivity.pauseEmu(1);
+        if (coreReady) session.pause(true);
+
         java.util.ArrayList<org.local.gamebox.ui.ActionMenu.Item> items = new java.util.ArrayList<>();
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.PLAY_ARROW, "继续游戏"));
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.SAVE, "保存进度"));
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.RESTORE, "读取进度"));
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.REFRESH, "重新开始"));
-        if (arcade) items.add(new org.local.gamebox.ui.ActionMenu.Item(
-                Icons.TUNE, "方向：" + DIR_MODE_LABELS[dirMode]));
+        final String dirLabel = session.directionModeLabel();
+        if (dirLabel != null) {
+            items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.TUNE, dirLabel));
+        }
         final int exitIndex = items.size();
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.LOGOUT, "退出游戏").danger());
+
         org.local.gamebox.ui.ActionMenu.show(this, "游戏菜单",
                 items.toArray(new org.local.gamebox.ui.ActionMenu.Item[0]),
                 new org.local.gamebox.ui.ActionMenu.OnPick() {
             @Override public void onPick(int i) {
-                if (i == exitIndex) { exitGame(); return; }
-                if (arcade && i == 4) {
-                    dirMode = (dirMode + 1) % 3;
-                    getSharedPreferences("gamebox", 0).edit().putInt("arcadeDirMode", dirMode).commit();
-                    org.local.gamebox.ui.Notify.info("方向：" + DIR_MODE_LABELS[dirMode]
-                            + (arcadeVertical ? "（竖屏游戏）" : "（横屏游戏不受影响）"));
+                if (i == exitIndex) {
+                    exitGame();
+                    return;
+                }
+                if (dirLabel != null && i == DIR_INDEX) {
+                    org.local.gamebox.ui.Notify.info(session.cycleDirectionMode());
                     resumeGame();
                     return;
                 }
                 if (coreReady) {
                     switch (i) {
                         case 1:
-                            if (arcade) ArcadeBridge.nativeSaveState(statePath());
-                            else BaseVrActivity.saveState(0);
+                            session.saveState();
                             org.local.gamebox.ui.Notify.success("进度已保存");
                             break;
                         case 2:
-                            if (arcade) ArcadeBridge.nativeLoadState(statePath());
-                            else BaseVrActivity.loadState(0);
+                            session.loadState();
                             org.local.gamebox.ui.Notify.success("进度已读取");
                             break;
                         case 3:
-                            if (arcade) {
-                                // no fbaReset export; restart = unload + load
-                                ArcadeBridge.nativeUnload();
-                                ArcadeBridge.nativeLoadRom(romPath);
-                            } else {
-                                BaseVrActivity.resetGame();
-                            }
+                            session.restart();
                             org.local.gamebox.ui.Notify.info("游戏已重新开始");
                             break;
                     }
@@ -455,7 +251,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
 
     private void resumeGame() {
         menuShowing = false;
-        if (coreReady && !arcade) BaseVrActivity.pauseEmu(0);
+        if (coreReady) session.pause(false);
         renderer.paused = false;
     }
 
@@ -464,8 +260,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         coreReady = false;
         if (wasReady) {
             try {
-                if (arcade) ArcadeBridge.nativeUnload();
-                else BaseVrActivity.exitGame();
+                session.unload();
             } catch (Throwable ignored) {}
         }
         finish();
@@ -492,9 +287,8 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     }
 
     /**
-     * One core per process: once a core has been initialised the process must
-     * not be reused for another game (the core keeps global state and would
-     * SIGSEGV on a second startGame). Leaving the game unloads it.
+     * 一个进程只伺候一个内核：内核起来之后不能再换游戏（核心留着全局状态，
+     * 第二次 startGame 会 SIGSEGV）。所以离开界面就等于卸载。
      */
     @Override
     protected void onStop() {
@@ -504,14 +298,13 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         }
     }
 
+    // ---- 画面 ----
+
     private class EmuRenderer implements GLSurfaceView.Renderer {
         volatile boolean paused = false;
         private boolean started = false;
         private boolean vertexInit = false;
         private int surfaceW, surfaceH;
-        private int dumpAtFrame = getIntent().getBooleanExtra("dumpframe", false) ? 240 : 0;
-        { if (dumpAtFrame > 0) ArcadeBridge.nativeSetDebug(1); }
-        private int framesSinceDump = 0;
         private long fpsT0 = 0;
         private int fpsFrames = 0;
         private FloatBuffer vtx, tex;
@@ -546,37 +339,17 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
             vertexInit = false;
         }
 
+        /** 按比例居中铺一个四边形：宽了加左右黑边，高了加上下黑边。 */
         private void initVertexes() {
-            int gw, gh;
-            boolean vertical = false, flipped = false;
-            if (arcade) {
-                gw = ArcadeBridge.nativeGetWidth();
-                gh = ArcadeBridge.nativeGetHeight();
-                // BurnDrvGetFlags(): bit2 = ORIENTATION_VERTICAL, bit1 = _FLIPPED.
-                // Vertical boards come out of FBA already rotated 90° CW inside
-                // a landscape-sized buffer (verified against a raw frame dump of
-                // 1942: 256x224 holding an upright 224x256 picture), so the
-                // renderer has to rotate the sampling back.
-                int flags = ArcadeBridge.nativeFlags();
-                vertical = (flags & 4) != 0;
-                arcadeVertical = vertical;
-                flipped = (flags & 2) != 0;
-                Log.i(TAG, "arcade flags 0x" + Integer.toHexString(flags)
-                        + " src " + gw + "x" + gh + (vertical ? " vertical" : "")
-                        + (flipped ? " flipped" : ""));
-                if (vertical) { int t = gw; gw = gh; gh = t; }   // display is portrait
-            } else {
-                gw = BaseVrActivity.getWidth();
-                gh = BaseVrActivity.getHeight();
-            }
-            Log.i(TAG, "core framebuffer " + gw + "x" + gh);
+            int gw = session.displayWidth();
+            int gh = session.displayHeight();
             if (gw <= 0 || gh <= 0) { gw = 4; gh = 3; }
+            Log.i(TAG, "core framebuffer " + gw + "x" + gh);
 
             vtx = ByteBuffer.allocateDirect(48).order(ByteOrder.nativeOrder()).asFloatBuffer();
             tex = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
             idx = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asShortBuffer();
 
-            // aspect-correct: pillarbox or letterbox, centered
             float fitW = surfaceH * (float) gw / gh;
             float fitH = surfaceH;
             if (fitW > surfaceW) {
@@ -588,26 +361,11 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
             float y0 = (surfaceH - fitH) / 2f;
             float y1 = y0 + fitH;
             vtx.put(new float[]{x1, y0, 0, x1, y1, 0, x0, y0, 0, x0, y1, 0});
-            if (arcade) {
-                // bridge texture is a fixed 1024x512 RGB565 surface; u/v span the
-                // used sub-rect so a resolution change never reallocates it.
-                // vertices: 0=(x1,y0) 1=(x1,y1) 2=(x0,y0) 3=(x0,y1)
-                int sw = ArcadeBridge.nativeGetWidth();
-                int sh = ArcadeBridge.nativeGetHeight();
-                float su = sw / 1024f;
-                float sv = sh / 512f;
-                if (!vertical) {
-                    tex.put(new float[]{su, 0, su, sv, 0, 0, 0, sv});
-                } else if (!flipped) {
-                    // 90° CCW: screen x follows the source v axis, y follows -u
-                    tex.put(new float[]{su, sv, 0, sv, su, 0, 0, 0});
-                } else {
-                    // vertical + flipped board: 180° away from the above
-                    tex.put(new float[]{0, 0, su, 0, 0, sv, su, sv});
-                }
-            } else {
-                tex.put(new float[]{1, 0, 1, 1, 0, 0, 0, 1});
-            }
+
+            float[] uv = new float[8];
+            session.textureCoords(uv);
+            tex.put(uv);
+
             idx.put(new short[]{0, 1, 2, 3});
             vtx.position(0);
             tex.position(0);
@@ -618,66 +376,29 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         public void onDrawFrame(GL10 gl) {
             if (!started) {
                 started = true;
-                if (arcade) {
-                    String lib = getApplicationInfo().nativeLibraryDir + "/libfba.so";
-                    String dir = new java.io.File(romPath).getParent();
-                    int r = ArcadeBridge.nativeInit(lib, dir);
-                    int lr = r == 0 ? ArcadeBridge.nativeLoadRom(romPath) : -1;
-                    Log.i(TAG, "arcade nativeInit -> " + r + " loadRom -> " + lr);
-                    if (getIntent().getBooleanExtra("dumpinputs", false)) {
-                        Log.i(TAG, "inputs:" + ArcadeBridge.nativeDumpInputs().replace('\n', ' '));
-                    }
-                    if (getIntent().getBooleanExtra("noinputs", false)) {
-                        ArcadeBridge.nativeSetInputsEnabled(0);
-                        Log.i(TAG, "inputs disabled for this run");
-                    }
-                    if (getIntent().getBooleanExtra("dumproms", false)) {
-                        String roms = ArcadeBridge.nativeDumpRoms();
-                        if (roms != null) Log.i(TAG, "expected roms:\n" + roms);
-                    }
-                    if (r == 0 && lr == 0) {
-                        ArcadeBridge.nativeSetSound(1);
-                        coreReady = true;
-
-                    } else {
-                        coreReady = false;
-                        Log.e(TAG, "arcade init failed init=" + r + " rom=" + lr);
-                        org.local.gamebox.ui.Notify.error(
-                                "这个 ROM 与内核版本不匹配（loadRom=" + lr + "），换个源的游戏包试试");
-                    }
-                } else {
-                    int r = BaseVrActivity.startGame(emuType, romPath);
-                    Log.i(TAG, "startGame -> " + r);
-                    coreReady = true;
+                coreReady = session.start();
+                if (!coreReady) {
+                    org.local.gamebox.ui.Notify.error("这个 ROM 跑不起来，换个源的游戏包试试");
                 }
-                vertexInit = false; // re-read framebuffer size now that a rom is loaded
+                vertexInit = false;   // 内核起来了，重新读一次帧缓冲尺寸
             }
             if (!vertexInit) {
                 vertexInit = true;
                 initVertexes();
             }
-            if (!paused && coreReady) {
-                if (arcade) ArcadeBridge.nativeRunFrame(1);
-                else BaseVrActivity.runFrame(0);
-            }
-            // debug: dump the raw core frame once things are up and running
-            if (dumpAtFrame > 0 && ++framesSinceDump == dumpAtFrame) {
-                Log.i(TAG, "dumpFrame -> " + ArcadeBridge.nativeDumpFrame(
-                        "/mnt/sdcard/" + new java.io.File(romPath).getName() + ".raw"));
-                dumpAtFrame = 0;
-            }
-            // rolling fps report (frame budget on this box is ~16.7ms)
+            if (!paused && coreReady) session.runFrame();
+
+            // 滚动报 fps（这个盒子的帧预算约 16.7ms）
             fpsFrames++;
             long now = System.currentTimeMillis();
             if (fpsT0 == 0) fpsT0 = now;
             else if (now - fpsT0 >= 3000) {
-                Log.i(TAG, "fps " + (fpsFrames * 1000L / (now - fpsT0))
-                        + (paused ? " (paused)" : ""));
+                Log.i(TAG, "fps " + (fpsFrames * 1000L / (now - fpsT0)) + (paused ? " (paused)" : ""));
                 fpsT0 = now;
                 fpsFrames = 0;
             }
-            int texId = arcade ? ArcadeBridge.nativeUploadFrame()
-                               : BaseVrActivity.getTextureId();
+
+            int texId = session.textureId();
             gl.glBindTexture(GL10.GL_TEXTURE_2D, texId);
             gl.glVertexPointer(3, GL10.GL_FLOAT, 0, vtx);
             gl.glTexCoordPointer(2, GL10.GL_FLOAT, 0, tex);
