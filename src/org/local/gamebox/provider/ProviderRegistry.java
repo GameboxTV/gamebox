@@ -1,8 +1,5 @@
 package org.local.gamebox.provider;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * 内容源接线处：加一个来源只改这个类。
  *
@@ -11,23 +8,12 @@ import java.util.List;
  * ROM 来源和封面来源是两条 seam。
  */
 public class ProviderRegistry {
-    private static final List<RomSource> ROMS = new ArrayList<>();
-    private static final List<CoverSource> COVERS = new ArrayList<>();
-    private static final RomSource ROM;
-    private static final CoverSource COVER;
+    private static final RomSource ROM = new FeedRomSource();
+    private static final CoverSource COVER = new FeedCoverSource();
 
-    static {
-        FeedRomSource feed = new FeedRomSource();
-        FeedCoverSource covers = new FeedCoverSource();
-        ROMS.add(feed);
-        COVERS.add(covers);
-        ROM = feed;
-        COVER = covers;
-    }
-
-    public static List<RomSource> romSources() { return ROMS; }
-    public static List<CoverSource> coverSources() { return COVERS; }
-
+    /** ROM 来源：读当前内容源（内置或订阅）。 */
     public static RomSource rom() { return ROM; }
+
+    /** 封面来源：地址来自 feed 的 cover（ADR-0001 更正）。 */
     public static CoverSource cover() { return COVER; }
 }

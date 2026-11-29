@@ -4,14 +4,16 @@ import org.local.gamebox.ui.Icons;
 
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.content.Intent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.local.gamebox.feed.Feed;
-import org.local.gamebox.provider.CoverSource;
+import org.local.gamebox.feed.Source;
+
 import org.local.gamebox.provider.ProviderRegistry;
-import org.local.gamebox.provider.RomSource;
+
 import org.local.gamebox.scrape.Files;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
@@ -248,44 +250,45 @@ public class SettingsActivity extends BaseActivity {
         return iso.length() >= 10 ? iso.substring(0, 10) : iso;
     }
 
+    /**
+     * 内容源：一行。按 A 进「内容源」那一屏 —— 地址在手机上填（{@link SourceActivity}）。
+     *
+     * 以前这里是两行「ROM 目录 / 封面源」，各自探活。封面源现在由 feed 里的地址决定，
+     * 不再是用户可选的独立来源（ADR-0001 更正），所以并成一行。
+     */
     private void buildProviders() {
         group("内容源");
         LinearLayout box = rowsBox();
-        boolean first = true;
-        for (final RomSource p : ProviderRegistry.romSources()) {
-            if (!first) divider(box);
-            first = false;
-            providerRow(box, Icons.CLOUD_DOWNLOAD, p.label(), p);
-        }
-        for (final CoverSource p : ProviderRegistry.coverSources()) {
-            if (!first) divider(box);
-            first = false;
-            providerRow(box, Icons.IMAGE, p.label(), p);
-        }
-    }
-
-    /** 一个内容源一行：名字 + 当场探测的延迟。两种 seam 的 probe() 长得一样。 */
-    private void providerRow(LinearLayout box, String icon, String label, final Object source) {
-        final LinearLayout r = row(box, icon, label, "检测中…", null);
-        new Thread(new Runnable() { @Override public void run() {
-            String result;
-            try {
-                long ms = source instanceof RomSource
-                        ? ((RomSource) source).probe()
-                        : ((CoverSource) source).probe();
-                result = "正常 · " + ms + " ms";
-            } catch (Exception e) {
-                result = "不可用";
+        Feed.Manifest m = Feed.manifest();
+        String detail = m.error != null ? m.error
+                : (m.count + " 个游戏 · " + Source.label());
+        row(box, Icons.CLOUD_DOWNLOAD, "内容源", detail, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, SourceActivity.class));
             }
-            final String statusText = result;
-            runOnUiThread(new Runnable() { @Override public void run() {
-                TextView v = (TextView) r.getChildAt(2);
-                if (v != null) {
-                    v.setText(statusText);
-                    v.setTextColor(statusText.startsWith("正常") ? Theme.OK : Theme.DANGER);
-                }
-            }});
-        }}).start();
+        });
+        divider(box);
+        row(box, Icons.REFRESH, "重下当前内容源", Source.isRemote() ? "整份重下（约 570 KB）" : "随包，不需要重下",
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!Source.isRemote()) { Notify.info("内置目录随包，没有重下这回事"); return; }
+                        final String root = Source.root();
+                        Notify.info("开始重下…");
+                        new Thread(new Runnable() { @Override public void run() {
+                            try {
+                                final int n = Source.install(root, null);
+                                runOnUiThread(new Runnable() { @Override public void run() {
+                                    Notify.success("已更新：" + n + " 个游戏");
+                                    recreate();
+                                }});
+                            } catch (final Exception e) {
+                                runOnUiThread(new Runnable() { @Override public void run() {
+                                    Notify.error("重下失败：" + e.getMessage());
+                                }});
+                            }
+                        }}).start();
+                    }
+                });
     }
 
     private void buildStorage() {

@@ -1,0 +1,175 @@
+package org.local.gamebox;
+
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Handler;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.local.gamebox.feed.Feed;
+import org.local.gamebox.feed.Source;
+import org.local.gamebox.ui.BaseActivity;
+import org.local.gamebox.ui.HintBar;
+import org.local.gamebox.ui.Icons;
+import org.local.gamebox.ui.Qr;
+import org.local.gamebox.ui.SourceServer;
+import org.local.gamebox.ui.TopBar;
+import org.local.gamebox.ui.Ui;
+
+/**
+ * 内容源：电视上只看不填。
+ *
+ * 盒子只有遥控器，输 URL 是折磨，所以这屏只做两件事：显示当前的源、
+ * 显示「手机打开这个地址」（带二维码）。真正填地址在手机上（{@link SourceServer}）。
+ *
+ * 网页服务只在这屏显示期间开着，退出就关。
+ */
+public class SourceActivity extends BaseActivity {
+    private Theme theme;
+    private final Handler ui = new Handler();
+    private SourceServer server;
+    private TextView where, status, addr;
+    private ImageView qr;
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        theme = Theme.load(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Theme.BG1);
+        root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 内容源"),
+                new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        body.setPadding(Ui.dp(32), Ui.dp(12), Ui.dp(32), 0);
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        body.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView current = new TextView(this);
+        current.setTextSize(13);
+        current.setTextColor(Theme.TEXT3);
+        current.setText("当前内容源");
+        left.addView(current);
+
+        where = new TextView(this);
+        where.setTextSize(20);
+        where.setTextColor(Theme.TEXT);
+        where.getPaint().setFakeBoldText(true);
+        where.setPadding(0, Ui.dp(4), 0, Ui.dp(14));
+        left.addView(where);
+
+        TextView how = new TextView(this);
+        how.setTextSize(13);
+        how.setTextColor(Theme.TEXT2);
+        how.setText("手机连同一个 WiFi，扫码或打开下面的地址填新地址。\n"
+                + "换了源只影响「目录」，不会动本机的封面和已下载的游戏。");
+        left.addView(how);
+
+        TextView addrLabel = new TextView(this);
+        addrLabel.setTextSize(13);
+        addrLabel.setTextColor(Theme.TEXT3);
+        addrLabel.setPadding(0, Ui.dp(18), 0, Ui.dp(4));
+        addrLabel.setText("在这个地址上设置");
+        left.addView(addrLabel);
+
+        addr = new TextView(this);
+        addr.setTextSize(26);
+        addr.setTextColor(theme.primary);
+        addr.setText("…");
+        left.addView(addr);
+
+        status = new TextView(this);
+        status.setTextSize(13);
+        status.setTextColor(Theme.TEXT3);
+        status.setPadding(0, Ui.dp(14), 0, 0);
+        left.addView(status);
+
+        qr = new ImageView(this);
+        qr.setBackgroundColor(Color.WHITE);
+        qr.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(10), Ui.dp(10));
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(Ui.dp(230), Ui.dp(230));
+        qlp.setMargins(Ui.dp(24), Ui.dp(8), 0, 0);
+        body.addView(qr, qlp);
+
+        root.addView(body, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(HintBar.build(this, new String[][]{{"B", "返回"}}));
+        setContentView(root);
+
+        where.setText(Source.label());
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        server = new SourceServer(new SourceServer.Status() {
+            @Override public void onChange(final String text) {
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        status.setText(text);
+                        where.setText(Source.label());
+                    }
+                });
+            }
+        });
+        boolean ok = server.start();
+        String url = ok ? server.url() : null;
+        if (url == null) {
+            addr.setText("没有网络");
+            status.setText("连上 WiFi 后再进这一屏");
+            qr.setVisibility(View.GONE);
+            return;
+        }
+        addr.setText(url.replace("http://", ""));
+        qr.setVisibility(View.VISIBLE);
+        qr.setImageBitmap(qrBitmap(url));
+        Feed.Manifest m = Feed.manifest();
+        status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条 · "
+                + (Source.isRemote() ? "来自订阅" : "随包")));
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (server != null) { server.stop(); server = null; }
+    }
+
+    /** 白底黑模块，四周留 4 个模块的静区。 */
+    private Bitmap qrBitmap(String text) {
+        Qr q = Qr.encode(text);
+        if (q == null) return null;
+        int quiet = 2;                     // ImageView 自带白边，这里再留一点
+        int modules = q.size() + quiet * 2;
+        int px = 512 / modules;
+        if (px < 2) px = 2;
+        int side = modules * px;
+        Bitmap bm = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        int[] row = new int[side];
+        for (int y = 0; y < side; y++) {
+            int my = y / px - quiet;
+            for (int x = 0; x < side; x++) {
+                int mx = x / px - quiet;
+                boolean dark = my >= 0 && mx >= 0 && my < q.size() && mx < q.size() && q.isDark(mx, my);
+                row[x] = dark ? 0xFF000000 : 0xFFFFFFFF;
+            }
+            bm.setPixels(row, 0, side, 0, y, side, 1);
+        }
+        return bm;
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent ev) {
+        if (ev.getAction() == KeyEvent.ACTION_DOWN) {
+            int code = ev.getKeyCode();
+            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) {
+                finish();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(ev);
+    }
+}

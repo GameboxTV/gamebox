@@ -217,11 +217,32 @@ public final class Feed {
              "count", "platforms", "names", "games", "origins", "rom", "cover", "file"};
 
     private static Manifest loadManifest() {
+        long t0 = System.currentTimeMillis();
+        Manifest m;
+        try {
+            InputStream in = Source.open(MANIFEST);
+            try {
+                m = parseManifest(in);
+            } finally {
+                in.close();
+            }
+        } catch (Exception e) {
+            m = new Manifest();
+            m.error = "清单读取失败：" + e;
+            Log.w(TAG, m.error);
+            return m;
+        }
+        Log.i(TAG, "feed 清单 " + m.id + ": " + m.count + " 条，"
+                + m.gameFiles.size() + " 个平台，" + (System.currentTimeMillis() - t0) + " ms");
+        return m;
+    }
+
+    /** 解析清单（从任意流）。安装新源时先用它校验，再决定要不要落盘。 */
+    public static Manifest parseManifest(InputStream raw) {
         Manifest m = new Manifest();
         if (App.ctx() == null) { m.error = "没有 context"; return m; }
-        long t0 = System.currentTimeMillis();
         try {
-            Json j = Json.read(gunzip(MANIFEST));
+            Json j = Json.read(gunzip(raw));
             j.expect('{');
             while (!j.closed('}')) {
                 int k = j.keyOf(MANIFEST_KEYS);
@@ -248,11 +269,8 @@ public final class Feed {
                 }
                 j.commaUnlessEnd();
             }
-            Log.i(TAG, "feed 清单 " + m.id + ": " + m.count + " 条，"
-                    + m.gameFiles.size() + " 个平台，" + (System.currentTimeMillis() - t0) + " ms");
         } catch (Exception e) {
             m.error = "清单读取失败：" + e;
-            Log.w(TAG, m.error);
         }
         return m;
     }
@@ -305,7 +323,7 @@ public final class Feed {
         if (file == null) { f.error = "清单里没有平台 " + p.id; return f; }
         long t0 = System.currentTimeMillis();
         try {
-            Json j = Json.read(gunzip(file));
+            Json j = Json.read(gunzip(Source.open(file)));
             j.expect('{');
             while (!j.closed('}')) {
                 int k = j.keyOf(PART_KEYS);
@@ -337,7 +355,7 @@ public final class Feed {
         if (file == null) return out;
         long t0 = System.currentTimeMillis();
         try {
-            Json j = Json.read(gunzip(file));
+            Json j = Json.read(gunzip(Source.open(file)));
             j.expect('{');
             while (!j.closed('}')) {
                 int k = j.keyOf(PART_KEYS);
@@ -459,9 +477,8 @@ public final class Feed {
 
     // ---------------------------------------------------------------- 底层
 
-    /** 按魔数判断要不要解压（不信扩展名）。资源路径相对于 assets。 */
-    private static InputStream gunzip(String name) throws IOException {
-        InputStream raw = App.ctx().getAssets().open(name);
+    /** 按魔数判断要不要解压（不信扩展名）。 */
+    private static InputStream gunzip(InputStream raw) throws IOException {
         BufferedInputStream buf = new BufferedInputStream(raw, 1 << 15);
         buf.mark(2);
         int a = buf.read(), b = buf.read();

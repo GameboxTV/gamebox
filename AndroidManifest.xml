@@ -63,6 +63,9 @@
             android:exported="false"/>
 
         <activity
+            android:name=".SourceActivity"
+            android:label="内容源"/>
+        <activity
             android:name=".SettingsActivity"
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboardHidden|orientation|screenSize"
