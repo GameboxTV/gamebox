@@ -32,7 +32,8 @@ public class FeedRomSource implements RomSource {
     private static final String TAG = "gamebox";
 
     public String id() { return "gamebox-feed"; }
-    public String label() { return "ROM 目录 · 内置 feed"; }
+    /** 下载页底部那行：说清现在是哪个源（内置还是某个订阅）。 */
+    public String label() { return "内容源 " + org.local.gamebox.feed.Source.label(); }
 
     @Override
     public List<RomEntry> catalog(Platform platform) throws Exception {
