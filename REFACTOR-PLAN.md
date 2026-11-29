@@ -91,11 +91,22 @@
   刷封面成功替换、进游戏 60fps 且 `lastPlayed` 落盘、
   「重新刮削全部」按下后 db 文件真的消失再重建（customName 清空）。
 
-### ☐ 5. 内核 seam（候选 3）
+### ✅ 5. 内核 seam（候选 3）
 
-- 范围：`CoreSession` 接口 + `ConsoleCore` / `ArcadeCore` 两个 adapter；收掉 12 处 `if (arcade)`
-- 为什么排这么后：这是唯一可能把「现在能跑」弄坏的一步。前面四步都是纯收益，先把它们吃干净，再来碰这个
-- 验收：`grep -c "if (arcade)" EmuActivity.java` 归零；合金弹头 60fps 还能跑
+- 新增 `core/`：`CoreSession` 一条 seam + `ConsoleCore` / `ArcadeCore` 两个 adapter + `Cores` 工厂。
+- `EmuActivity` **688 → 408 行**，`if (arcade)` **12 → 0**。它现在只做三件事：
+  把事件翻成「玩家 + 原始码」、管菜单、铺一块 GL 画布。
+- 接口上两个关键决定：
+  - `textureCoords(out8)` —— 帧缓冲形状是内核的事（主机核一块正方形，FBA 固定
+    1024x512 用左上角，竖屏/翻转板还要转），渲染器只管按比例居中
+  - `key(player, code, down)` —— 直接吃原始 Android 键码，各核自己翻译。
+    两套映射表、32 位掩码记账、方向旋转全从 Activity 挪进 adapter
+- 街机的诊断开关和 `.state0` 存档路径也跟着 adapter 走。
+- 顺带：SELECT+START 开菜单的两份重复判断合成一份。
+- 验收：已上机，三种情况都过：
+  - 主机核（FC，Snow Bros）256x224 全纹理，60fps，存/读档、退出
+  - 街机竖屏（1942）256x224 转正 + pillarbox，投币、开始、方向模式切换、退出
+  - 街机横屏（dino）384x224 letterbox，60fps
 
 ### ☐ 6. 界面收口（候选 6）
 
@@ -117,9 +128,9 @@
 
 ## 现在的位置
 
-第 4 步完成（已上机验证，已提交）。下一步：第 5 步「内核 seam」——六步里唯一可能弄坏东西的一步。
+第 5 步完成（已上机验证，已提交）。下一步：第 6 步「界面收口」——五步里最后一块，纯外观、风险最低。
 
-### 这一轮又发现的两处
+### 工作区里的别人的东西（我一个字没动）
 
-1. `refresh` 先删后取：取不到就丢图。已改成「先取到临时文件，成功才替换」。
-2. `assets/catalog/*.json.gz` 又被改动了（`git status` 里是 M）。不是我的改动，我没碰、也没提交。
+`assets/catalog/*.json.gz` 有改动，`docs/catalog-schema.v1.md` 和 `tools/gen-index.py` 被删了。
+都不是我的改动。
