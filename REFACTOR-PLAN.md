@@ -33,13 +33,21 @@
 - 验收：已上机。琥珀主题下删除行是艳红、焦点环是琥珀；切到珊瑚红后删除行仍然明显比焦点环更艳，不再糊成一片。
 - ✅ 五条手测全过（顺带确认：设置页显示「游戏目录 FC 2 · SFC 2 · MD 3」——街机确实漏了，第 2 步要修）
 
-### ☐ 2. 平台有名字了（候选 1）
+### ✅ 2. 平台有名字了（候选 1）
 
-- 范围：新建 `Platform`，收进：id、中文名、是否街机、ROM 目录、后缀表、BIOS 名单、封面仓库、内核 .so
-- 换掉：6 份平台列表、11 处 `"ARCADE".equals()`
-- 为什么排第二：它是后五步的地基。Library 判断街机、provider 选仓库、EmuActivity 挑 .so、Settings 数封面，全在跟平台字符串打交道
-- 顺手修掉：Settings 漏掉的街机封面统计；BIOS 名单 8 个 vs 2 个；后缀表 8 个 vs 7 个
-- 验收：`grep -rn '"ARCADE"' src/` 只剩 Platform 一处
+- 做了什么：新建 `Platform`（id / 中文名 / 是否街机 / 后缀表 / BIOS 名单 / 内核 .so / `all()` / `consoles()`）。
+  文件、库、元数据库、两个 provider、索引的 platform 参数全部从 `String` 换成 `Platform`；
+  `GameEntry.platform` 和 `RomEntry.platform` 现在也是 `Platform`。
+- 结果：`grep -rn '"ARCADE"' src/` 只剩 Platform 自己那一行；6 份平台列表全部消失。
+- 顺手修掉：BIOS 名单 8 vs 2、ROM 后缀 8 vs 7、设置页封面统计漏街机（现在显示「红白机 2 · 超任 2 · 世嘉 3 · 街机 5」）。
+- 顺手：`ArchiveOrg` 认不出平台时不再静俏回退到 FC；`ContentProvider.catalog` 的死参数 `force` 拿掉；
+  删掉两段死代码（`httpGet` / `archiveOrg.cacheFile`）；删掉没用的 `libFor`。
+- 一个判断：封面仓库名（`repoFor`）留在 `LibretroThumbnailsProvider`，没搬进 Platform。
+  那个字符串描述的是 libretro 的目录布局，不是平台本身；以后换封面源时不应改平台表。
+- 没有做的：`SearchActivity` 里那句「FC / SFC / MD / 街机」改成了从 `Platform.all()` 拼，
+  但它属于本步顺手治好的第七份清单。
+- 验收：已上机。大厅四个 tab 正常、街机列出 5 个游戏且 BIOS 被过滤、1942 跑了 60fps、
+  本地搜索「共 12 个游戏」对得上、设置在 adb 直启也不崩。
 
 ### ☐ 3. 内容层理干净（候选 5 + 候选 4）
 
@@ -85,4 +93,14 @@
 
 ## 现在的位置
 
-第 1 步完成（已上机验证，已提交）。下一步：第 2 步「平台有名字了」。
+第 2 步完成（已上机验证，已提交）。下一步：第 3 步「内容层理干净」。
+
+### 开工前必须先对齐的一件事
+
+仓库里有一条**别人正在跑的线**在并行改内容层：`tools/gen-catalog.py`、`assets/catalog/*.json.gz`、
+`provider/CatalogDoc.java`、`provider/Text.java`（还有 `docs/catalog-schema.v1.md`）。
+它要做的正是「App 不直连资源站，只读一份自带目录文档，里面带 crc32 和镜像」。
+它已经在用 `Platform` 了。
+
+**第 3 步跟这条线撞车。** 建议：第 3 步先等这条线落地（或与它合并做），
+否则我会把功能一模一样的两条检索 / 下载路径拆两遍。
