@@ -4,14 +4,8 @@ import org.local.gamebox.ui.Icons;
 
 import android.os.Bundle;
 import android.os.Handler;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.AdapterView;
-import android.widget.EditText;
-import android.widget.GridView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -19,7 +13,6 @@ import org.local.gamebox.scrape.GameEntry;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
-import org.local.gamebox.ui.CoverGridAdapter;
 import org.local.gamebox.ui.HintBar;
 import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
@@ -31,16 +24,13 @@ import java.util.List;
 /** Local search across all platforms (system IME). */
 public class SearchActivity extends BaseActivity {
     private Theme theme;
-    private EditText input;
+    private org.local.gamebox.ui.SearchField input;
     private TextView count;
-    private GridView grid;
-    private CoverGridAdapter adapter;
+    private org.local.gamebox.ui.PosterGrid posterGrid;
     private final List<GameEntry> results = new ArrayList<>();
     private List<GameEntry> all = new ArrayList<>();
     private Handler ui;
     private Runnable debounce;
-
-    private int dp(int v) { return Ui.dp(v); }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,96 +44,38 @@ public class SearchActivity extends BaseActivity {
         root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 搜索本地游戏"),
                 new LinearLayout.LayoutParams(-1, -2));
 
-        input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint("输入游戏名，支持中文与英文");
-        input.setTextSize(18);
-        input.setTextColor(Theme.TEXT);
-        input.setPadding(dp(16), dp(6), dp(16), dp(6));
-        input.setBackgroundDrawable(Ui.card(Theme.BG2, 10, theme.primary));
+        input = new org.local.gamebox.ui.SearchField(this, theme, "输入游戏名，支持中文与英文", 250,
+                new org.local.gamebox.ui.SearchField.OnQuery() {
+                    @Override public void onQuery(String q) { doFilter(); }
+                });
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
-        ilp.setMargins(dp(24), dp(8), dp(24), dp(6));
+        ilp.setMargins(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(6));
         root.addView(input, ilp);
 
         count = new TextView(this);
         count.setTextSize(12);
         count.setTextColor(Theme.TEXT3);
-        count.setPadding(dp(28), 0, dp(24), dp(6));
+        count.setPadding(Ui.dp(28), 0, Ui.dp(24), Ui.dp(6));
         root.addView(count);
 
-        adapter = new CoverGridAdapter(this, theme, results, 5);
-        grid = new GridView(this);
-        grid.setNumColumns(5);
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setVerticalSpacing(dp(16));
-        grid.setPadding(dp(20), dp(6), dp(20), dp(8));
-        grid.setClipToPadding(false);
-        grid.setClipChildren(false);
-        // the box's system highlight is orange; GameCard paints its own ring
-        grid.setSelector(new android.graphics.drawable.ColorDrawable(0x00000000));
-        grid.setAdapter(adapter);
-        adapter.attach(grid);
-        grid.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                if (has && grid.getCount() > 0 && grid.getSelectedItemPosition() < 0) {
-                    grid.setSelection(0);
-                }
-                org.local.gamebox.ui.Selection.sync(grid);
-            }
+        posterGrid = new org.local.gamebox.ui.PosterGrid(this, theme, results);
+        posterGrid.setOnPick(new org.local.gamebox.ui.PosterGrid.OnPick() {
+            @Override public void onPick(int pos) { launch(pos); }
         });
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) { launch(pos); }
+        posterGrid.setUpFromTop(new org.local.gamebox.ui.PosterGrid.UpFromTop() {
+            @Override public void onUp() { input.requestFocus(); }
         });
-        grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                org.local.gamebox.ui.Selection.sync(p, pos);
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
-        });
-        grid.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int keyCode, KeyEvent ev) {
-                if (ev.getAction() == KeyEvent.ACTION_DOWN
-                        && keyCode == KeyEvent.KEYCODE_DPAD_UP
-                        && grid.getSelectedItemPosition() < 5) {
-                    input.requestFocus();
-                    return true;
-                }
-                return false;
-            }
-        });
-        root.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(posterGrid, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(HintBar.build(this, new String[][]{
                 {"A", "开始游戏"}, {"Y", "操作菜单"}, {"B", "返回"},
         }));
 
         setContentView(root);
 
-        input.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence c, int a, int b, int n) {}
-            @Override public void onTextChanged(CharSequence c, int a, int b, int n) {}
-            @Override public void afterTextChanged(Editable e) {
-                if (debounce != null) ui.removeCallbacks(debounce);
-                debounce = new Runnable() { @Override public void run() { doFilter(); } };
-                ui.postDelayed(debounce, 250);
-            }
+        input.setDownTarget(new org.local.gamebox.ui.SearchField.DownTarget() {
+            @Override public void focus() { posterGrid.focusFirst(); }
         });
-        input.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int keyCode, KeyEvent ev) {
-                if (ev.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    org.local.gamebox.ui.Selection.focusFirst(grid);
-                    return true;
-                }
-                return false;
-            }
-        });
-
-        input.requestFocus();
-        input.postDelayed(new Runnable() {
-            @Override public void run() {
-                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
-            }
-        }, 250);
+        input.focusForInput();
 
         new Thread(new Runnable() {
             @Override public void run() {
@@ -152,7 +84,7 @@ public class SearchActivity extends BaseActivity {
                     @Override public void run() {
                         all = loaded;
                         count.setText(scopeText());
-                        adapter.notifyDataSetChanged();
+                        posterGrid.notifyChanged();
                     }
                 });
             }
@@ -171,7 +103,7 @@ public class SearchActivity extends BaseActivity {
                 if (hit) results.add(g);
             }
         }
-        adapter.notifyDataSetChanged();
+        posterGrid.notifyChanged();
         if (q.length() == 0) count.setText(scopeText());
         else if (results.isEmpty()) count.setText("没有匹配「" + input.getText() + "」的游戏");
         else count.setText("匹配 " + results.size() + " 个");
@@ -193,7 +125,7 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void showMenu() {
-        final int pos = grid.getSelectedItemPosition();
+        final int pos = posterGrid.getSelectedItemPosition();
         if (pos < 0 || pos >= results.size()) return;
         final GameEntry g = results.get(pos);
         ActionMenu.show(this, g.displayName(), new ActionMenu.Item[]{
@@ -211,7 +143,7 @@ public class SearchActivity extends BaseActivity {
                         ActionMenu.input(SearchActivity.this, "重命名", g.displayName(), new ActionMenu.OnText() {
                             @Override public void onText(String text) {
                                 Library.rename(g, text);
-                                adapter.notifyDataSetChanged();
+                                posterGrid.notifyChanged();
                                 Notify.success("已重命名");
                             }
                         });
@@ -219,7 +151,7 @@ public class SearchActivity extends BaseActivity {
                     case 3:
                         Notify.info("正在刷新封面…");
                         Library.refreshCover(g, new Runnable() { @Override public void run() {
-                            adapter.notifyDataSetChanged();
+                            posterGrid.notifyChanged();
                             if ("ok".equals(g.coverState)) Notify.success("封面已更新");
                             else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
                             else Notify.error("封面获取失败，请稍后重试");
@@ -231,7 +163,7 @@ public class SearchActivity extends BaseActivity {
                                 if (Library.delete(g)) {
                                     results.remove(g);
                                     all.remove(g);
-                                    adapter.notifyDataSetChanged();
+                                    posterGrid.notifyChanged();
                                     Notify.success("已删除");
                                 } else Notify.error("删除失败");
                             }
@@ -249,8 +181,8 @@ public class SearchActivity extends BaseActivity {
             int code = ev.getKeyCode();
             if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) { showMenu(); return true; }
             if (code == KeyEvent.KEYCODE_BUTTON_B) { finish(); return true; }
-            if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) && grid.hasFocus()) {
-                launch(grid.getSelectedItemPosition());
+            if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) && posterGrid.hasFocus()) {
+                launch(posterGrid.getSelectedItemPosition());
                 return true;
             }
         }

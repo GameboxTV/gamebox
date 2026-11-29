@@ -28,7 +28,6 @@ public class DetailActivity extends BaseActivity {
     private int actionFocus = 0;
     private final java.util.List<TextView> actions = new java.util.ArrayList<>();
 
-    private int dp(int v) { return Ui.dp(v); }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,17 +47,17 @@ public class DetailActivity extends BaseActivity {
 
         LinearLayout main = new LinearLayout(this);
         main.setOrientation(LinearLayout.HORIZONTAL);
-        main.setPadding(dp(40), dp(20), dp(40), dp(10));
+        main.setPadding(Ui.dp(40), Ui.dp(20), Ui.dp(40), Ui.dp(10));
 
         cover = new ImageView(this);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         cover.setBackgroundColor(Theme.BG3);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(250), dp(334));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(250), Ui.dp(334));
         main.addView(cover, clp);
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(36), 0, 0, 0);
+        info.setPadding(Ui.dp(36), 0, 0, 0);
         main.addView(info, new LinearLayout.LayoutParams(0, -1, 1));
 
         nameView = new TextView(this);
@@ -70,19 +69,19 @@ public class DetailActivity extends BaseActivity {
         badgeView = new TextView(this);
         badgeView.setTextSize(13);
         badgeView.setTextColor(theme.primary);
-        badgeView.setPadding(0, dp(8), 0, 0);
+        badgeView.setPadding(0, Ui.dp(8), 0, 0);
         info.addView(badgeView);
 
         metaView = new TextView(this);
         metaView.setTextSize(13);
         metaView.setTextColor(Theme.TEXT2);
-        metaView.setPadding(0, dp(14), 0, 0);
-        metaView.setLineSpacing(dp(4), 1f);
+        metaView.setPadding(0, Ui.dp(14), 0, 0);
+        metaView.setLineSpacing(Ui.dp(4), 1f);
         info.addView(metaView);
 
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.VERTICAL);
-        acts.setPadding(0, dp(16), 0, 0);
+        acts.setPadding(0, Ui.dp(16), 0, 0);
         String[][] defs = {
                 {Icons.PLAY_ARROW, "开始游戏"},
                 {Icons.EDIT, "重命名"},
@@ -94,7 +93,7 @@ public class DetailActivity extends BaseActivity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(16), dp(11), dp(16), dp(11));
+            row.setPadding(Ui.dp(16), Ui.dp(11), Ui.dp(16), Ui.dp(11));
             row.setFocusable(true);
             TextView ic = new TextView(this);
             ic.setTypeface(Ui.icons(this));

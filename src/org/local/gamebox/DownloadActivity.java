@@ -5,14 +5,10 @@ import org.local.gamebox.ui.Icons;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
-import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -40,17 +36,15 @@ public class DownloadActivity extends BaseActivity {
     private Platform platform = Platform.FC;
     private Handler ui;
 
-    private EditText input;
+    private org.local.gamebox.ui.SearchField input;
     private TextView statusView, countView;
     private ListView list;
     private ResultAdapter adapter;
     private final List<RomSource.RomEntry> results = new ArrayList<>();
     private List<RomSource.RomEntry> catalog = new ArrayList<>();
-    private Runnable debounce;
     private String boardFilter = null;         // null = 全部
     private LinearLayout boardBar;
 
-    private int dp(int v) { return Ui.dp(v); }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,35 +61,33 @@ public class DownloadActivity extends BaseActivity {
         root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 下载 / " + platform),
                 new LinearLayout.LayoutParams(-1, -2));
 
-        input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint(platform.arcade ? "输入中文或英文名，如 合金弹头 / mslug" : "输入游戏英文名，如 snow bros");
-        input.setTextSize(18);
-        input.setTextColor(Theme.TEXT);
-        input.setPadding(dp(16), dp(6), dp(16), dp(6));
-        input.setBackgroundDrawable(Ui.card(Theme.BG2, 10, theme.primary));
+        input = new org.local.gamebox.ui.SearchField(this, theme,
+                platform.arcade ? "输入中文或英文名，如 合金弹头 / mslug" : "输入游戏英文名，如 snow bros",
+                400, new org.local.gamebox.ui.SearchField.OnQuery() {
+                    @Override public void onQuery(String q) { doFilter(); }
+                });
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
-        ilp.setMargins(dp(24), dp(8), dp(24), dp(4));
+        ilp.setMargins(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(4));
         root.addView(input, ilp);
 
         countView = new TextView(this);
         countView.setTextSize(12);
         countView.setTextColor(Theme.TEXT3);
-        countView.setPadding(dp(28), 0, dp(24), dp(4));
+        countView.setPadding(Ui.dp(28), 0, Ui.dp(24), Ui.dp(4));
         root.addView(countView);
 
         // Board categories: on a TV it is far easier to page through "CPS2" than
         // to type a driver name, so the arcade catalog is also browsable.
         boardBar = new LinearLayout(this);
         boardBar.setOrientation(LinearLayout.HORIZONTAL);
-        boardBar.setPadding(dp(24), 0, dp(24), dp(6));
+        boardBar.setPadding(Ui.dp(24), 0, Ui.dp(24), Ui.dp(6));
         boardBar.setFocusable(false);
         root.addView(boardBar);
 
         adapter = new ResultAdapter();
         list = new ListView(this);
         list.setAdapter(adapter);
-        list.setPadding(dp(24), 0, dp(24), 0);
+        list.setPadding(Ui.dp(24), 0, Ui.dp(24), 0);
         // theme-tinted selection instead of the platform's default orange highlight
         android.graphics.drawable.ColorDrawable selector =
                 new android.graphics.drawable.ColorDrawable((theme.primary & 0x00FFFFFF) | 0x33000000);
@@ -120,7 +112,7 @@ public class DownloadActivity extends BaseActivity {
         statusView = new TextView(this);
         statusView.setTextSize(12);
         statusView.setTextColor(Theme.TEXT2);
-        statusView.setPadding(dp(28), dp(4), dp(24), dp(4));
+        statusView.setPadding(Ui.dp(28), Ui.dp(4), Ui.dp(24), Ui.dp(4));
         root.addView(statusView);
 
         root.addView(HintBar.build(this, new String[][]{
@@ -128,34 +120,14 @@ public class DownloadActivity extends BaseActivity {
         }));
         setContentView(root);
 
-        input.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence c, int a, int b, int n) {}
-            @Override public void onTextChanged(CharSequence c, int a, int b, int n) {}
-            @Override public void afterTextChanged(Editable e) {
-                if (debounce != null) ui.removeCallbacks(debounce);
-                debounce = new Runnable() { @Override public void run() { doFilter(); } };
-                ui.postDelayed(debounce, 400);
+        input.setDownTarget(new org.local.gamebox.ui.SearchField.DownTarget() {
+            @Override public void focus() {
+                // 街机页在输入框和列表之间还夹着一排分类按钮
+                View t = boardBar.getChildCount() > 0 ? boardBar.getChildAt(0) : list;
+                if (t != null) t.requestFocus();
             }
         });
-        input.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int keyCode, KeyEvent ev) {
-                if (ev.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    // arcade has a category row between the field and the list
-                    if (boardBar.getChildCount() > 0) boardBar.getChildAt(0).requestFocus();
-                    else list.requestFocus();
-                    return true;
-                }
-                return false;
-            }
-        });
-
-        input.requestFocus();
-        input.postDelayed(new Runnable() {
-            @Override public void run() {
-                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
-            }
-        }, 250);
+        input.focusForInput();
 
         loadCatalog();
     }
@@ -195,7 +167,7 @@ public class DownloadActivity extends BaseActivity {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextSize(12);
-        t.setPadding(dp(12), dp(5), dp(12), dp(5));
+        t.setPadding(Ui.dp(12), Ui.dp(5), Ui.dp(12), Ui.dp(5));
         boolean active = (board == null) ? boardFilter == null : board.equals(boardFilter);
         t.setTextColor(active ? theme.onPrimary : Theme.TEXT2);
         t.setBackgroundDrawable(Ui.round(active ? theme.primary : Theme.BG2, 14));
@@ -216,7 +188,7 @@ public class DownloadActivity extends BaseActivity {
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, 0, dp(8), 0);
+        lp.setMargins(0, 0, Ui.dp(8), 0);
         boardBar.addView(t, lp);
     }
 
@@ -465,15 +437,15 @@ public class DownloadActivity extends BaseActivity {
                 LinearLayout row = new LinearLayout(DownloadActivity.this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(10), dp(8), dp(10), dp(8));
+                row.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(10), Ui.dp(8));
 
                 ImageView cover = new ImageView(DownloadActivity.this);
                 cover.setBackgroundColor(Theme.BG3);
-                row.addView(cover, new LinearLayout.LayoutParams(dp(40), dp(52)));
+                row.addView(cover, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(52)));
 
                 LinearLayout texts = new LinearLayout(DownloadActivity.this);
                 texts.setOrientation(LinearLayout.VERTICAL);
-                texts.setPadding(dp(14), 0, 0, 0);
+                texts.setPadding(Ui.dp(14), 0, 0, 0);
                 row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
 
                 TextView nm = new TextView(DownloadActivity.this);

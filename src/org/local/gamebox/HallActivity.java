@@ -7,8 +7,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.GridView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -33,8 +31,7 @@ public class HallActivity extends BaseActivity {
     private Theme theme;
     int platform = 0;
     private final List<GameEntry> games = new ArrayList<>();
-    private org.local.gamebox.ui.CoverGridAdapter adapter;
-    private GridView grid;
+    private org.local.gamebox.ui.PosterGrid posterGrid;
     private TextView detailName, detailSub;
     private LinearLayout tabsBar;
     private final List<TextView> tabs = new ArrayList<>();
@@ -43,7 +40,6 @@ public class HallActivity extends BaseActivity {
     private Handler ui;
     private volatile long scanGen = 0;
 
-    private int dp(int v) { return Ui.dp(v); }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,11 +55,11 @@ public class HallActivity extends BaseActivity {
 
         tabsBar = new LinearLayout(this);
         tabsBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabsBar.setPadding(dp(24), dp(6), dp(24), dp(10));
+        tabsBar.setPadding(Ui.dp(24), Ui.dp(6), Ui.dp(24), Ui.dp(10));
         for (int i = 0; i < PLATFORMS.length; i++) {
             final int idx = i;
             makeTab(PLATFORMS[i].label + " " + PLATFORMS[i].id, new Runnable() {
-                @Override public void run() { setPlatform(idx); org.local.gamebox.ui.Selection.focusFirst(grid); }
+                @Override public void run() { setPlatform(idx); posterGrid.focusFirst(); }
             });
         }
         makeTab(Icons.SEARCH + "  搜索", new Runnable() {
@@ -77,51 +73,21 @@ public class HallActivity extends BaseActivity {
         });
         root.addView(tabsBar);
 
-        adapter = new org.local.gamebox.ui.CoverGridAdapter(this, theme, games, 5);
-        grid = new GridView(this);
-        grid.setNumColumns(5);
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setVerticalSpacing(dp(16));
-        grid.setPadding(dp(20), dp(6), dp(20), dp(8));
-        grid.setClipToPadding(false);
-        grid.setClipChildren(false);
-        // the box's system highlight is orange; GameCard paints its own ring
-        grid.setSelector(new android.graphics.drawable.ColorDrawable(0x00000000));
-        grid.setAdapter(adapter);
-        adapter.attach(grid);
-        grid.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                if (has && grid.getCount() > 0 && grid.getSelectedItemPosition() < 0) {
-                    grid.setSelection(0);
-                }
-                org.local.gamebox.ui.Selection.sync(grid);
-            }
+        posterGrid = new org.local.gamebox.ui.PosterGrid(this, theme, games);
+        posterGrid.setOnPick(new org.local.gamebox.ui.PosterGrid.OnPick() {
+            @Override public void onPick(int pos) { launch(pos); }
         });
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) { launch(pos); }
+        posterGrid.setOnMove(new org.local.gamebox.ui.PosterGrid.OnMove() {
+            @Override public void onMove(int pos) { showDetail(pos); }
         });
-        grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                org.local.gamebox.ui.Selection.sync(p, pos);
-                showDetail(pos);
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
+        posterGrid.setUpFromTop(new org.local.gamebox.ui.PosterGrid.UpFromTop() {
+            @Override public void onUp() { focusTab(tabFocus); }
         });
-        grid.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int keyCode, KeyEvent ev) {
-                if (ev.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP && grid.getSelectedItemPosition() < 5) {
-                    focusTab(tabFocus);
-                    return true;
-                }
-                return false;
-            }
-        });
-        root.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(posterGrid, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout strip = new LinearLayout(this);
         strip.setOrientation(LinearLayout.VERTICAL);
-        strip.setPadding(dp(24), dp(8), dp(24), dp(10));
+        strip.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(10));
         strip.setBackgroundColor(Theme.BG0);
         detailName = new TextView(this);
         detailName.setTextSize(20);
@@ -130,7 +96,7 @@ public class HallActivity extends BaseActivity {
         detailSub = new TextView(this);
         detailSub.setTextSize(12);
         detailSub.setTextColor(Theme.TEXT2);
-        detailSub.setPadding(0, dp(4), 0, 0);
+        detailSub.setPadding(0, Ui.dp(4), 0, 0);
         strip.addView(detailName);
         strip.addView(detailSub);
         root.addView(strip);
@@ -143,7 +109,7 @@ public class HallActivity extends BaseActivity {
         refreshTabs();
         loadGames();
         // TV convention: land on the poster wall; UP reaches the tab row
-        ui.post(new Runnable() { @Override public void run() { org.local.gamebox.ui.Selection.focusFirst(grid); } });
+        ui.post(new Runnable() { @Override public void run() { posterGrid.focusFirst(); } });
         checkNet();
     }
 
@@ -165,11 +131,11 @@ public class HallActivity extends BaseActivity {
         t.setTypeface(Ui.icons(this));
         t.setText(label);
         t.setTextSize(15);
-        t.setPadding(dp(18), dp(8), dp(18), dp(8));
+        t.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(18), Ui.dp(8));
         t.setFocusable(true);
         final int myIndex = tabs.size();
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, 0, dp(10), 0);
+        lp.setMargins(0, 0, Ui.dp(10), 0);
         tabsBar.addView(t, lp);
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { action.run(); }
@@ -225,21 +191,21 @@ public class HallActivity extends BaseActivity {
                         if (gen != scanGen) return;
                         games.clear();
                         games.addAll(found);
-                        adapter.notifyDataSetChanged();
+                        posterGrid.notifyChanged();
                         View cur = getCurrentFocus();
                         if (!games.isEmpty()) {
                             showDetail(0);
                             if (focusGridAfterLoad || !initialFocusDone || cur == null
-                                    || cur == getWindow().getDecorView() || cur == grid) {
+                                    || cur == getWindow().getDecorView() || cur == posterGrid) {
                                 initialFocusDone = true;
-                                org.local.gamebox.ui.Selection.focusFirst(grid);
+                                posterGrid.focusFirst();
                             } else {
-                                org.local.gamebox.ui.Selection.sync(grid);
+                                posterGrid.syncSelection();
                             }
                         } else {
                             detailName.setText("这个平台还没有游戏");
                             detailSub.setText("按 X 去下载，或把 zip 放进 " + Library.romDir(PLATFORMS[platform]).getPath());
-                            if (focusGridAfterLoad || cur == null || cur == grid) {
+                            if (focusGridAfterLoad || cur == null || cur == posterGrid) {
                                 focusTab(platform);
                             }
                         }
@@ -248,7 +214,7 @@ public class HallActivity extends BaseActivity {
                 Library.scrapeAsync(found, new Runnable() {
                     @Override public void run() {
                         ui.post(new Runnable() {
-                            @Override public void run() { if (gen == scanGen) adapter.notifyDataSetChanged(); }
+                            @Override public void run() { if (gen == scanGen) posterGrid.notifyChanged(); }
                         });
                     }
                 });
@@ -299,7 +265,7 @@ public class HallActivity extends BaseActivity {
 
     /** Y: unified action menu for the selected game. */
     private void showGameMenu() {
-        final int pos = grid.getSelectedItemPosition();
+        final int pos = posterGrid.getSelectedItemPosition();
         if (pos < 0 || pos >= games.size()) return;
         final GameEntry g = games.get(pos);
         ActionMenu.show(this, g.displayName(), new ActionMenu.Item[]{
@@ -325,8 +291,8 @@ public class HallActivity extends BaseActivity {
         ActionMenu.input(this, "重命名", g.displayName(), new ActionMenu.OnText() {
             @Override public void onText(String text) {
                 Library.rename(g, text);
-                adapter.notifyDataSetChanged();
-                showDetail(grid.getSelectedItemPosition());
+                posterGrid.notifyChanged();
+                showDetail(posterGrid.getSelectedItemPosition());
                 if (g.customName.length() > 0) Notify.success("已重命名为 " + g.customName);
             }
         });
@@ -335,7 +301,7 @@ public class HallActivity extends BaseActivity {
     /** 刷封面：三种结局由 coverState 区分，提示语留在界面层。 */
     private void refreshCover(final GameEntry g) {
         Library.refreshCover(g, new Runnable() { @Override public void run() {
-            adapter.notifyDataSetChanged();
+            posterGrid.notifyChanged();
             if ("ok".equals(g.coverState)) Notify.success("封面已更新");
             else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
             else Notify.error("封面获取失败，请稍后重试");
@@ -366,7 +332,7 @@ public class HallActivity extends BaseActivity {
             if (code == KeyEvent.KEYCODE_BUTTON_B) { finish(); return true; }
             if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) {
                 View f = getCurrentFocus();
-                if (f == grid || grid.hasFocus()) { launch(grid.getSelectedItemPosition()); return true; }
+                if (f == posterGrid || posterGrid.hasFocus()) { launch(posterGrid.getSelectedItemPosition()); return true; }
                 if (f != null) { f.performClick(); return true; }
             }
             if (code == KeyEvent.KEYCODE_BUTTON_L1) { setPlatform((platform + PLATFORMS.length - 1) % PLATFORMS.length); return true; }
@@ -374,7 +340,7 @@ public class HallActivity extends BaseActivity {
             if (tabFocused()) {
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT && tabFocus > 0) { focusTab(tabFocus - 1); return true; }
                 if (code == KeyEvent.KEYCODE_DPAD_RIGHT && tabFocus < tabs.size() - 1) { focusTab(tabFocus + 1); return true; }
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN) { org.local.gamebox.ui.Selection.focusFirst(grid); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) { posterGrid.focusFirst(); return true; }
             }
         }
         return super.dispatchKeyEvent(ev);

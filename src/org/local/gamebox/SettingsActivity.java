@@ -31,7 +31,6 @@ public class SettingsActivity extends BaseActivity {
     private final List<View> focusables = new ArrayList<>();
     private int focusIndex = 0;
 
-    private int dp(int v) { return Ui.dp(v); }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,7 +46,7 @@ public class SettingsActivity extends BaseActivity {
         final android.widget.ScrollView sv = new android.widget.ScrollView(this);
         container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(dp(40), dp(4), dp(40), dp(16));
+        container.setPadding(Ui.dp(40), Ui.dp(4), Ui.dp(40), Ui.dp(16));
         sv.addView(container);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -76,7 +75,7 @@ public class SettingsActivity extends BaseActivity {
         t.setText(title);
         t.setTextSize(12);
         t.setTextColor(Theme.TEXT3);
-        t.setPadding(dp(4), dp(16), 0, dp(8));
+        t.setPadding(Ui.dp(4), Ui.dp(16), 0, Ui.dp(8));
         container.addView(t);
     }
 
@@ -92,7 +91,7 @@ public class SettingsActivity extends BaseActivity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(18), dp(13), dp(18), dp(13));
+        row.setPadding(Ui.dp(18), Ui.dp(13), Ui.dp(18), Ui.dp(13));
         TextView ic = new TextView(this);
         ic.setTypeface(Ui.icons(this));
         ic.setText(icon);
@@ -130,7 +129,7 @@ public class SettingsActivity extends BaseActivity {
         View d = new View(this);
         d.setBackgroundColor(0x0DFFFFFF);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 1);
-        lp.setMargins(dp(18), 0, dp(18), 0);
+        lp.setMargins(Ui.dp(18), 0, Ui.dp(18), 0);
         box.addView(d, lp);
     }
 
@@ -140,7 +139,7 @@ public class SettingsActivity extends BaseActivity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(18), dp(13), dp(18), dp(13));
+        row.setPadding(Ui.dp(18), Ui.dp(13), Ui.dp(18), Ui.dp(13));
         TextView ic = new TextView(this);
         ic.setTypeface(Ui.icons(this));
         ic.setText(Icons.PALETTE);
@@ -161,8 +160,8 @@ public class SettingsActivity extends BaseActivity {
             sw.setBackgroundDrawable(i == theme.index
                     ? Ui.card(t.primary, 18, 0xFFFFFFFF)
                     : Ui.round(t.primary, 18));
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(28), dp(28));
-            slp.setMargins(dp(6), 0, 0, 0);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(28));
+            slp.setMargins(Ui.dp(6), 0, 0, 0);
             row.addView(sw, slp);
             sw.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
