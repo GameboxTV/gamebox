@@ -386,21 +386,25 @@ def main():
             table = block["names"].get(p)
             if table:
                 names[lang] = table
-        doc = {
-            "feed": {"schema": SCHEMA, "id": FEED_ID, "platform": p,
-                     "updatedAt": NOW, "count": len(sub)},
-            "names": names,
-            "games": sub,
-        }
-        raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
-        gz = gzip.compress(raw, 9)
-        path = os.path.join(feeddir, p + ".json.gz")
-        open(path, "wb").write(gz)
-        if "--plain" in argv:
-            open(os.path.join(feeddir, p + ".json"), "wb").write(raw)
-        total_raw += len(raw)
-        total_gz += len(gz)
-        platforms.append({"id": p, "file": "feed/%s.json.gz" % p, "count": len(sub)})
+        # 名字和条目分开装：大厅只要名字（显示名），下载页才要条目（url/crc/封面）。
+        # 捆在一起的话，冷启动为了十几个本地文件的中文名要把 2544 条游戏全解析一遍。
+        parts = (("names", {"names": names}), ("games", {"games": sub}))
+        for kind, body in parts:
+            doc = {"feed": {"schema": SCHEMA, "id": FEED_ID, "platform": p,
+                            "updatedAt": NOW, "kind": kind},
+                   "feed_count": len(sub)}
+            doc.update(body)
+            raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
+            gz = gzip.compress(raw, 9)
+            path = os.path.join(feeddir, "%s.%s.json.gz" % (p, kind))
+            open(path, "wb").write(gz)
+            if "--plain" in argv:
+                open(os.path.join(feeddir, "%s.%s.json" % (p, kind)), "wb").write(raw)
+            total_raw += len(raw)
+            total_gz += len(gz)
+        platforms.append({"id": p, "count": len(sub),
+                          "names": "feed/%s.names.json.gz" % p,
+                          "games": "feed/%s.games.json.gz" % p})
 
     manifest = {
         "feed": {

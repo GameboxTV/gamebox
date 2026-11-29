@@ -82,8 +82,13 @@ public class FeedRomSource implements RomSource {
         String origin = Feed.manifest().romOrigin;
         if (origin == null) throw new Exception("目录里没有可用地址");
         long t0 = System.currentTimeMillis();
-        int code = Net.status(origin + "/", 8000);
-        if (code >= 400) throw new Exception("HTTP " + code);
+        try {
+            int code = Net.status(origin + "/", 8000);
+            if (code >= 400) throw new Exception("HTTP " + code);
+        } catch (Exception e) {
+            Log.w(TAG, "ROM 源探活失败 " + origin + " -> " + e);
+            throw e;
+        }
         return System.currentTimeMillis() - t0;
     }
 

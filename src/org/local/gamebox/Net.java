@@ -44,8 +44,19 @@ public class Net {
     private static final Object TLS_LOCK = new Object();
     private static SSLSocketFactory tls12;
 
-    /** 只问状态码，不下载。 */
+    /** 只问状态码，不下载。握手失败时同样降级用 http 再试一次（见 getFile）。 */
     public static int status(String url, int readTimeoutMs) throws IOException {
+        try {
+            return statusOnce(url, readTimeoutMs);
+        } catch (javax.net.ssl.SSLException e) {
+            if (!url.startsWith("https://")) throw e;
+            String plain = "http://" + url.substring("https://".length());
+            android.util.Log.w("gamebox", "握手失败，改用 http 重试：" + host(plain) + "（" + e.getMessage() + "）");
+            return statusOnce(plain, readTimeoutMs);
+        }
+    }
+
+    private static int statusOnce(String url, int readTimeoutMs) throws IOException {
         HttpURLConnection conn = open(url, readTimeoutMs);
         try {
             return connect(conn).getResponseCode();
