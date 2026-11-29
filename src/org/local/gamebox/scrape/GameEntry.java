@@ -1,13 +1,14 @@
 package org.local.gamebox.scrape;
 
 import org.json.JSONObject;
+import org.local.gamebox.Platform;
 
 import java.io.File;
 
 /** Game entry = one local ROM file + persistent metadata. */
 public class GameEntry {
     public File file;
-    public String platform;
+    public Platform platform;
     public String romBase;     // inner rom name w/o extension == thumbnail key
     public String customName;  // user rename (display name override)
     public String title;       // catalog-provided title (e.g. arcade Chinese name)

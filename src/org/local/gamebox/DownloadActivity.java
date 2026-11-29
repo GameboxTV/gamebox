@@ -38,7 +38,7 @@ import java.util.List;
 /** Download page: search remote catalog via Provider, download with progress. */
 public class DownloadActivity extends BaseActivity {
     private Theme theme;
-    private String platform = "FC";
+    private Platform platform = Platform.FC;
     private Handler ui;
 
     private EditText input;
@@ -60,7 +60,8 @@ public class DownloadActivity extends BaseActivity {
         ui = new Handler();
         ProviderRegistry.attach(getApplicationContext());
         String e = getIntent().getStringExtra("emu");
-        if (e != null) platform = e;
+        Platform fromIntent = Platform.of(e);
+        if (fromIntent != null) platform = fromIntent;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -70,7 +71,7 @@ public class DownloadActivity extends BaseActivity {
 
         input = new EditText(this);
         input.setSingleLine(true);
-        input.setHint("ARCADE".equals(platform) ? "输入中文或英文名，如 合金弹头 / mslug" : "输入游戏英文名，如 snow bros");
+        input.setHint(platform.arcade ? "输入中文或英文名，如 合金弹头 / mslug" : "输入游戏英文名，如 snow bros");
         input.setTextSize(18);
         input.setTextColor(Theme.TEXT);
         input.setPadding(dp(16), dp(6), dp(16), dp(6));
@@ -164,7 +165,7 @@ public class DownloadActivity extends BaseActivity {
     /** Category buttons for the arcade catalog (CPS1/CPS2/NeoGeo/... by count). */
     private void buildBoardChips() {
         boardBar.removeAllViews();
-        if (!"ARCADE".equals(platform)) return;
+        if (!platform.arcade) return;
         final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
         for (ContentProvider.RomEntry e : catalog) {
             String b = ArcadeCatalog.boardOf(stripExt(e.name));
@@ -226,7 +227,7 @@ public class DownloadActivity extends BaseActivity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    final List<ContentProvider.RomEntry> cat = ProviderRegistry.rom().catalog(platform, false);
+                    final List<ContentProvider.RomEntry> cat = ProviderRegistry.rom().catalog(platform);
                     ui.post(new Runnable() {
                         @Override public void run() {
                             catalog = cat;
@@ -269,7 +270,7 @@ public class DownloadActivity extends BaseActivity {
     private void doFilter() {
         String q = input.getText().toString().trim();
         results.clear();
-        if (!"ARCADE".equals(platform)) {
+        if (!platform.arcade) {
             // consoles: one search implementation only — the provider's, which
             // ranks canonical names (exact base title > prefix > token order >
             // substring, junk dumps pushed down). The UI previously re-implemented
@@ -410,7 +411,7 @@ public class DownloadActivity extends BaseActivity {
                 if (exists) {
                     if (i == 0) {
                         Intent it = new Intent(DownloadActivity.this, EmuActivity.class);
-                        it.putExtra("emu", platform);
+                        it.putExtra("emu", platform.id);
                         it.putExtra("rom", dest.getAbsolutePath());
                         startActivity(it);
                     } else {

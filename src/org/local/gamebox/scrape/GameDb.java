@@ -1,6 +1,7 @@
 package org.local.gamebox.scrape;
 
 import org.json.JSONObject;
+import org.local.gamebox.Platform;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -13,8 +14,8 @@ import java.util.Map;
 public class GameDb {
     private static final Map<String, Map<String, JSONObject>> cache = new HashMap<>();
 
-    private static Map<String, JSONObject> load(String platform) {
-        Map<String, JSONObject> m = cache.get(platform);
+    private static Map<String, JSONObject> load(Platform platform) {
+        Map<String, JSONObject> m = cache.get(platform.id);
         if (m != null) return m;
         m = new HashMap<>();
         File f = Files.db(platform);
@@ -33,19 +34,19 @@ public class GameDb {
                 }
             } catch (Exception ignored) {}
         }
-        cache.put(platform, m);
+        cache.put(platform.id, m);
         return m;
     }
 
-    public static JSONObject get(String platform, String romBase) {
+    public static JSONObject get(Platform platform, String romBase) {
         return load(platform).get(romBase);
     }
 
-    public static void put(String platform, String romBase, GameEntry g) {
+    public static void put(Platform platform, String romBase, GameEntry g) {
         load(platform).put(romBase, g.toJson());
     }
 
-    public static synchronized void save(String platform) {
+    public static synchronized void save(Platform platform) {
         Map<String, JSONObject> m = load(platform);
         try {
             JSONObject root = new JSONObject();

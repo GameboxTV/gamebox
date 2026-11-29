@@ -76,16 +76,18 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         logInput = getIntent().getBooleanExtra("loginput", false);
         dirMode = getSharedPreferences("gamebox", 0).getInt("arcadeDirMode", 0);
         Log.i(TAG, "emu=" + emuType + " rom=" + romPath);
-        arcade = "ARCADE".equals(emuType);
+        Platform platform = Platform.of(emuType);
+        arcade = platform != null && platform.arcade;
 
         if (arcade) {
-            // bridge dlopen()s libfba.so from the app lib dir; BIOS zips must sit
-            // next to the rom (fbaInit's dir is the search root).
+            // bridge 会 dlopen app lib 目录里的 libfba.so；BIOS zip 必须紧挨着 rom
+            // （fbaInit 的 dir 就是搜索根）
             System.loadLibrary("arcadebridge");
             Log.i(TAG, "loaded libarcadebridge");
             ensureArcadeBios(new java.io.File(romPath).getParentFile());
         } else {
-            String lib = libFor(emuType);
+            // 认不出来的平台名交给 nesmain 兜底（和以前一样）
+            String lib = (platform != null && platform.coreLib() != null) ? platform.coreLib() : "nesmain";
             System.loadLibrary(lib);
             Log.i(TAG, "loaded lib" + lib);
         }
@@ -100,19 +102,13 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         setContentView(view);
     }
 
-    private static String libFor(String emu) {
-        if ("SFC".equals(emu)) return "snesmain";
-        if ("MD".equals(emu))  return "mdmain";
-        return "nesmain";
-    }
-
     // ---- key mapping ----
 
-    /** Copy bundled BIOS zips (neogeo/pgm) next to the roms if missing. */
+    /** 把随包的 BIOS 拷到 rom 旁边（缺的跳过）。名单来自 Platform。 */
     private void ensureArcadeBios(java.io.File romDir) {
         if (romDir == null) return;
-        String[] bios = {"neogeo.zip", "pgm.zip"};
-        for (String name : bios) {
+        for (String base : Platform.ARCADE.biosNames()) {
+            String name = base + ".zip";
             java.io.File dest = new java.io.File(romDir, name);
             if (dest.exists()) continue;
             java.io.InputStream in = null;
@@ -124,6 +120,9 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                 int n;
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 Log.i(TAG, "installed bios " + name);
+            } catch (java.io.FileNotFoundException e) {
+                // 这个 BIOS 没随包带（只带了 neogeo / pgm），用不到就算了
+                dest.delete();
             } catch (Exception e) {
                 Log.w(TAG, "bios " + name + " not installed: " + e);
                 dest.delete();

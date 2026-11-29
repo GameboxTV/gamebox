@@ -35,8 +35,8 @@ import java.util.List;
 
 /** Poster-wall hall. */
 public class HallActivity extends BaseActivity {
-    private static final String[] PLATFORMS = {"FC", "SFC", "MD", "ARCADE"};
-    private static final String[] LABELS = {"红白机", "超任", "世嘉", "街机"};
+    /** 大厅 tab 的顺序就是 Platform.all() 的顺序。 */
+    private static final Platform[] PLATFORMS = Platform.all();
 
     private Theme theme;
     int platform = 0;
@@ -71,7 +71,7 @@ public class HallActivity extends BaseActivity {
         tabsBar.setPadding(dp(24), dp(6), dp(24), dp(10));
         for (int i = 0; i < PLATFORMS.length; i++) {
             final int idx = i;
-            makeTab(LABELS[i] + " " + PLATFORMS[i], new Runnable() {
+            makeTab(PLATFORMS[i].label + " " + PLATFORMS[i].id, new Runnable() {
                 @Override public void run() { setPlatform(idx); org.local.gamebox.ui.Selection.focusFirst(grid); }
             });
         }
@@ -289,7 +289,7 @@ public class HallActivity extends BaseActivity {
         GameEntry g = games.get(pos);
         Library.markPlayed(g);
         Intent i = new Intent(this, EmuActivity.class);
-        i.putExtra("emu", PLATFORMS[platform]);
+        i.putExtra("emu", g.platform.id);
         i.putExtra("rom", g.file.getAbsolutePath());
         startActivity(i);
     }
@@ -307,7 +307,7 @@ public class HallActivity extends BaseActivity {
         // they mean — using the stale `platform` made the arcade page feel
         // unreachable (you had to press A on the tab first).
         Intent i = new Intent(this, DownloadActivity.class);
-        i.putExtra("emu", PLATFORMS[focusedPlatform()]);
+        i.putExtra("emu", PLATFORMS[focusedPlatform()].id);
         startActivity(i);
     }
 
@@ -328,7 +328,7 @@ public class HallActivity extends BaseActivity {
                     case 0: launch(pos); break;
                     case 1:
                         Intent d = new Intent(HallActivity.this, DetailActivity.class);
-                        d.putExtra("emu", PLATFORMS[platform]);
+                        d.putExtra("emu", g.platform.id);
                         d.putExtra("rom", g.file.getAbsolutePath());
                         startActivity(d);
                         break;

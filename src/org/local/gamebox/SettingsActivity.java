@@ -205,7 +205,8 @@ public class SettingsActivity extends BaseActivity {
                 Notify.info("开始重新刮削…");
                 new Thread(new Runnable() { @Override public void run() {
                     final int n = Library.scanAll().size();
-                    for (String p : new String[]{"FC", "SFC", "MD"}) {
+                    // 只清主机平台的库：街机没封面可刮，清了会把用户重命名丢光
+                    for (Platform p : Platform.consoles()) {
                         File db = Files.db(p);
                         if (db.exists()) db.delete();
                     }
@@ -222,7 +223,7 @@ public class SettingsActivity extends BaseActivity {
                 Notify.info("正在同步目录…");
                 new Thread(new Runnable() { @Override public void run() {
                     try {
-                        final int n = ProviderRegistry.rom().catalog("FC", true).size();
+                        final int n = ProviderRegistry.rom().catalog(Platform.FC).size();
                         runOnUiThread(new Runnable() { @Override public void run() {
                             Notify.success("目录同步完成，" + n + " 个游戏");
                         }});
@@ -270,14 +271,16 @@ public class SettingsActivity extends BaseActivity {
         group("存储");
         LinearLayout box = rowsBox();
         new Thread(new Runnable() { @Override public void run() {
-            final int fc = Library.scan("FC").size();
-            final int sfc = Library.scan("SFC").size();
-            final int md = Library.scan("MD").size();
+            final StringBuilder counts = new StringBuilder();
+            for (Platform p : Platform.all()) {
+                if (counts.length() > 0) counts.append(" · ");
+                counts.append(p.label).append(' ').append(Library.scan(p).size());
+            }
             final long free = Files.sdcard().getFreeSpace();
             runOnUiThread(new Runnable() { @Override public void run() {
-                row(box, Icons.FOLDER, "游戏目录", "FC " + fc + " · SFC " + sfc + " · MD " + md,
+                row(box, Icons.FOLDER, "游戏目录", counts.toString(),
                         new View.OnClickListener() {
-                            @Override public void onClick(View v) { Notify.info(Files.gamesDir("FC").getParent()); }
+                            @Override public void onClick(View v) { Notify.info(Files.gamesDir(Platform.FC).getParent()); }
                         });
                 divider(box);
                 row(box, Icons.CACHED, "封面缓存", countCovers() + " 个 · 清理", new View.OnClickListener() {
@@ -299,16 +302,16 @@ public class SettingsActivity extends BaseActivity {
 
     private int countCovers() {
         int n = 0;
-        for (String p : new String[]{"FC", "SFC", "MD"}) {
-            File[] f = new File(Files.dataRoot(), "covers/" + p).listFiles();
+        for (Platform p : Platform.all()) {
+            File[] f = new File(Files.dataRoot(), "covers/" + p.id).listFiles();
             if (f != null) n += f.length;
         }
         return n;
     }
 
     private void clearCovers() {
-        for (String p : new String[]{"FC", "SFC", "MD"}) {
-            File[] f = new File(Files.dataRoot(), "covers/" + p).listFiles();
+        for (Platform p : Platform.all()) {
+            File[] f = new File(Files.dataRoot(), "covers/" + p.id).listFiles();
             if (f != null) for (File x : f) x.delete();
         }
         org.local.gamebox.ui.GameCard.clearCache();

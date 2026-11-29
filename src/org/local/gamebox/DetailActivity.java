@@ -39,8 +39,9 @@ public class DetailActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         theme = Theme.load(this);
-        String plat = getIntent().getStringExtra("emu");
         String rom = getIntent().getStringExtra("rom");
+        Platform plat = Platform.of(getIntent().getStringExtra("emu"));
+        if (plat == null) { finish(); return; }
         g = find(plat, rom);
         if (g == null) { finish(); return; }
 
@@ -133,7 +134,7 @@ public class DetailActivity extends BaseActivity {
         render();
     }
 
-    private GameEntry find(String platform, String romPath) {
+    private GameEntry find(Platform platform, String romPath) {
         if (platform == null || romPath == null) return null;
         for (GameEntry e : Library.scan(platform)) {
             if (e.file.getAbsolutePath().equals(romPath)) return e;
@@ -176,7 +177,7 @@ public class DetailActivity extends BaseActivity {
             case 0:
                 Library.markPlayed(g);
                 Intent e = new Intent(this, EmuActivity.class);
-                e.putExtra("emu", g.platform);
+                e.putExtra("emu", g.platform.id);
                 e.putExtra("rom", g.file.getAbsolutePath());
                 startActivity(e);
                 break;

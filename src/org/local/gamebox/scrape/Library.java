@@ -1,5 +1,6 @@
 package org.local.gamebox.scrape;
 
+import org.local.gamebox.Platform;
 import org.local.gamebox.provider.ProviderRegistry;
 
 import java.io.File;
@@ -11,21 +12,10 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Local library: scan <sdcard>/Games/<platform>/, attach persisted metadata. */
+/** 本地库：扫 &lt;sdcard&gt;/Games/&lt;平台&gt;/，挂上持久化的元数据。 */
 public class Library {
-    private static final String[] ROM_EXTS = {".zip", ".nes", ".fds", ".sfc", ".smc", ".md", ".gen", ".bin"};
 
-    /** BIOS zips: required by drivers but never playable on their own. */
-    private static final String[] ARCADE_BIOS = {
-            "neogeo", "pgm", "nmk004", "skns", "decocass", "cdimono1", "cdimono2", "cdibios",
-    };
-
-    private static boolean isArcadeBios(String romBase) {
-        for (String b : ARCADE_BIOS) if (b.equalsIgnoreCase(romBase)) return true;
-        return false;
-    }
-
-    public static List<GameEntry> scan(String platform) {
+    public static List<GameEntry> scan(Platform platform) {
         List<GameEntry> out = new ArrayList<>();
         File[] files = Files.gamesDir(platform).listFiles();
         if (files == null) return out;
@@ -36,24 +26,21 @@ public class Library {
         });
         for (File f : files) {
             if (!f.isFile()) continue;
+            if (!platform.acceptsRom(f.getName())) continue;
             String lower = f.getName().toLowerCase();
-            boolean ok = false;
-            for (String ext : ROM_EXTS) if (lower.endsWith(ext)) { ok = true; break; }
-            if (!ok) continue;
             GameEntry g = new GameEntry();
             g.file = f;
             g.platform = platform;
             g.size = f.length();
-            // arcade roms are MAME/FBA driver zips: the zip basename IS the rom
-            // key (driver name); console roms key on the inner file name.
-            boolean arcade = "ARCADE".equals(platform);
+            // 街机 rom 是 MAME/FBA 驱动的 zip：zip 名就是 rom key（驱动名）；
+            // 主机 rom 的 key 是压缩包里的文件名。
+            boolean arcade = platform.arcade;
             g.romBase = (!arcade && lower.endsWith(".zip")) ? innerName(f) : GameEntry.stripExt(f.getName());
             if (g.romBase == null) g.romBase = GameEntry.stripExt(f.getName());
-            if (arcade && isArcadeBios(g.romBase)) continue;
+            if (platform.isBios(g.romBase)) continue;
             GameDb.hydrate(g);
             if (arcade && (g.customName == null || g.customName.length() == 0)) {
-                // arcade zips are named by driver ("mslug"); show the Chinese title
-                // when the bundled table has one, without touching user renames
+                // 街机 zip 用驱动名命名（mslug），有中文表就用中文名，不动用户自己的重命名
                 g.title = org.local.gamebox.provider.ArcadeCatalog.chineseName(g.romBase);
             }
             out.add(g);
@@ -61,10 +48,10 @@ public class Library {
         return out;
     }
 
-    /** Scan every platform (for local search / settings stats). */
+    /** 扫所有平台（本地搜索 / 设置页统计用）。 */
     public static List<GameEntry> scanAll() {
         List<GameEntry> out = new ArrayList<>();
-        for (String p : new String[]{"FC", "SFC", "MD", "ARCADE"}) out.addAll(scan(p));
+        for (Platform p : Platform.all()) out.addAll(scan(p));
         return out;
     }
 

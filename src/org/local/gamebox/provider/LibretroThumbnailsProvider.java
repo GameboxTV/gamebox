@@ -1,6 +1,7 @@
 package org.local.gamebox.provider;
 
 import org.local.gamebox.Net;
+import org.local.gamebox.Platform;
 import org.local.gamebox.scrape.Files;
 
 import java.io.File;
@@ -21,28 +22,30 @@ public class LibretroThumbnailsProvider implements ContentProvider {
     public String id() { return "libretro-thumbnails"; }
     public String label() { return "封面源 · libretro-thumbnails（jsdelivr 镜像）"; }
 
-    static String repoFor(String platform) {
-        if ("SFC".equals(platform)) return "Nintendo_-_Super_Nintendo_Entertainment_System";
-        if ("MD".equals(platform))  return "Sega_-_Mega_Drive_-_Genesis";
-        return "Nintendo_-_Nintendo_Entertainment_System";
+    static String repoFor(Platform platform) {
+        if (platform == Platform.SFC) return "Nintendo_-_Super_Nintendo_Entertainment_System";
+        if (platform == Platform.MD)  return "Sega_-_Mega_Drive_-_Genesis";
+        if (platform == Platform.FC)  return "Nintendo_-_Nintendo_Entertainment_System";
+        return null;
     }
 
-    public static File cacheFile(String platform, String romBase) {
-        File dir = new File(Files.dataRoot(), "covers/" + platform);
+    public static File cacheFile(Platform platform, String romBase) {
+        File dir = new File(Files.dataRoot(), "covers/" + platform.id);
         dir.mkdirs();
         return new File(dir, romBase + ".png");
     }
 
     @Override
-    public File cover(String platform, String romBase) throws Exception {
-        // ARCADE roms key on driver names ("mslug"); libretro FBNeo thumbs key on
-        // full titles ("Metal Slug - Super Vehicle-001"). No title map locally
-        // (drvrom.xml has board categories only) — skip until ADB metadata lands.
-        if ("ARCADE".equals(platform)) return null;
+    public File cover(Platform platform, String romBase) throws Exception {
+        // ARCADE rom 用驱动名（"mslug"）做 key，而 libretro 的 FBNeo 封面用完整标题
+        // （"Metal Slug - Super Vehicle-001"）。本地没有标题表（drvrom.xml 只有板卡分类），
+        // 等 ADB 元数据到位再说。
+        if (platform.arcade) return null;
         File f = cacheFile(platform, romBase);
         if (f.exists() && f.length() > 100) return f;
         String enc = URLEncoder.encode(romBase, "UTF-8").replace("+", "%20") + ".png";
         String repo = repoFor(platform);
+        if (repo == null) return null;
         // jsDelivr only: the raw.githubusercontent mirror fails on API 19 with
         // SSLHandshakeException (verified in logcat), so trying it just wasted a
         // round trip on every miss.
@@ -90,8 +93,8 @@ public class LibretroThumbnailsProvider implements ContentProvider {
         }
     }
 
-    @Override public List<RomEntry> catalog(String p, boolean f) { return java.util.Collections.emptyList(); }
-    @Override public List<RomEntry> search(String p, String q, int l) { return java.util.Collections.emptyList(); }
+    @Override public List<RomEntry> catalog(Platform p) { return java.util.Collections.emptyList(); }
+    @Override public List<RomEntry> search(Platform p, String q, int l) { return java.util.Collections.emptyList(); }
     @Override public void download(RomEntry e, File d, Progress cb) {}
 
     @Override

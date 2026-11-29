@@ -153,7 +153,7 @@ public class SearchActivity extends BaseActivity {
                 ui.post(new Runnable() {
                     @Override public void run() {
                         all = loaded;
-                        count.setText("本地共 " + all.size() + " 个游戏（FC / SFC / MD / 街机）");
+                        count.setText(scopeText());
                         adapter.notifyDataSetChanged();
                     }
                 });
@@ -174,9 +174,19 @@ public class SearchActivity extends BaseActivity {
             }
         }
         adapter.notifyDataSetChanged();
-        if (q.length() == 0) count.setText("本地共 " + all.size() + " 个游戏（FC / SFC / MD / 街机）");
+        if (q.length() == 0) count.setText(scopeText());
         else if (results.isEmpty()) count.setText("没有匹配「" + input.getText() + "」的游戏");
         else count.setText("匹配 " + results.size() + " 个");
+    }
+
+    /** 「本地共 12 个游戏（红白机 / 超任 / 世嘉 / 街机）」。平台清单从 Platform 来，不写死。 */
+    private String scopeText() {
+        StringBuilder names = new StringBuilder();
+        for (Platform p : Platform.all()) {
+            if (names.length() > 0) names.append(" / ");
+            names.append(p.label);
+        }
+        return "本地共 " + all.size() + " 个游戏（" + names + "）";
     }
 
     private void launch(int pos) {
@@ -184,7 +194,7 @@ public class SearchActivity extends BaseActivity {
         GameEntry g = results.get(pos);
         Library.markPlayed(g);
         Intent i = new Intent(this, EmuActivity.class);
-        i.putExtra("emu", g.platform);
+        i.putExtra("emu", g.platform.id);
         i.putExtra("rom", g.file.getAbsolutePath());
         startActivity(i);
     }
@@ -205,7 +215,7 @@ public class SearchActivity extends BaseActivity {
                     case 0: launch(pos); break;
                     case 1:
                         Intent d = new Intent(SearchActivity.this, DetailActivity.class);
-                        d.putExtra("emu", g.platform);
+                        d.putExtra("emu", g.platform.id);
                         d.putExtra("rom", g.file.getAbsolutePath());
                         startActivity(d);
                         break;
