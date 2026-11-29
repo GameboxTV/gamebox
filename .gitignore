@@ -1,0 +1,11 @@
+# 编译产物
+build/
+gamebox.apk
+gamebox.apk.idsig
+
+# 由 jni/arcade_bridge.c 编译生成，build.sh 会自动重编
+jniLibs/armeabi-v7a/libarcadebridge.so
+
+# 编辑器
+.vscode/
+*.swp
