@@ -10,11 +10,16 @@ import java.io.PrintWriter;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Persistent per-platform metadata database: romBase -> GameEntry fields (JSON). */
-public class GameDb {
+/**
+ * 每平台一份的元数据存储：romBase -> GameEntry 的几个字段（JSON）。
+ *
+ * 只给 Library 用，所以是 package-private 的 —— 界面层想改东西只能走 Library，
+ * 这样「改了要存盘」这件事不可能被漏掉。
+ */
+class GameDb {
     private static final Map<String, Map<String, JSONObject>> cache = new HashMap<>();
 
-    private static Map<String, JSONObject> load(Platform platform) {
+    private static synchronized Map<String, JSONObject> load(Platform platform) {
         Map<String, JSONObject> m = cache.get(platform.id);
         if (m != null) return m;
         m = new HashMap<>();
@@ -38,15 +43,24 @@ public class GameDb {
         return m;
     }
 
-    public static JSONObject get(Platform platform, String romBase) {
+    static synchronized JSONObject get(Platform platform, String romBase) {
         return load(platform).get(romBase);
     }
 
-    public static void put(Platform platform, String romBase, GameEntry g) {
+    static synchronized void put(Platform platform, String romBase, GameEntry g) {
         load(platform).put(romBase, g.toJson());
     }
 
-    public static synchronized void save(Platform platform) {
+    static synchronized int count(Platform platform) {
+        return load(platform).size();
+    }
+
+    static synchronized void remove(Platform platform, String romBase) {
+        if (romBase == null) return;
+        if (load(platform).remove(romBase) != null) save(platform);
+    }
+
+    static synchronized void save(Platform platform) {
         Map<String, JSONObject> m = load(platform);
         try {
             JSONObject root = new JSONObject();
@@ -57,13 +71,25 @@ public class GameDb {
         } catch (Exception ignored) {}
     }
 
-    /** Apply stored metadata onto a freshly scanned entry. */
-    public static void hydrate(GameEntry g) {
+    /**
+     * 清空一个平台的元数据：内存和文件一起清。
+     *
+     * 以前设置页直接 `Files.db(p).delete()` 删文件，内存里的 map 还留着，
+     * 于是重新刮削时又把旧数据原样写回文件 —— 「清库」根本没清掉。
+     */
+    static synchronized void reset(Platform platform) {
+        cache.put(platform.id, new HashMap<String, JSONObject>());
+        File f = Files.db(platform);
+        if (f.exists()) f.delete();
+    }
+
+    /** 把存着的元数据套到刚扫出来的条目上。 */
+    static void hydrate(GameEntry g) {
         JSONObject o = get(g.platform, g.romBase);
         if (o != null) GameEntry.apply(g, o);
     }
 
-    public static void store(GameEntry g) {
+    static void store(GameEntry g) {
         put(g.platform, g.romBase, g);
         save(g.platform);
     }

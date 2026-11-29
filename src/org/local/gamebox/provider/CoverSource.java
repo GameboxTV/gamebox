@@ -27,6 +27,12 @@ public interface CoverSource {
     /** 丢掉缓存重新取（「刷新封面」用）。null / 抛异常的约定同 get()。 */
     File refresh(Platform platform, String romBase) throws Exception;
 
+    /** 缓存里现在有多少张。 */
+    int count();
+
+    /** 清空缓存。 */
+    void clearAll();
+
     /** 连通性检查，返回毫秒；失败抛异常。 */
     long probe() throws Exception;
 }

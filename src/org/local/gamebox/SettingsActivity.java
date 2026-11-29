@@ -5,7 +5,6 @@ import org.local.gamebox.ui.Icons;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -22,7 +21,6 @@ import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -206,15 +204,12 @@ public class SettingsActivity extends BaseActivity {
             @Override public void onClick(View v) {
                 Notify.info("开始重新刮削…");
                 new Thread(new Runnable() { @Override public void run() {
-                    final int n = Library.scanAll().size();
-                    // 只清主机平台的库：街机没封面可刮，清了会把用户重命名丢光
-                    for (Platform p : Platform.consoles()) {
-                        File db = Files.db(p);
-                        if (db.exists()) db.delete();
-                    }
-                    org.local.gamebox.scrape.Library.scrapeAsync(Library.scanAll(), null);
+                    // 清库这件事由 Library/GameDb 自己做（以前界面直接删文件，
+                    // 内存里的旧数据还在，重刮时又被原样写回去）
+                    final int n = Library.resetConsolesMetadata();
+                    Library.scrapeAsync(Library.scanAll(), null);
                     runOnUiThread(new Runnable() { @Override public void run() {
-                        Notify.success("已开始刮削 " + n + " 个游戏");
+                        Notify.success("已清空并重新刮削 " + n + " 个游戏");
                     }});
                 }}).start();
             }
@@ -302,14 +297,15 @@ public class SettingsActivity extends BaseActivity {
             runOnUiThread(new Runnable() { @Override public void run() {
                 row(box, Icons.FOLDER, "游戏目录", counts.toString(),
                         new View.OnClickListener() {
-                            @Override public void onClick(View v) { Notify.info(Files.gamesDir(Platform.FC).getParent()); }
+                            @Override public void onClick(View v) { Notify.info(Library.romDir(Platform.FC).getParent()); }
                         });
                 divider(box);
-                row(box, Icons.CACHED, "封面缓存", countCovers() + " 个 · 清理", new View.OnClickListener() {
+                row(box, Icons.CACHED, "封面缓存", ProviderRegistry.cover().count() + " 个 · 清理",
+                        new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         ActionMenu.confirm(SettingsActivity.this, "清空封面缓存？下次会自动重新下载", "清空缓存", new Runnable() {
                             @Override public void run() {
-                                clearCovers();
+                                ProviderRegistry.cover().clearAll();
                                 Notify.success("封面缓存已清空");
                                 recreate();
                             }
@@ -320,23 +316,6 @@ public class SettingsActivity extends BaseActivity {
                 row(box, Icons.STORAGE, "可用空间", (free / 1024 / 1024 / 1024) + " GB", null);
             }});
         }}).start();
-    }
-
-    private int countCovers() {
-        int n = 0;
-        for (Platform p : Platform.all()) {
-            File[] f = new File(Files.dataRoot(), "covers/" + p.id).listFiles();
-            if (f != null) n += f.length;
-        }
-        return n;
-    }
-
-    private void clearCovers() {
-        for (Platform p : Platform.all()) {
-            File[] f = new File(Files.dataRoot(), "covers/" + p.id).listFiles();
-            if (f != null) for (File x : f) x.delete();
-        }
-        org.local.gamebox.ui.GameCard.clearCache();
     }
 
     private void buildAbout() {

@@ -30,9 +30,7 @@ public class LibretroThumbnailsProvider implements CoverSource {
 
     @Override
     public File cached(Platform platform, String romBase) {
-        File dir = new File(Files.dataRoot(), "covers/" + platform.id);
-        dir.mkdirs();
-        return new File(dir, romBase + ".png");
+        return new File(coversDir(platform), romBase + ".png");
     }
 
     @Override
@@ -47,9 +45,50 @@ public class LibretroThumbnailsProvider implements CoverSource {
 
     @Override
     public File refresh(Platform platform, String romBase) throws Exception {
-        File f = cached(platform, romBase);
-        if (f.exists()) f.delete();
-        return get(platform, romBase);
+        if (platform.arcade) return null;
+        File keep = cached(platform, romBase);
+        File fresh = new File(keep.getPath() + ".refresh");
+        File got;
+        try {
+            got = fetch(platform, romBase, fresh);
+        } catch (Exception e) {
+            fresh.delete();
+            throw e;          // 旧封面留着：刷不出来不该把已有的一张弄没
+        }
+        if (got == null) {     // 上游明确说没有
+            fresh.delete();
+            if (keep.exists()) keep.delete();
+            return null;
+        }
+        if (!fresh.renameTo(keep)) {
+            fresh.delete();
+            throw new java.io.IOException("重命名失败");
+        }
+        return keep;           // mtime 变了，显示层会自己重读
+    }
+
+    @Override
+    public int count() {
+        int n = 0;
+        for (Platform p : Platform.all()) {
+            File[] f = coversDir(p).listFiles();
+            if (f != null) n += f.length;
+        }
+        return n;
+    }
+
+    @Override
+    public void clearAll() {
+        for (Platform p : Platform.all()) {
+            File[] f = coversDir(p).listFiles();
+            if (f != null) for (File x : f) x.delete();
+        }
+    }
+
+    private static File coversDir(Platform platform) {
+        File dir = new File(Files.dataRoot(), "covers/" + platform.id);
+        dir.mkdirs();
+        return dir;
     }
 
     /**

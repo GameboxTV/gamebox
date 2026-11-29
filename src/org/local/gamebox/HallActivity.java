@@ -7,19 +7,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.AbsListView;
 import android.widget.AdapterView;
-import android.widget.BaseAdapter;
-import android.widget.FrameLayout;
 import android.widget.GridView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.local.gamebox.provider.ProviderRegistry;
-import org.local.gamebox.scrape.Files;
-import org.local.gamebox.scrape.GameDb;
 import org.local.gamebox.scrape.GameEntry;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
@@ -29,7 +22,6 @@ import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -246,7 +238,7 @@ public class HallActivity extends BaseActivity {
                             }
                         } else {
                             detailName.setText("这个平台还没有游戏");
-                            detailSub.setText("按 X 去下载，或把 zip 放进 " + Files.gamesDir(PLATFORMS[platform]).getPath());
+                            detailSub.setText("按 X 去下载，或把 zip 放进 " + Library.romDir(PLATFORMS[platform]).getPath());
                             if (focusGridAfterLoad || cur == null || cur == grid) {
                                 focusTab(platform);
                             }
@@ -285,12 +277,7 @@ public class HallActivity extends BaseActivity {
 
     private void launch(int pos) {
         if (pos < 0 || pos >= games.size()) return;
-        GameEntry g = games.get(pos);
-        Library.markPlayed(g);
-        Intent i = new Intent(this, EmuActivity.class);
-        i.putExtra("emu", g.platform.id);
-        i.putExtra("rom", g.file.getAbsolutePath());
-        startActivity(i);
+        Library.play(this, games.get(pos));
     }
 
     /** Platform whose tab currently has focus (falls back to the active one). */
@@ -325,35 +312,9 @@ public class HallActivity extends BaseActivity {
             @Override public void onPick(int i) {
                 switch (i) {
                     case 0: launch(pos); break;
-                    case 1:
-                        Intent d = new Intent(HallActivity.this, DetailActivity.class);
-                        d.putExtra("emu", g.platform.id);
-                        d.putExtra("rom", g.file.getAbsolutePath());
-                        startActivity(d);
-                        break;
+                    case 1: Library.openDetail(HallActivity.this, g); break;
                     case 2: rename(g); break;
-                    case 3:
-                        new Thread(new Runnable() { @Override public void run() {
-                            org.local.gamebox.ui.GameCard.clearCache();
-                            String msg;
-                            boolean ok = false;
-                            try {
-                                File refreshed = ProviderRegistry.cover().refresh(g.platform, g.romBase);
-                                g.coverState = refreshed != null ? "ok" : "missing";
-                                GameDb.store(g);
-                                ok = refreshed != null;
-                                msg = ok ? "封面已更新" : "没有找到封面";
-                            } catch (Exception e) {
-                                msg = "封面获取失败，请稍后重试";
-                            }
-                            final boolean got = ok;
-                            final String text = msg;
-                            ui.post(new Runnable() { @Override public void run() {
-                                adapter.notifyDataSetChanged();
-                                if (got) Notify.success(text); else Notify.error(text);
-                            }});
-                        }}).start();
-                        break;
+                    case 3: refreshCover(g); break;
                     case 4: delete(g); break;
                 }
             }
@@ -363,8 +324,7 @@ public class HallActivity extends BaseActivity {
     private void rename(final GameEntry g) {
         ActionMenu.input(this, "重命名", g.displayName(), new ActionMenu.OnText() {
             @Override public void onText(String text) {
-                g.customName = text.trim();
-                GameDb.store(g);
+                Library.rename(g, text);
                 adapter.notifyDataSetChanged();
                 showDetail(grid.getSelectedItemPosition());
                 if (g.customName.length() > 0) Notify.success("已重命名为 " + g.customName);
@@ -372,10 +332,20 @@ public class HallActivity extends BaseActivity {
         });
     }
 
+    /** 刷封面：三种结局由 coverState 区分，提示语留在界面层。 */
+    private void refreshCover(final GameEntry g) {
+        Library.refreshCover(g, new Runnable() { @Override public void run() {
+            adapter.notifyDataSetChanged();
+            if ("ok".equals(g.coverState)) Notify.success("封面已更新");
+            else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
+            else Notify.error("封面获取失败，请稍后重试");
+        }});
+    }
+
     private void delete(final GameEntry g) {
         ActionMenu.confirm(this, "删除 " + g.displayName() + "？此操作不可恢复", "删除游戏", new Runnable() {
             @Override public void run() {
-                if (g.file.delete()) {
+                if (Library.delete(g)) {
                     Notify.success("已删除 " + g.displayName());
                     loadGames();
                 } else {

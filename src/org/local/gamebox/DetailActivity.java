@@ -2,7 +2,6 @@ package org.local.gamebox;
 
 import org.local.gamebox.ui.Icons;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -10,8 +9,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.local.gamebox.provider.ProviderRegistry;
-import org.local.gamebox.scrape.GameDb;
 import org.local.gamebox.scrape.GameEntry;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
@@ -21,7 +18,6 @@ import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
 
-import java.io.File;
 
 /** Game detail: big cover, metadata, actions (play/rename/refresh/delete). */
 public class DetailActivity extends BaseActivity {
@@ -38,10 +34,10 @@ public class DetailActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         theme = Theme.load(this);
-        String rom = getIntent().getStringExtra("rom");
-        Platform plat = Platform.of(getIntent().getStringExtra("emu"));
+        String rom = getIntent().getStringExtra(Library.EXTRA_ROM);
+        Platform plat = Platform.of(getIntent().getStringExtra(Library.EXTRA_PLATFORM));
         if (plat == null) { finish(); return; }
-        g = find(plat, rom);
+        g = Library.find(plat, rom);
         if (g == null) { finish(); return; }
 
         LinearLayout root = new LinearLayout(this);
@@ -133,14 +129,6 @@ public class DetailActivity extends BaseActivity {
         render();
     }
 
-    private GameEntry find(Platform platform, String romPath) {
-        if (platform == null || romPath == null) return null;
-        for (GameEntry e : Library.scan(platform)) {
-            if (e.file.getAbsolutePath().equals(romPath)) return e;
-        }
-        return null;
-    }
-
     private void render() {
         nameView.setText(g.displayName());
         badgeView.setText(g.platform + "  ·  已下载");
@@ -155,12 +143,8 @@ public class DetailActivity extends BaseActivity {
 
         cover.setImageBitmap(null);
         cover.setBackgroundColor(Theme.BG3);
-        File f = ProviderRegistry.cover().cached(g.platform, g.romBase);
-        if (f.exists()) {
-            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-            o.inSampleSize = 2;
-            cover.setImageBitmap(android.graphics.BitmapFactory.decodeFile(f.getPath(), o));
-        }
+        android.graphics.Bitmap bm = org.local.gamebox.ui.CoverImage.load(g.platform, g.romBase, 2);
+        if (bm != null) cover.setImageBitmap(bm);
     }
 
     private static String ago(long t) {
@@ -174,48 +158,29 @@ public class DetailActivity extends BaseActivity {
     private void doAction(int i) {
         switch (i) {
             case 0:
-                Library.markPlayed(g);
-                Intent e = new Intent(this, EmuActivity.class);
-                e.putExtra("emu", g.platform.id);
-                e.putExtra("rom", g.file.getAbsolutePath());
-                startActivity(e);
+                Library.play(this, g);
                 break;
             case 1:
                 ActionMenu.input(this, "重命名", g.displayName(), new ActionMenu.OnText() {
                     @Override public void onText(String text) {
-                        g.customName = text.trim();
-                        GameDb.store(g);
+                        Library.rename(g, text);
                         render();
                         Notify.success("已重命名");
                     }
                 });
                 break;
             case 2:
-                new Thread(new Runnable() { @Override public void run() {
-                    org.local.gamebox.ui.GameCard.clearCache();
-                    boolean ok = false;
-                    String msg;
-                    try {
-                        File f = ProviderRegistry.cover().refresh(g.platform, g.romBase);
-                        g.coverState = f != null ? "ok" : "missing";
-                        GameDb.store(g);
-                        ok = f != null;
-                        msg = ok ? "封面已更新" : "没有找到封面";
-                    } catch (Exception e) {
-                        msg = "封面获取失败，请稍后重试";
-                    }
-                    final boolean got = ok;
-                    final String text = msg;
-                    runOnUiThread(new Runnable() { @Override public void run() {
-                        render();
-                        if (got) Notify.success(text); else Notify.error(text);
-                    }});
-                }}).start();
+                Library.refreshCover(g, new Runnable() { @Override public void run() {
+                    render();
+                    if ("ok".equals(g.coverState)) Notify.success("封面已更新");
+                    else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
+                    else Notify.error("封面获取失败，请稍后重试");
+                }});
                 break;
             case 3:
                 ActionMenu.confirm(this, "删除 " + g.displayName() + "？", "删除游戏", new Runnable() {
                     @Override public void run() {
-                        if (g.file.delete()) {
+                        if (Library.delete(g)) {
                             Notify.success("已删除");
                             finish();
                         } else Notify.error("删除失败");

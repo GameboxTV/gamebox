@@ -1,5 +1,13 @@
 package org.local.gamebox.scrape;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.local.gamebox.DetailActivity;
+import org.local.gamebox.EmuActivity;
 import org.local.gamebox.Platform;
 import org.local.gamebox.provider.ProviderRegistry;
 
@@ -8,12 +16,30 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** 本地库：扫 &lt;sdcard&gt;/Games/&lt;平台&gt;/，挂上持久化的元数据。 */
+/**
+ * 本地游戏：读、改名、删、刷封面、启动，全在这里。
+ *
+ * 这个模块是「本地游戏」这件事的唯一入口。以前不是：
+ * 改名要「改字段 + GameDb.store」两步，这一步在 6 个地方各写一遍；
+ * 刷新封面有两份不同实现，第三份又是另一种；删除和启动各写 4 遍；
+ * 详情页为了找一个游戏，把整个平台的目录重扫一遍。
+ *
+ * 凡是「改了就得存盘」的动作，存盘在这个模块内部完成，调用方不用知道 GameDb 的存在。
+ */
 public class Library {
+    /** 启动模拟器 / 打开详情页要带的 extra。只在这里定义，两边都引用。 */
+    public static final String EXTRA_PLATFORM = "emu";
+    public static final String EXTRA_ROM = "rom";
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    // ---------------------------------------------------------------- 读
 
     public static List<GameEntry> scan(Platform platform) {
         List<GameEntry> out = new ArrayList<>();
@@ -27,21 +53,17 @@ public class Library {
         for (File f : files) {
             if (!f.isFile()) continue;
             if (!platform.acceptsRom(f.getName())) continue;
-            String lower = f.getName().toLowerCase();
+            String romBase = romBaseOf(platform, f);
+            if (platform.isBios(romBase)) continue;
             GameEntry g = new GameEntry();
             g.file = f;
             g.platform = platform;
             g.size = f.length();
-            // 街机 rom 是 MAME/FBA 驱动的 zip：zip 名就是 rom key（驱动名）；
-            // 主机 rom 的 key 是压缩包里的文件名。
-            boolean arcade = platform.arcade;
-            g.romBase = (!arcade && lower.endsWith(".zip")) ? innerName(f) : GameEntry.stripExt(f.getName());
-            if (g.romBase == null) g.romBase = GameEntry.stripExt(f.getName());
-            if (platform.isBios(g.romBase)) continue;
+            g.romBase = romBase;
             GameDb.hydrate(g);
-            if (arcade && (g.customName == null || g.customName.length() == 0)) {
+            if (platform.arcade && (g.customName == null || g.customName.length() == 0)) {
                 // 街机 zip 用驱动名命名（mslug），有中文表就用中文名，不动用户自己的重命名
-                g.title = org.local.gamebox.provider.ArcadeCatalog.chineseName(g.romBase);
+                g.title = org.local.gamebox.provider.ArcadeCatalog.chineseName(romBase);
             }
             out.add(g);
         }
@@ -53,6 +75,28 @@ public class Library {
         List<GameEntry> out = new ArrayList<>();
         for (Platform p : Platform.all()) out.addAll(scan(p));
         return out;
+    }
+
+    /** 按 rom 路径找一条；找不到返回 null。 */
+    public static GameEntry find(Platform platform, String romPath) {
+        if (platform == null || romPath == null) return null;
+        for (GameEntry e : scan(platform)) {
+            if (e.file.getAbsolutePath().equals(romPath)) return e;
+        }
+        return null;
+    }
+
+    /**
+     * 一个 ROM 的身份：街机 zip 用文件名（驱动名），主机 zip 用包里的 ROM 名。
+     * 扫描、删除、封面缓存都认这一个 key。
+     */
+    static String romBaseOf(Platform platform, File f) {
+        String lower = f.getName().toLowerCase();
+        if (!platform.arcade && lower.endsWith(".zip")) {
+            String inner = innerName(f);
+            if (inner != null) return inner;
+        }
+        return GameEntry.stripExt(f.getName());
     }
 
     static String innerName(File zip) {
@@ -71,43 +115,156 @@ public class Library {
         return null;
     }
 
-    /**
-     * Background scrape: fetch covers for entries lacking them, persist state.
-     * Transient network failures leave coverState as "none" so later launches retry;
-     * only a confirmed 404 (cover() returning null) is persisted as "missing".
-     */
-    public static void scrapeAsync(final List<GameEntry> games, final Runnable onEach) {
-        new Thread(new Runnable() {
-            @Override public void run() {
-                for (GameEntry g : games) {
-                    if ("ok".equals(g.coverState) || "missing".equals(g.coverState)) continue;
-                    try {
-                        File f = ProviderRegistry.cover().get(g.platform, g.romBase);
-                        g.coverState = f != null ? "ok" : "missing";
-                        GameDb.store(g);
-                        if (onEach != null) onEach.run();
-                    } catch (Exception ignored) {
-                        // transient network error: keep "none" to retry later
-                    }
-                }
-            }
-        }).start();
+    // ---------------------------------------------------------------- 写
+
+    /** 改显示名。存盘在里面，调用方不用再管。 */
+    public static void rename(GameEntry g, String name) {
+        g.customName = name == null ? "" : name.trim();
+        GameDb.store(g);
     }
 
-    public static void scrapeOne(final GameEntry g) {
-        new Thread(new Runnable() {
-            @Override public void run() {
+    public static boolean delete(GameEntry g) {
+        return delete(g.platform, g.file.getName());
+    }
+
+    /** 删一个 ROM 文件，顺手把它的元数据和封面缓存也清掉。 */
+    public static boolean delete(Platform platform, String fileName) {
+        File f = fileFor(platform, fileName);
+        String romBase = romBaseOf(platform, f);   // 删之前取，主机 zip 要开包
+        boolean gone = f.delete();
+        if (gone) {
+            GameDb.remove(platform, romBase);
+            File cover = ProviderRegistry.cover().cached(platform, romBase);
+            if (cover.exists()) cover.delete();
+        }
+        return gone;
+    }
+
+    /** 这个平台的 ROM 目录。 */
+    public static File romDir(Platform platform) {
+        return Files.gamesDir(platform);
+    }
+
+    /**
+     * 保证某个 romBase 的封面在本地（没有就去上游要一次）。
+     * 下载页给还没下载的条目配缩略图时用 —— 它要的是「本地有没有这张图」，
+     * 不是「封面源长什么样」。
+     */
+    public static void ensureCover(Platform platform, String romBase) throws Exception {
+        ProviderRegistry.cover().get(platform, romBase);
+    }
+
+    /** 这个平台上某个文件名对应的本地文件（不创建）。 */
+    public static File fileFor(Platform platform, String fileName) {
+        return new File(Files.gamesDir(platform), fileName);
+    }
+
+    public static boolean exists(Platform platform, String fileName) {
+        return fileFor(platform, fileName).exists();
+    }
+
+    /**
+     * 记一笔「玩过」。写盘在后台线程：调用方紧接着就要起模拟器，
+     * 不该为了写一个 JSON 卡在 UI 线程上。
+     */
+    public static void markPlayed(final GameEntry g) {
+        g.lastPlayed = System.currentTimeMillis();
+        new Thread(new Runnable() { @Override public void run() {
+            GameDb.store(g);
+        }}).start();
+    }
+
+    // ---------------------------------------------------------------- 封面
+
+    /** 封面缓存在哪个文件（显示用）。缓存布局本身仍然归 CoverSource。 */
+    public static File coverFile(Platform platform, String romBase) {
+        return ProviderRegistry.cover().cached(platform, romBase);
+    }
+
+    public static File coverFile(GameEntry g) {
+        return coverFile(g.platform, g.romBase);
+    }
+
+    /**
+     * 丢掉缓存重新刮一张，然后落盘，最后回 UI 线程。
+     *
+     * 三种结局分得清：
+     *   ok      → 拿到了
+     *   missing → 上游明确说没有（以后不再自动重试）
+     *   其它    → 这次网络不行，状态不动（下次还会试）
+     */
+    public static void refreshCover(final GameEntry g, final Runnable onDone) {
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                File f = ProviderRegistry.cover().refresh(g.platform, g.romBase);
+                g.coverState = f != null ? "ok" : "missing";
+                GameDb.store(g);
+            } catch (Exception ignored) {
+                // 瞬时失败：状态留着，下次再试
+            }
+            if (onDone != null) MAIN.post(onDone);
+        }}).start();
+    }
+
+    /**
+     * 后台给缺封面的游戏补图，每刮到一张就通知一次。
+     * 落盘只在最后做一遍 —— 以前每刮一张就把整个平台的 JSON 重写一次。
+     */
+    public static void scrapeAsync(final List<GameEntry> games, final Runnable onEach) {
+        new Thread(new Runnable() { @Override public void run() {
+            Set<Platform> touched = new HashSet<>();
+            for (GameEntry g : games) {
+                if ("ok".equals(g.coverState) || "missing".equals(g.coverState)) continue;
                 try {
                     File f = ProviderRegistry.cover().get(g.platform, g.romBase);
                     g.coverState = f != null ? "ok" : "missing";
-                    GameDb.store(g);
-                } catch (Exception ignored) {}
+                    GameDb.put(g.platform, g.romBase, g);
+                    touched.add(g.platform);
+                    if (onEach != null) MAIN.post(onEach);
+                } catch (Exception ignored) {
+                    // 瞬时网络错误：留着 none（重试），别钉成 missing
+                }
             }
-        }).start();
+            for (Platform p : touched) GameDb.save(p);
+        }}).start();
     }
 
-    public static void markPlayed(GameEntry g) {
-        g.lastPlayed = System.currentTimeMillis();
-        GameDb.store(g);
+    // ---------------------------------------------------------------- 维护
+
+    /** 清空主机平台的元数据（含重命名）。街机不清：它没有封面可刮，清了纯亏。 */
+    public static int resetConsolesMetadata() {
+        int n = 0;
+        for (Platform p : Platform.consoles()) {
+            n += GameDb.count(p);
+            GameDb.reset(p);
+        }
+        return n;
+    }
+
+    // ---------------------------------------------------------------- 启动
+
+    /** 进游戏（顺手记 lastPlayed）。 */
+    public static void play(Activity from, GameEntry g) {
+        markPlayed(g);
+        from.startActivity(emulatorIntent(from, g));
+    }
+
+    /** 打开详情页。 */
+    public static void openDetail(Activity from, GameEntry g) {
+        from.startActivity(detailIntent(from, g));
+    }
+
+    public static Intent emulatorIntent(Context c, GameEntry g) {
+        return withGame(new Intent(c, EmuActivity.class), g);
+    }
+
+    public static Intent detailIntent(Context c, GameEntry g) {
+        return withGame(new Intent(c, DetailActivity.class), g);
+    }
+
+    private static Intent withGame(Intent i, GameEntry g) {
+        i.putExtra(EXTRA_PLATFORM, g.platform.id);
+        i.putExtra(EXTRA_ROM, g.file.getAbsolutePath());
+        return i;
     }
 }

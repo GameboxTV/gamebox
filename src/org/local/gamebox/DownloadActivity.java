@@ -22,7 +22,7 @@ import android.widget.TextView;
 import org.local.gamebox.provider.ArcadeCatalog;
 import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.provider.RomSource;
-import org.local.gamebox.scrape.Files;
+import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
 import org.local.gamebox.ui.HintBar;
@@ -339,7 +339,7 @@ public class DownloadActivity extends BaseActivity {
     private void download(final int pos) {
         if (pos < 0 || pos >= results.size()) return;
         final RomSource.RomEntry e = results.get(pos);
-        final File dest = new File(Files.gamesDir(platform), e.name);
+        final File dest = Library.fileFor(platform, e.name);
         if (dest.exists()) {
             Notify.info("已存在：" + e.name);
             return;
@@ -382,6 +382,16 @@ public class DownloadActivity extends BaseActivity {
         }).start();
     }
 
+    /** 后台给一行取封面；拿到就刷新一次列表。 */
+    private static boolean ensureCoverOk(Platform p, String romBase) {
+        try {
+            Library.ensureCover(p, romBase);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static String stripExt(String n) {
         int i = n.lastIndexOf('.');
         return i > 0 ? n.substring(0, i) : n;
@@ -395,7 +405,7 @@ public class DownloadActivity extends BaseActivity {
         final int pos = list.getSelectedItemPosition();
         if (pos < 0 || pos >= results.size()) return;
         final RomSource.RomEntry e = results.get(pos);
-        final File dest = new File(Files.gamesDir(platform), e.name);
+        final File dest = Library.fileFor(platform, e.name);
         boolean exists = dest.exists();
         ActionMenu.Item[] items = exists
                 ? new ActionMenu.Item[]{
@@ -415,7 +425,7 @@ public class DownloadActivity extends BaseActivity {
                     } else {
                         ActionMenu.confirm(DownloadActivity.this, "删除本地文件？", "删除", new Runnable() {
                             @Override public void run() {
-                                if (dest.delete()) {
+                                if (Library.delete(platform, e.name)) {
                                     Notify.success("已删除");
                                     adapter.notifyDataSetChanged();
                                 } else Notify.error("删除失败");
@@ -495,7 +505,7 @@ public class DownloadActivity extends BaseActivity {
             String base = stripExt(e.name);
             String cn = cnOf(base);
             h.name.setText(cn != null ? cn + "  " + base : base);
-            File dest = new File(Files.gamesDir(platform), e.name);
+            File dest = Library.fileFor(platform, e.name);
             boolean exists = dest.exists();
             long sz = exists ? dest.length() : 0;
             h.sub.setText(exists
@@ -507,17 +517,15 @@ public class DownloadActivity extends BaseActivity {
 
             h.cover.setImageBitmap(null);
             h.cover.setBackgroundColor(Theme.BG3);
-            File cov = ProviderRegistry.cover().cached(platform, base);
-            if (cov.exists()) {
-                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-                o.inSampleSize = 4;
-                h.cover.setImageBitmap(android.graphics.BitmapFactory.decodeFile(cov.getPath(), o));
+            android.graphics.Bitmap cov = org.local.gamebox.ui.CoverImage.load(platform, base, 4);
+            if (cov != null) {
+                h.cover.setImageBitmap(cov);
             } else {
                 final String fb = base;
                 new Thread(new Runnable() {
                     @Override public void run() {
                         try {
-                            if (ProviderRegistry.cover().get(platform, fb) != null) {
+                            if (ensureCoverOk(platform, fb)) {
                                 ui.post(new Runnable() {
                                     @Override public void run() { adapter.notifyDataSetChanged(); }
                                 });

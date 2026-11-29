@@ -2,7 +2,6 @@ package org.local.gamebox;
 
 import org.local.gamebox.ui.Icons;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.Editable;
@@ -12,7 +11,6 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -191,12 +189,7 @@ public class SearchActivity extends BaseActivity {
 
     private void launch(int pos) {
         if (pos < 0 || pos >= results.size()) return;
-        GameEntry g = results.get(pos);
-        Library.markPlayed(g);
-        Intent i = new Intent(this, EmuActivity.class);
-        i.putExtra("emu", g.platform.id);
-        i.putExtra("rom", g.file.getAbsolutePath());
-        startActivity(i);
+        Library.play(this, results.get(pos));
     }
 
     private void showMenu() {
@@ -213,30 +206,29 @@ public class SearchActivity extends BaseActivity {
             @Override public void onPick(int i) {
                 switch (i) {
                     case 0: launch(pos); break;
-                    case 1:
-                        Intent d = new Intent(SearchActivity.this, DetailActivity.class);
-                        d.putExtra("emu", g.platform.id);
-                        d.putExtra("rom", g.file.getAbsolutePath());
-                        startActivity(d);
-                        break;
+                    case 1: Library.openDetail(SearchActivity.this, g); break;
                     case 2:
                         ActionMenu.input(SearchActivity.this, "重命名", g.displayName(), new ActionMenu.OnText() {
                             @Override public void onText(String text) {
-                                g.customName = text.trim();
-                                org.local.gamebox.scrape.GameDb.store(g);
+                                Library.rename(g, text);
                                 adapter.notifyDataSetChanged();
                                 Notify.success("已重命名");
                             }
                         });
                         break;
                     case 3:
-                        Library.scrapeOne(g);
                         Notify.info("正在刷新封面…");
+                        Library.refreshCover(g, new Runnable() { @Override public void run() {
+                            adapter.notifyDataSetChanged();
+                            if ("ok".equals(g.coverState)) Notify.success("封面已更新");
+                            else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
+                            else Notify.error("封面获取失败，请稍后重试");
+                        }});
                         break;
                     case 4:
                         ActionMenu.confirm(SearchActivity.this, "删除 " + g.displayName() + "？", "删除游戏", new Runnable() {
                             @Override public void run() {
-                                if (g.file.delete()) {
+                                if (Library.delete(g)) {
                                     results.remove(g);
                                     all.remove(g);
                                     adapter.notifyDataSetChanged();

@@ -2,7 +2,6 @@ package org.local.gamebox.ui;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.widget.FrameLayout;
@@ -11,19 +10,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.local.gamebox.Theme;
-import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.scrape.GameEntry;
-
-import java.io.File;
-import java.util.HashMap;
 
 /** Poster card: cover (full-bleed CENTER_CROP) + title, with its own border and glow. */
 public class GameCard extends FrameLayout {
     private static final int GLOW_DP = 6;
     private static final int RADIUS_DP = 10;
     private static final int RING_DP = 2;
-
-    private static final HashMap<String, Bitmap> coverCache = new HashMap<>();
 
     private final ImageView cover;
     private final TextView placeholder;
@@ -94,20 +87,6 @@ public class GameCard extends FrameLayout {
 
     private static Bitmap loadCover(GameEntry g) {
         if (!"ok".equals(g.coverState)) return null;
-        String key = g.platform + "/" + g.romBase;
-        Bitmap cached = coverCache.get(key);
-        if (cached != null) return cached;
-        File f = ProviderRegistry.cover().cached(g.platform, g.romBase);
-        if (!f.exists()) return null;
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inSampleSize = 2;
-        Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
-        if (bm != null) {
-            if (coverCache.size() > 40) coverCache.clear();
-            coverCache.put(key, bm);
-        }
-        return bm;
+        return CoverImage.load(g.platform, g.romBase, 2);
     }
-
-    public static void clearCache() { coverCache.clear(); }
 }
