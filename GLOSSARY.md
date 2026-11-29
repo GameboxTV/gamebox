@@ -20,17 +20,23 @@
 
 **容器（container）** —— 下载到的那个文件，通常是 zip。校验值是 `files[].crc32`。
 
-**dump** —— 容器**里面**的那个 ROM（`.nes` / `.sfc` …）。校验值是 `dump.crc32`，
-「是不是那一盘卡带」看它。两者不是一回事，别混。
+**rom（包内 ROM）** —— 容器**里面**的那个 ROM（`.nes` / `.sfc` / MAME rom），
+字段是条目的 `rom`，校验值 `rom.crc32`，「是不是那一盘卡带」看它。
+和容器的 `files[].crc32` 不是一回事，别混。
 
-**i18n 段** —— feed 里 `(platform, 规范名) → 本地化名` 的映射，语言 tag 用 BCP 47。
-只放游戏名；界面文字不进 feed。
+**cover** —— 封面图的绝对地址，生成期算好的（盒图 → 标题画面 → 截图）。
+`null` = 明确没有封面。运行时只下不猜。
+
+**i18n 段** —— feed 里 `(platform, 规范名) → 显示名` 的映射，语言 tag 用 BCP 47。
+**名字只在这里**：条目里不带任何人类可读的名字，加一种语言只是加一个键。
+取名字的顺序是「当前界面语言 → `en` → 规范名」。`en` 也是这一层（街机的官方英文名），
+不是条目上的特殊字段。界面文字不进 feed。
 
 **正版（official）** —— 不是 Beta/Proto/Demo/Pirate/Unl/Aftermarket、不是坏 dump、不是合卡。
 生成期唯一的过滤条件。
 
 **1G1R** —— 「One Game One ROM」：每个游戏只留一个地区版。**本项目不做**（ADR-0006），
-Retool 的 1G1R DAT 只用来取 `dump.crc32`。
+Retool 的 1G1R DAT 只用来取 `rom.crc32`。
 
 ## 生成期（不在 APK 里）
 
@@ -46,8 +52,8 @@ Retool 的 1G1R DAT 只用来取 `dump.crc32`。
 **RomSource** —— 「一个 ROM 来源：能列目录、能搜、能下」的 seam。现在只有
 `FeedRomSource` 一个实现，读内置 feed。
 
-**CoverSource** —— 封面来源的 seam（libretro-thumbnails + jsdelivr 镜像）。
-封面仓库名归这里，不归 feed。
+**CoverSource** —— 封面来源的 seam。现在的实现是 `FeedCoverSource`：
+地址来自 feed 的 `cover`，它只负责下载和缓存（镜像、缓存目录、解码尺寸归软件）。
 
 **Library** —— 本地游戏的唯一入口：读、改名、删、刷封面、启动。`GameDb` 在它后面。
 

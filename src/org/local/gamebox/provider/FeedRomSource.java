@@ -134,12 +134,12 @@ public class FeedRomSource implements RomSource {
             }
             String have = crc32Of(zf, inner);
             FeedGame g = Feed.bundled().find(e.platform, e.name);
-            if (g != null && g.dumpCrc32 != null && have != null) {
-                if (have.equalsIgnoreCase(g.dumpCrc32)) {
-                    Log.i(TAG, "下载 ok：" + e.name + "（dump crc " + have + " 对上了）");
+            if (g != null && g.romCrc32 != null && have != null) {
+                if (have.equalsIgnoreCase(g.romCrc32)) {
+                    Log.i(TAG, "下载 ok：" + e.name + "（内层 rom crc " + have + " 对上了）");
                 } else {
-                    Log.w(TAG, "dump crc 不符：" + e.name + " 下到 " + have
-                            + "，目录说 " + g.dumpCrc32 + "（另一份 dump，照常可用）");
+                    Log.w(TAG, "内层 rom crc 不符：" + e.name + " 下到 " + have
+                            + "，feed 说 " + g.romCrc32 + "（另一份 dump，照常可用）");
                 }
             } else {
                 Log.i(TAG, "下载 ok：" + e.name + "（" + dest.length() + "B，内含 " + inner.getName() + "）");

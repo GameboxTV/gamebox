@@ -53,11 +53,13 @@ public final class Feed {
 
     /** platform.id → 条目（按名字排序）。 */
     private final Map<String, List<FeedGame>> byPlatform = new HashMap<>();
-    /** platform.id → 规范名 → 本地化名（只保留中文，见 readI18n）。 */
-    private Map<String, Map<String, String>> zh = Collections.emptyMap();
+    /** 语言 tag → platform.id → 规范名 → 本地化名。加一种语言＝feed 里多一个键。 */
     private final Map<String, Map<String, Map<String, String>>> langs = new HashMap<>();
+    /** 显示名的回退顺序：当前界面语言 → en → 规范名。 */
+    private static final String[] LANG_ORDER = {"zh-Hans", "en"};
     /** 第一个用得上 url 的 scheme://host，连通性检查用。 */
     private String origin;
+    private String coverOrigin;
 
     private Feed() { }
 
@@ -101,12 +103,20 @@ public final class Feed {
         return null;
     }
 
-    /** 显示名：有本地化名就用，没有退回规范名。 */
+    /**
+     * 显示名：zh-Hans → en → 规范名。
+     *
+     * 名字只有这一个来源（feed 的 i18n 段）。街机的 name 是驱动名（mslug），
+     * en 那层给的是官方名（Metal Slug - Super Vehicle-001），所以中文缺了也不会露出驱动名。
+     */
     public String displayName(Platform platform, String gameName) {
         if (platform == null || gameName == null) return gameName;
-        Map<String, String> t = zh.get(platform.id);
-        if (t != null) {
-            String v = t.get(gameName);
+        for (String tag : LANG_ORDER) {
+            Map<String, Map<String, String>> perPlatform = langs.get(tag);
+            if (perPlatform == null) continue;
+            Map<String, String> table = perPlatform.get(platform.id);
+            if (table == null) continue;
+            String v = table.get(gameName);
             if (v != null && v.length() > 0) return v;
         }
         return gameName;
@@ -115,8 +125,12 @@ public final class Feed {
     /** "https://archive.org"。探活时用；认不出来返回 null。 */
     public String origin() { return origin; }
 
+    /** 封面图所在的主机（"https://fastly.jsdelivr.net"），探活时用。 */
+    public String coverOrigin() { return coverOrigin; }
+
     /**
-     * 按名字搜一个平台。排序：精确基名 > 精确本地化名 > 基名前缀 > 本地化名前缀 >
+     * 按名字搜一个平台。规范名和每种语言的名字都参与匹配。
+     * 排序：精确基名 > 精确本地化名 > 基名前缀 > 本地化名前缀 >
      * 名字前缀 > 词按序出现 > 子串；同档短的先。
      */
     public List<FeedGame> search(Platform platform, String query, int limit) {
@@ -125,12 +139,19 @@ public final class Feed {
         String fq = Name.fold(q);
         if (fq.length() == 0) return out;
         String[] terms = q.split("\\s+");
-        Map<String, String> names = zh.get(platform.id);
         for (FeedGame g : games(platform)) {
-            String cn = names == null ? null : names.get(g.name);
-            int s = Name.rank(g, cn, fq, terms);
-            if (s < 0) continue;
-            g.score = s;
+            // 每种语言的名字都算一遍（中文名、英文官方名都能搜到），取最好的那个
+            int best = Name.rank(g, null, fq, terms);
+            for (Map<String, Map<String, String>> perPlatform : langs.values()) {
+                Map<String, String> table = perPlatform.get(platform.id);
+                if (table == null) continue;
+                String alt = table.get(g.name);
+                if (alt == null) continue;
+                int sc = Name.rank(g, alt, fq, terms);
+                if (sc >= 0 && (best < 0 || sc < best)) best = sc;
+            }
+            if (best < 0) continue;
+            g.score = best;
             out.add(g);
         }
         Collections.sort(out, BY_SCORE);
@@ -169,15 +190,17 @@ public final class Feed {
         if (f.error == null && f.declaredCount != 0 && f.declaredCount != f.size()) {
             Log.w(TAG, "feed: count 写的是 " + f.declaredCount + "，实际 " + f.size());
         }
-        Log.i(TAG, "feed " + f.id + ": " + f.size() + " 条，中文名 " + f.zhSize()
+        Log.i(TAG, "feed " + f.id + ": " + f.size() + " 条，名字 " + f.nameCount()
                 + " 条，解析 " + (System.currentTimeMillis() - t0) + " ms"
                 + (f.error == null ? "" : "，问题：" + f.error));
         return f;
     }
 
-    private int zhSize() {
+    private int nameCount() {
         int n = 0;
-        for (Map<String, String> m : zh.values()) n += m.size();
+        for (Map<String, Map<String, String>> perPlatform : langs.values()) {
+            for (Map<String, String> m : perPlatform.values()) n += m.size();
+        }
         return n;
     }
 
@@ -209,8 +232,6 @@ public final class Feed {
         r.endObject();
         if (!sawSchema) throw new UnknownSchema(String.valueOf(schema));
         if (schema != null && !SCHEMA.equals(schema)) throw new UnknownSchema(schema);
-        zh = pickLanguage();
-        langs.clear();
         for (List<FeedGame> l : byPlatform.values()) {
             Collections.sort(l, new Comparator<FeedGame>() {
                 @Override public int compare(FeedGame a, FeedGame b) {
@@ -238,12 +259,12 @@ public final class Feed {
         return saw;
     }
 
-    /** 只要中文。别的语言的表读进来就没人用，白占内存。 */
+    /** 每种语言照单全收：feed 里加语言就是多一个键，app 不用改。 */
     private void readI18n(JsonReader r) throws IOException {
         r.beginObject();
         while (r.hasNext()) {
             String lang = r.nextName();
-            boolean keep = lang != null && lang.toLowerCase().startsWith("zh");
+            boolean keep = lang != null && lang.length() > 0;
             r.beginObject();
             Map<String, Map<String, String>> perPlatform = new HashMap<>();
             while (r.hasNext()) {
@@ -270,14 +291,6 @@ public final class Feed {
         r.endObject();
     }
 
-    /** zh-Hans 优先，其次随便哪个中文。 */
-    private Map<String, Map<String, String>> pickLanguage() {
-        Map<String, Map<String, String>> m = langs.get("zh-Hans");
-        if (m != null) return m;
-        for (Map.Entry<String, Map<String, Map<String, String>>> e : langs.entrySet()) return e.getValue();
-        return Collections.emptyMap();
-    }
-
     private void readGames(JsonReader r) throws IOException {
         r.beginArray();
         while (r.hasNext()) {
@@ -289,7 +302,8 @@ public final class Feed {
                 if ("platform".equals(k)) pid = str(r);
                 else if ("name".equals(k)) gname = str(r);
                 else if ("files".equals(k)) readFiles(r, d);
-                else if ("dump".equals(k)) readDump(r, d);
+                else if ("rom".equals(k)) readRom(r, d);
+                else if ("cover".equals(k)) d.cover = str(r);
                 else r.skipValue();
             }
             r.endObject();
@@ -305,9 +319,10 @@ public final class Feed {
             g.urls = d.urls.toArray(new String[0]);
             g.crc32 = d.crc32;
             g.size = d.size;
-            g.dumpFile = d.dumpFile;
-            g.dumpCrc32 = d.dumpCrc;
-            g.dumpSize = d.dumpSize;
+            g.romFile = d.romFile;
+            g.romCrc32 = d.romCrc;
+            g.romSize = d.romSize;
+            g.cover = d.cover;
             List<FeedGame> list = byPlatform.get(p.id);
             if (list == null) {
                 list = new ArrayList<>();
@@ -315,6 +330,7 @@ public final class Feed {
             }
             list.add(g);
             if (origin == null) origin = originOf(g.urls[0]);
+            if (coverOrigin == null && g.cover != null) coverOrigin = originOf(g.cover);
         }
         r.endArray();
     }
@@ -346,15 +362,15 @@ public final class Feed {
         r.endArray();
     }
 
-    private void readDump(JsonReader r, Draft d) throws IOException {
+    private void readRom(JsonReader r, Draft d) throws IOException {
         r.beginObject();
         while (r.hasNext()) {
             String k = r.nextName();
-            if ("file".equals(k)) d.dumpFile = str(r);
+            if ("file".equals(k)) d.romFile = str(r);
             else if ("crc32".equals(k)) {
                 String c = str(r);
-                d.dumpCrc = c == null || c.length() == 0 ? null : c.toLowerCase();
-            } else if ("size".equals(k)) d.dumpSize = num(r);
+                d.romCrc = c == null || c.length() == 0 ? null : c.toLowerCase();
+            } else if ("size".equals(k)) d.romSize = num(r);
             else r.skipValue();
         }
         r.endObject();
@@ -391,9 +407,10 @@ public final class Feed {
         final List<String> urls = new ArrayList<>(2);
         String crc32;
         long size;
-        String dumpFile;
-        String dumpCrc;
-        long dumpSize;
+        String romFile;
+        String romCrc;
+        long romSize;
+        String cover;
     }
 
     private static final class UnknownSchema extends IOException {

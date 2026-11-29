@@ -10,6 +10,8 @@ import org.local.gamebox.Platform;
  *
  * 注意 name 与 file 不是一回事：name 是**身份**（No-Intro 规范名，不带扩展名），
  * file 是**落盘文件名**（由 URL 末段决定，通常是 name + ".zip"）。
+ *
+ * 条目里没有任何人类可读的名字 —— 名字全在 feed 的 i18n 段（见 Feed.displayName）。
  */
 public final class FeedGame {
     public Platform platform;
@@ -23,9 +25,12 @@ public final class FeedGame {
     public long size;
 
     /** 包内 ROM 的文件名 / crc32 / 字节数，没有 DAT 的条目全为 null / 0。 */
-    public String dumpFile;
-    public String dumpCrc32;
-    public long dumpSize;
+    public String romFile;
+    public String romCrc32;
+    public long romSize;
+
+    /** 封面图地址（生成期算好的），没有封面则 null。 */
+    public String cover;
 
     /** search() 的临时排序键。 */
     int score;

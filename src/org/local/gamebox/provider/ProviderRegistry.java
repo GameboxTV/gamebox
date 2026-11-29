@@ -18,11 +18,11 @@ public class ProviderRegistry {
 
     static {
         FeedRomSource feed = new FeedRomSource();
-        LibretroThumbnailsProvider libretro = new LibretroThumbnailsProvider();
+        FeedCoverSource covers = new FeedCoverSource();
         ROMS.add(feed);
-        COVERS.add(libretro);
+        COVERS.add(covers);
         ROM = feed;
-        COVER = libretro;
+        COVER = covers;
     }
 
     public static List<RomSource> romSources() { return ROMS; }

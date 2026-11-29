@@ -11,7 +11,11 @@
      → 只用它带的**内层 ROM crc**（dump 身份：解压后比对，换容器也认得出）
      不用它筛条目：多版本就都留着，让用户自己挑
   3. 中文名（主机：yingw/rom-name-cn 的 CSV；街机：MamePlus 的 mame_cn.lst）
-     → 只进 i18n 段，缺了就退回 No-Intro 英文名
+     → 只进 i18n 段，缺了就退回 en，再缺退回 name
+  4. 英文官方名（街机：MAME.dat 优先，FBNeo 的 dat 补）
+     → 也进 i18n（en）。主机的 name 本身就是英文名，不用这一份
+  5. libretro-thumbnails 的文件清单
+     → 封面地址写进每条的 cover（boxart 优先，没有退标题画面，再没有退截图）
 
 条目过滤只有一条：只要正版（去掉测试版/合卡/盗版）。--full 连这条也不做。
 """
@@ -45,6 +49,22 @@ CN_ARCADE = ["Arcade - CPS1.csv", "Arcade - CPS2.csv", "Arcade - CPS3.csv", "Arc
 #   GB18030、tab 分隔：驱动名 <TAB> 中文名 <TAB> 中文名 <TAB> 厂商
 #   覆盖 92%（1939/2107），比 rom-name-cn 那四个板子全得多
 MAME_CN = "https://raw.githubusercontent.com/Ced2911/mame-lx/master/makelang/text/mame_cn.lst"
+
+# 英文官方名：两个 clrmamepro DAT，驱动名 -> 官方名。MAME 的名字更贴封面，优先
+MAME_DAT = "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/mame/MAME.dat"
+FBNEO_DAT = ("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/"
+             "fbneo-member/FBNeo%20-%20Arcade%20Games.dat")
+
+# 封面：libretro-thumbnails 的目录约定。档位顺序 = 海报优先级
+COVER_REPOS = {
+    "FC":     "Nintendo_-_Nintendo_Entertainment_System",
+    "SFC":    "Nintendo_-_Super_Nintendo_Entertainment_System",
+    "MD":     "Sega_-_Mega_Drive_-_Genesis",
+    "ARCADE": "MAME",
+}
+COVER_DIRS = ("Named_Boxarts", "Named_Titles", "Named_Snaps")
+COVER_MIRROR = "https://fastly.jsdelivr.net/gh/libretro-thumbnails/%s@master/%s"
+GITHUB_TREE = "https://api.github.com/repos/libretro-thumbnails/%s/git/trees/master?recursive=1"
 
 
 def fetch(url, path, tries=3, timeout=180):
@@ -201,6 +221,86 @@ def chinese_names():
     return names
 
 
+# ---------------------------------------------------------------- 输入 4：英文官方名
+
+def read_dat_names(fname):
+    """clrmamepro DAT：rom 的 zip 名 = 驱动名，game 的 name = 官方名。"""
+    path = cache(fname)
+    if not os.path.exists(path):
+        fetch(MAME_DAT if fname == "mame.dat" else FBNEO_DAT, path)
+    txt = open(path, encoding="utf-8", errors="replace").read()
+    out = {}
+    for block in txt.split("game (")[1:]:
+        nm = re.search(r'\n\s*name "([^"]*)"', block)
+        rom = re.search(r"rom \( name (\S+?)\.zip", block)
+        if nm and rom:
+            out.setdefault(rom.group(1), nm.group(1))
+    return out
+
+
+def arcade_english_names():
+    """MAME 优先（它和封面文件名对得最齐），MAME 没这个驱动才用 FBNeo 的。"""
+    mame = read_dat_names("mame.dat")
+    fbneo = read_dat_names("fbneo-arcade.dat")
+    names = dict(fbneo)
+    names.update(mame)
+    return names
+
+
+# ---------------------------------------------------------------- 输入 5：封面清单
+
+def cover_index(platform):
+    """{目录名: {小写名: 原名}}。GitHub 的 tree 接口一次给全，缓存在本地。"""
+    repo = COVER_REPOS[platform]
+    path = cache("thumbs-%s.json" % platform.lower())
+    if not os.path.exists(path):
+        fetch(GITHUB_TREE % repo, path)
+    tree = json.load(open(path, encoding="utf-8")).get("tree") or []
+    idx = {}
+    for t in tree:
+        p = t.get("path") or ""
+        if "/" not in p or not p.endswith(".png"):
+            continue
+        d, name = p.split("/", 1)
+        if d in COVER_DIRS:
+            idx.setdefault(d, {})[name[:-4].lower()] = name[:-4]
+    return idx
+
+
+# libretro 的 png 文件名把非法字符换掉了：冒号、斜杠 → "_"（也有用 " - " 的）
+TAIL_TAG = re.compile(r"\s*\((set \d+|bootleg|not encrypted)\)$", re.I)
+
+
+def name_variants(name):
+    out = [name]
+    if ":" in name or "/" in name:
+        out.append(name.replace(":", "_").replace("/", "_"))
+        out.append(name.replace(":", " - ").replace("/", " - "))
+    stripped = TAIL_TAG.sub("", name)
+    if stripped != name:
+        out.append(stripped)
+    seen = []
+    for v in out:
+        if v not in seen:
+            seen.append(v)
+    return seen
+
+
+def pick_cover(idx, name):
+    """返回 "Named_Boxarts/xxx.png" 这种仓库内路径，没有就 None。"""
+    if not name:
+        return None
+    for d in COVER_DIRS:
+        table = idx.get(d)
+        if not table:
+            continue
+        for v in name_variants(name):
+            hit = table.get(v.lower())
+            if hit:
+                return d + "/" + hit + ".png"
+    return None
+
+
 # ---------------------------------------------------------------- 质量过滤
 
 # 名字里带这些标签的，都不是"正式发行的那个版本"
@@ -234,12 +334,13 @@ def main():
     for g in games:
         info = dats.get(g["platform"], {}).get(g["name"])
         if info and info.get("crc32"):
-            g["dump"] = info
+            g["rom"] = info
 
     # 过滤只有一条：只要正版。多版本就都留着，谁想玩哪个自己挑。
     official = [g for g in games if is_official(g["name"])]
     picked = games if full else official
 
+    # ---- i18n：名字只在这里，条目里不带任何人类可读的名字
     cn = chinese_names()
     i18n = {"zh-Hans": {"names": {}}}
     for p in ("FC", "SFC", "MD", "ARCADE"):
@@ -249,13 +350,33 @@ def main():
         if sub:
             i18n["zh-Hans"]["names"][p] = sub
 
+    # 街机的官方英文名（主机的 name 本身就是英文名，不用这一份）
+    en = arcade_english_names()
+    en_sub = {g["name"]: en[g["name"]] for g in picked
+              if g["platform"] == "ARCADE" and g["name"] in en
+              and en[g["name"]].lower() != g["name"].lower()}
+    if en_sub:
+        i18n["en"] = {"names": {"ARCADE": en_sub}}
+
+    # ---- 封面：生成期算好地址，运行时照下，不猜
+    for p in ("FC", "SFC", "MD", "ARCADE"):
+        idx = cover_index(p)
+        for g in picked:
+            if g["platform"] != p:
+                continue
+            key = en.get(g["name"], g["name"]) if p == "ARCADE" else g["name"]
+            rel = pick_cover(idx, key)
+            if rel:
+                # 文件名里有空格括号（"1942 (Revision B).png"），URL 里必须转义
+                g["cover"] = COVER_MIRROR % (COVER_REPOS[p], urllib.parse.quote(rel))
+
     feed = {
         "feed": {
             "schema": "gamebox.feed/v1",
             "id": "gamebox-official",
             "name": "Game Box 官方目录",
             "updatedAt": NOW,
-            "generator": "gen-feed@2",
+            "generator": "gen-feed@3",
             "filter": "none" if full else "official",
             "count": len(picked),
         },
@@ -286,9 +407,16 @@ def main():
         got = len(i18n["zh-Hans"]["names"].get(p, {}))
         tot = by.get(p, 0)
         print(f"  {p:7s} {got:5d} / {tot:5d}  ({100*got/max(1,tot):3.0f}%)")
-    dumps = sum(1 for g in picked if g.get("dump"))
-    crcs = sum(1 for g in picked if g["files"][0]["crc32"])
-    print(f"\n容器 crc32 覆盖 {crcs}/{len(picked)}   内层 dump crc 覆盖 {dumps}/{len(picked)}")
+    crit = sum(1 for g in picked if g["files"][0]["crc32"])
+    roms = sum(1 for g in picked if g.get("rom"))
+    covers = sum(1 for g in picked if g.get("cover"))
+    en_n = sum(len(v) for v in i18n.get("en", {}).get("names", {}).values())
+    print(f"\n容器 crc32 {crit}/{len(picked)}   内层 rom crc {roms}/{len(picked)}"
+          f"   封面 {covers}/{len(picked)}   英文名 {en_n}")
+    for p in ("FC", "SFC", "MD", "ARCADE"):
+        sub = [g for g in picked if g["platform"] == p]
+        c = sum(1 for g in sub if g.get("cover"))
+        print(f"  {p:7s} 封面 {c:5d} / {len(sub):5d}  ({100*c/max(1,len(sub)):3.0f}%)")
     print(f"体积 raw {len(raw)/1e6:.2f}MB  gz {len(gz)/1024:.0f}KB  → {out}")
 
 
