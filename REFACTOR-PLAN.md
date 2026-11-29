@@ -108,11 +108,19 @@
   - 街机竖屏（1942）256x224 转正 + pillarbox，投币、开始、方向模式切换、退出
   - 街机横屏（dino）384x224 letterbox，60fps
 
-### ☐ 6. 界面收口（候选 6）
+### ✅ 6. 界面收口（候选 6）
 
-- 范围：`PosterGrid`（GridView + Selection 同步 + 空状态 + 上键去处）、`SearchField`（样式 + debounce + IME）
-- 为什么放最后：纯外观，风险最低，任何时候插进来都行；放最后是因为前三步会把 Theme 和 Platform 理干净，这两个模块才好写
-- 验收：Hall 和 Search 里那段四十行 GridView 配置消失
+- 新增 `PosterGrid`：五列网格 + 卡片适配器 + 焦点/选中同步 + 第一行上键的出口。
+- 新增 `SearchField`：搜索框样式 + 输入防抖 + 按需弹输入法 + 下键出口。
+- 下键出口做成 `DownTarget.focus()` 而不是「一个 View」——空列表要落到第一项，
+  街机页中间还夹着一排分类按钮。
+- 5 份 `private int dp(int v) { return Ui.dp(v); }` 删掉；`Selection` 变成 PosterGrid 的内部实现。
+- 验收：已上机。大厅左右移卡、上键回 tab、搜索页自动弹输入法、
+  下载页 chips + 列表 + 已下载勾、封面缩略图都正常。
+
+**还没做（已知、留着）**：「图标 + 文字」行还写着 4 份（详情页动作行 / 设置页 row /
+ActionMenu 的菜单行 / 大厅 tab），焦点环背景还有 5 份。这几处的内边距和状态各不相同，
+合起来要逐屏对视觉，风险大于收益 —— 不是不知道，是排后面。
 
 ## 每一步怎么验收
 
@@ -128,9 +136,6 @@
 
 ## 现在的位置
 
-第 5 步完成（已上机验证，已提交）。下一步：第 6 步「界面收口」——五步里最后一块，纯外观、风险最低。
+**六步都做完了**，每一步都上机验过、单独提交。剩下的是候选 7 之外的已知重复（见第 6 步末尾）。
 
-### 工作区里的别人的东西（我一个字没动）
-
-`assets/catalog/*.json.gz` 有改动，`docs/catalog-schema.v1.md` 和 `tools/gen-index.py` 被删了。
-都不是我的改动。
+回滚任意一步：`git revert <commit>` 或 `git checkout <commit> -- <path>`。
