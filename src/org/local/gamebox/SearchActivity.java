@@ -75,7 +75,14 @@ public class SearchActivity extends BaseActivity {
         input.setDownTarget(new org.local.gamebox.ui.SearchField.DownTarget() {
             @Override public void focus() { posterGrid.focusFirst(); }
         });
-        input.focusForInput();
+        // 带 q 起来就直接搜（和下载页同一个约定：这台盒子的输入法会吃掉 adb 注入的字符）
+        String prefill = getIntent().getStringExtra("q");
+        if (prefill != null) {
+            input.setText(prefill);
+            input.setSelection(prefill.length());
+        } else {
+            input.focusForInput();
+        }
 
         new Thread(new Runnable() {
             @Override public void run() {
@@ -83,8 +90,8 @@ public class SearchActivity extends BaseActivity {
                 ui.post(new Runnable() {
                     @Override public void run() {
                         all = loaded;
-                        count.setText(scopeText());
-                        posterGrid.notifyChanged();
+                        // 目录是后台扫的：过滤可能跑得比它早（带 q 起来时），扫完再过滤一遍
+                        doFilter();
                     }
                 });
             }

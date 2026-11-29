@@ -15,7 +15,7 @@ import android.widget.ListView;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import org.local.gamebox.provider.ArcadeCatalog;
+import org.local.gamebox.feed.Feed;
 import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.provider.RomSource;
 import org.local.gamebox.scrape.Library;
@@ -42,8 +42,6 @@ public class DownloadActivity extends BaseActivity {
     private ResultAdapter adapter;
     private final List<RomSource.RomEntry> results = new ArrayList<>();
     private List<RomSource.RomEntry> catalog = new ArrayList<>();
-    private String boardFilter = null;         // null = 全部
-    private LinearLayout boardBar;
 
 
     @Override
@@ -62,7 +60,7 @@ public class DownloadActivity extends BaseActivity {
                 new LinearLayout.LayoutParams(-1, -2));
 
         input = new org.local.gamebox.ui.SearchField(this, theme,
-                platform.arcade ? "输入中文或英文名，如 合金弹头 / mslug" : "输入游戏英文名，如 snow bros",
+                "输入中文或英文名，如 魂斗罗 / contra",
                 400, new org.local.gamebox.ui.SearchField.OnQuery() {
                     @Override public void onQuery(String q) { doFilter(); }
                 });
@@ -75,14 +73,6 @@ public class DownloadActivity extends BaseActivity {
         countView.setTextColor(Theme.TEXT3);
         countView.setPadding(Ui.dp(28), 0, Ui.dp(24), Ui.dp(4));
         root.addView(countView);
-
-        // Board categories: on a TV it is far easier to page through "CPS2" than
-        // to type a driver name, so the arcade catalog is also browsable.
-        boardBar = new LinearLayout(this);
-        boardBar.setOrientation(LinearLayout.HORIZONTAL);
-        boardBar.setPadding(Ui.dp(24), 0, Ui.dp(24), Ui.dp(6));
-        boardBar.setFocusable(false);
-        root.addView(boardBar);
 
         adapter = new ResultAdapter();
         list = new ListView(this);
@@ -121,75 +111,11 @@ public class DownloadActivity extends BaseActivity {
         setContentView(root);
 
         input.setDownTarget(new org.local.gamebox.ui.SearchField.DownTarget() {
-            @Override public void focus() {
-                // 街机页在输入框和列表之间还夹着一排分类按钮
-                View t = boardBar.getChildCount() > 0 ? boardBar.getChildAt(0) : list;
-                if (t != null) t.requestFocus();
-            }
+            @Override public void focus() { list.requestFocus(); }
         });
         input.focusForInput();
 
         loadCatalog();
-    }
-
-    /** Category buttons for the arcade catalog (CPS1/CPS2/NeoGeo/... by count). */
-    private void buildBoardChips() {
-        boardBar.removeAllViews();
-        if (!platform.arcade) return;
-        final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
-        for (RomSource.RomEntry e : catalog) {
-            String b = ArcadeCatalog.boardOf(stripExt(e.name));
-            if (b == null) continue;
-            Integer c = counts.get(b);
-            counts.put(b, c == null ? 1 : c + 1);
-        }
-        java.util.List<java.util.Map.Entry<String, Integer>> ranked =
-                new java.util.ArrayList<>(counts.entrySet());
-        java.util.Collections.sort(ranked, new java.util.Comparator<java.util.Map.Entry<String, Integer>>() {
-            @Override public int compare(java.util.Map.Entry<String, Integer> a,
-                                         java.util.Map.Entry<String, Integer> b) {
-                return b.getValue() - a.getValue();
-            }
-        });
-        addChip("全部", null);
-        int shown = 0;
-        boolean hasMisc = false;
-        for (int i = 0; i < ranked.size() && shown < 8; i++) {
-            String b = ranked.get(i).getKey();
-            if ("Miscellaneous".equals(b)) { hasMisc = true; continue; }  // catch-all, goes last
-            addChip(b, b);
-            shown++;
-        }
-        if (hasMisc) addChip("其他", "Miscellaneous");
-    }
-
-    private void addChip(String label, final String board) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(12);
-        t.setPadding(Ui.dp(12), Ui.dp(5), Ui.dp(12), Ui.dp(5));
-        boolean active = (board == null) ? boardFilter == null : board.equals(boardFilter);
-        t.setTextColor(active ? theme.onPrimary : Theme.TEXT2);
-        t.setBackgroundDrawable(Ui.round(active ? theme.primary : Theme.BG2, 14));
-        t.setFocusable(true);
-        t.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int keyCode, KeyEvent ev) {
-                if (ev.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { list.requestFocus(); return true; }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { input.requestFocus(); return true; }
-                return false;
-            }
-        });
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boardFilter = board;
-                buildBoardChips();
-                doFilter();
-            }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMargins(0, 0, Ui.dp(8), 0);
-        boardBar.addView(t, lp);
     }
 
     private void loadCatalog() {
@@ -201,14 +127,13 @@ public class DownloadActivity extends BaseActivity {
                     ui.post(new Runnable() {
                         @Override public void run() {
                             catalog = cat;
-                            buildBoardChips();
                             String prefill = getIntent().getStringExtra("q");
                             if (prefill != null) {
                                 input.setText(prefill);
                                 input.setSelection(prefill.length());
                             }
                             doFilter();
-                            status("数据源 " + ProviderRegistry.rom().id());
+                            status(ProviderRegistry.rom().label());
                         }
                     });
                 } catch (final Exception e) {
@@ -222,98 +147,37 @@ public class DownloadActivity extends BaseActivity {
         }).start();
     }
 
-    /** Fold a string for matching: lowercase, drop punctuation/spaces. Keeps CJK. */
-    /** Chinese display name from the arcade name table (consoles have none). */
-    private static String cnOf(String driver) {
-        return ArcadeCatalog.chineseName(driver);
-    }
-
-    private static String fold(String s) {
-        StringBuilder b = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (Character.isLetterOrDigit(c)) b.append(Character.toLowerCase(c));
-        }
-        return b.toString();
-    }
-
     private void doFilter() {
         String q = input.getText().toString().trim();
         results.clear();
-        if (!platform.arcade) {
-            // consoles: one search implementation only — the provider's, which
-            // ranks canonical names (exact base title > prefix > token order >
-            // substring, junk dumps pushed down). The UI previously re-implemented
-            // a crude rank and buried "Super Mario World" under "New Super Mario
-            // Land", so it is gone.
-            if (q.length() > 0) {
-                try {
-                    results.addAll(ProviderRegistry.rom().search(platform, q, 200));
-                } catch (Exception ignored) { }
-            }
-            adapter.notifyDataSetChanged();
-            countView.setText(q.length() == 0
-                    ? "目录共 " + catalog.size() + " 个游戏，输入英文关键字（No-Intro 标准名）"
-                    : (results.isEmpty() ? "没有匹配结果" : results.size() + " 个结果"));
-            return;
-        }
-        // arcade keeps the board-category filter, which needs the local walk
-        String foldedQuery = fold(q);
         if (q.length() > 0) {
-            java.util.ArrayList<RomSource.RomEntry> hits = new java.util.ArrayList<>();
-            java.util.ArrayList<Integer> ranks = new java.util.ArrayList<>();
+            // 一条搜索路径，所有平台共用：feed 的规范名 + 中文名，排序在 Feed.search 里
+            results.addAll(ProviderRegistry.rom().search(platform, q, 200));
+        } else if (platform.arcade) {
+            // 街机名字是驱动名（mslug），空查询时没别的线索，就先给一份让用户翻
             for (RomSource.RomEntry e : catalog) {
-                String driver = stripExt(e.name);
-                if (boardFilter != null
-                        && !boardFilter.equals(ArcadeCatalog.boardOf(driver))) continue;
-                String cnName = cnOf(driver);
-                String foldedHay = fold((cnName != null ? cnName + "\n" : "") + e.name);
-                boolean hit = true;
-                for (String t : q.toLowerCase().split("\\s+")) {
-                    String ft = fold(t);
-                    if (ft.length() > 0 && !foldedHay.contains(ft)) { hit = false; break; }
-                }
-                if (!hit) continue;
-                int rank = 3;
-                String fd = fold(driver);
-                if (fd.equals(foldedQuery)) rank = 0;
-                else if (fd.startsWith(foldedQuery)) rank = 1;
-                else if (cnName != null && fold(cnName).startsWith(foldedQuery)) rank = 2;
-                hits.add(e);
-                ranks.add(rank);
-            }
-            Integer[] order = new Integer[hits.size()];
-            for (int i = 0; i < order.length; i++) order[i] = i;
-            final java.util.List<Integer> rk = ranks;
-            java.util.Arrays.sort(order, new java.util.Comparator<Integer>() {
-                @Override public int compare(Integer a, Integer b) { return rk.get(a) - rk.get(b); }
-            });
-            for (Integer i : order) {
-                results.add(hits.get(i));
-                if (results.size() >= 200) break;
-            }
-        } else {
-            for (RomSource.RomEntry e : catalog) {
-                if (boardFilter != null
-                        && !boardFilter.equals(ArcadeCatalog.boardOf(stripExt(e.name)))) continue;
                 results.add(e);
                 if (results.size() >= 200) break;
             }
         }
         adapter.notifyDataSetChanged();
-        String scope = boardFilter == null ? "全部" : boardFilter;
-        countView.setText(q.length() == 0 && boardFilter == null
-                ? "目录共 " + catalog.size() + " 个游戏，可输入中文/英文关键字，或选上面的分类"
-                : "「" + scope + "」" + (q.length() == 0 ? "" : "搜索 " + q + "：")
-                  + results.size() + " 个" + (results.size() >= 200 ? "+" : ""));
+        if (q.length() == 0 && !platform.arcade) {
+            countView.setText("目录共 " + catalog.size() + " 个游戏，输入中文或英文关键字");
+        } else if (results.isEmpty()) {
+            countView.setText("没有匹配结果");
+        } else {
+            countView.setText(q.length() == 0
+                    ? "街机目录前 " + results.size() + " 个"
+                    : "搜索「" + q + "」：" + results.size() + " 个" + (results.size() >= 200 ? "+" : ""));
+        }
     }
 
     private void download(final int pos) {
         if (pos < 0 || pos >= results.size()) return;
         final RomSource.RomEntry e = results.get(pos);
-        final File dest = Library.fileFor(platform, e.name);
+        final File dest = Library.fileFor(platform, e.file);
         if (dest.exists()) {
-            Notify.info("已存在：" + e.name);
+            Notify.info("已存在：" + e.file);
             return;
         }
         status("开始下载 " + e.name);
@@ -338,7 +202,7 @@ public class DownloadActivity extends BaseActivity {
                     ui.post(new Runnable() {
                         @Override public void run() {
                             status("完成：" + e.name);
-                            Notify.success("下载完成：" + stripExt(e.name));
+                            Notify.success("下载完成：" + e.name);
                             adapter.notifyDataSetChanged();
                         }
                     });
@@ -354,21 +218,6 @@ public class DownloadActivity extends BaseActivity {
         }).start();
     }
 
-    /** 后台给一行取封面；拿到就刷新一次列表。 */
-    private static boolean ensureCoverOk(Platform p, String romBase) {
-        try {
-            Library.ensureCover(p, romBase);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private static String stripExt(String n) {
-        int i = n.lastIndexOf('.');
-        return i > 0 ? n.substring(0, i) : n;
-    }
-
     private void status(final String s) {
         ui.post(new Runnable() { @Override public void run() { statusView.setText(s); } });
     }
@@ -377,7 +226,7 @@ public class DownloadActivity extends BaseActivity {
         final int pos = list.getSelectedItemPosition();
         if (pos < 0 || pos >= results.size()) return;
         final RomSource.RomEntry e = results.get(pos);
-        final File dest = Library.fileFor(platform, e.name);
+        final File dest = Library.fileFor(platform, e.file);
         boolean exists = dest.exists();
         ActionMenu.Item[] items = exists
                 ? new ActionMenu.Item[]{
@@ -386,7 +235,7 @@ public class DownloadActivity extends BaseActivity {
                 : new ActionMenu.Item[]{
                     new ActionMenu.Item(Icons.DOWNLOAD, "下载"),
                     new ActionMenu.Item(Icons.INFO, "查看详情")};
-        ActionMenu.show(this, stripExt(e.name), items, new ActionMenu.OnPick() {
+        ActionMenu.show(this, e.name, items, new ActionMenu.OnPick() {
             @Override public void onPick(int i) {
                 if (exists) {
                     if (i == 0) {
@@ -397,7 +246,7 @@ public class DownloadActivity extends BaseActivity {
                     } else {
                         ActionMenu.confirm(DownloadActivity.this, "删除本地文件？", "删除", new Runnable() {
                             @Override public void run() {
-                                if (Library.delete(platform, e.name)) {
+                                if (Library.delete(platform, e.file)) {
                                     Notify.success("已删除");
                                     adapter.notifyDataSetChanged();
                                 } else Notify.error("删除失败");
@@ -474,16 +323,15 @@ public class DownloadActivity extends BaseActivity {
             }
 
             RomSource.RomEntry e = results.get(position);
-            String base = stripExt(e.name);
-            String cn = cnOf(base);
-            h.name.setText(cn != null ? cn + "  " + base : base);
-            File dest = Library.fileFor(platform, e.name);
+            String base = e.name;
+            String cn = Feed.bundled().displayName(platform, base);
+            h.name.setText(cn.equals(base) ? base : cn + "  " + base);
+            File dest = Library.fileFor(platform, e.file);
             boolean exists = dest.exists();
             long sz = exists ? dest.length() : 0;
             h.sub.setText(exists
                     ? (sz / 1024 + " KB · 已下载")
-                    : ("来自 " + ProviderRegistry.rom().id()
-                       + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
+                    : ("内置目录" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
             h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
             h.state.setTextColor(exists ? Theme.OK : theme.primary);
 
@@ -493,18 +341,10 @@ public class DownloadActivity extends BaseActivity {
             if (cov != null) {
                 h.cover.setImageBitmap(cov);
             } else {
-                final String fb = base;
-                new Thread(new Runnable() {
-                    @Override public void run() {
-                        try {
-                            if (ensureCoverOk(platform, fb)) {
-                                ui.post(new Runnable() {
-                                    @Override public void run() { adapter.notifyDataSetChanged(); }
-                                });
-                            }
-                        } catch (Exception ignored) {}
-                    }
-                }).start();
+                // 排队去要（Library 里是单线程的，见那里的注释）
+                Library.ensureCoverAsync(platform, base, new Runnable() {
+                    @Override public void run() { adapter.notifyDataSetChanged(); }
+                });
             }
             return convert;
         }

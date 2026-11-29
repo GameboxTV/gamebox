@@ -35,8 +35,9 @@ public class LibretroThumbnailsProvider implements CoverSource {
 
     @Override
     public File get(Platform platform, String romBase) throws Exception {
-        // 街机 rom 用驱动名（"mslug"）做 key，而 libretro 的 FBNeo 封面用完整标题
-        // （"Metal Slug - Super Vehicle-001"）。本地没有标题表（drvrom.xml 只有板卡分类）。
+        // 街机 rom 用驱动名（"mslug"）做 key，而 libretro 的 FBNeo 封面用完整英文标题
+        // （"Metal Slug - Super Vehicle-001"）。feed 的 i18n 只有中文名，推不出那个标题，
+        // 所以街机仍然没有封面 —— 这是承认的缺口，不是 bug。
         if (platform.arcade) return null;
         File f = cached(platform, romBase);
         if (f.exists() && f.length() > 100) return f;
@@ -107,7 +108,7 @@ public class LibretroThumbnailsProvider implements CoverSource {
         Exception lastErr = null;
         for (String url : urls) {
             try {
-                File got = Net.getFile(url, f, 0, 15000, null);
+                File got = Net.getFile(url, f, 0, null, 15000, null);
                 if (got != null) return got;
             } catch (Exception e) {
                 lastErr = e;

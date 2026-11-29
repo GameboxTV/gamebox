@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Generate a platform catalog document (docs/catalog-schema.v1.md) from
-archive.org items — the "crawler list" step.
+"""采集：从 archive.org item 读文件列表 → 生成期用的 .cache/feed/catalog-<平台>.json.gz
 
-The point: App never talks to a resource site. It reads this document, which
-carries name / region / quality tags / per-file crc32 / mirrors. Sources can be
-added, removed or replaced here without touching the app.
+这是整条链里**唯一**知道 archive.org item 布局的地方（哪个 item、分页怎么翻、
+crc32 从哪来）。产出是中间物，不是 App 读的东西：gen-feed.py 拿它和 DAT、
+中文名表拼成 assets/gamebox-feed.json.gz。规范见 docs/feed.md。
 
   tools/gen-catalog.py --platform FC,SFC,MD [--out .cache/feed]
 
-Each source item is read through the metadata API (paged), which is the only
-authoritative place that exposes a crc32 for every file. Items whose games live
-*inside* one big zip do not qualify: their metadata only hashes the container.
+每个源 item 走 metadata API（分页）读，那是唯一给每个文件 crc32 的地方。
+游戏打在**一个大 zip 里面**的 item 不合格：metadata 只哈希那个容器。
+
+输出条目字段（gen-feed.py 只用到这几样）：
+  name     容器内文件名，去掉扩展名 = 规范名
+  files[0] {crc32, size, urls[]}
 """
+
 import gzip
 import json
 import os

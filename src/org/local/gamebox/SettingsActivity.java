@@ -8,9 +8,9 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.local.gamebox.feed.Feed;
 import org.local.gamebox.provider.CoverSource;
 import org.local.gamebox.provider.ProviderRegistry;
-import org.local.gamebox.provider.RomIndex;
 import org.local.gamebox.provider.RomSource;
 import org.local.gamebox.scrape.Files;
 import org.local.gamebox.scrape.Library;
@@ -214,22 +214,21 @@ public class SettingsActivity extends BaseActivity {
             }
         });
         divider(box);
-        // 目录是随包带的索引，没有「同步」这回事 —— 这里只重新读一遍并按平台报数，
-        // 以前它一个网络请求都不发，却提示「目录同步完成」。
-        row(box, Icons.SYNC, "校验下载目录", "重读随包索引", new View.OnClickListener() {
+        // 目录是随包带的 feed，没有「同步」这回事 —— 这里只重新读一遍并按平台报数。
+        row(box, Icons.SYNC, "校验下载目录", "重读内置 feed", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Notify.info("正在重读目录…");
                 new Thread(new Runnable() { @Override public void run() {
                     try {
+                        final Feed feed = Feed.reload();
+                        if (feed.error() != null) throw new Exception(feed.error());
                         final StringBuilder detail = new StringBuilder();
-                        int total = 0;
-                        for (Platform p : Platform.consoles()) {
-                            int n = RomIndex.reload(p).size();
-                            total += n;
+                        for (Platform p : Platform.all()) {
                             if (detail.length() > 0) detail.append(" · ");
-                            detail.append(p.label).append(' ').append(n);
+                            detail.append(p.label).append(' ').append(feed.games(p).size());
                         }
-                        final String text = "目录正常：" + total + " 个游戏（" + detail + "）";
+                        final String text = "目录正常：" + feed.size() + " 个游戏（" + detail + "）"
+                                + (feed.updatedAt() == null ? "" : " · " + feed.updatedAt().substring(0, 10));
                         runOnUiThread(new Runnable() { @Override public void run() {
                             Notify.success(text);
                         }});

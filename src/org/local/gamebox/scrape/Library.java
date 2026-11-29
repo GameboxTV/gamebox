@@ -9,6 +9,7 @@ import android.os.Looper;
 import org.local.gamebox.DetailActivity;
 import org.local.gamebox.EmuActivity;
 import org.local.gamebox.Platform;
+import org.local.gamebox.feed.Feed;
 import org.local.gamebox.provider.ProviderRegistry;
 
 import java.io.File;
@@ -39,6 +40,16 @@ public class Library {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    /**
+     * 封面取图只有一个线程。
+     *
+     * 不只是省线程：下载页以前给每一行各起一个线程去要封面，这台盒子的系统 OpenSSL
+     * 在并发握手时会 double free（见 Net 的类注释），一屏 8 行就能把进程带走。
+     * 一张封面才几十 KB，串行完全够。
+     */
+    private static final java.util.concurrent.ExecutorService COVERS =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+
     // ---------------------------------------------------------------- 读
 
     public static List<GameEntry> scan(Platform platform) {
@@ -61,10 +72,9 @@ public class Library {
             g.size = f.length();
             g.romBase = romBase;
             GameDb.hydrate(g);
-            if (platform.arcade && (g.customName == null || g.customName.length() == 0)) {
-                // 街机 zip 用驱动名命名（mslug），有中文表就用中文名，不动用户自己的重命名
-                g.title = org.local.gamebox.provider.ArcadeCatalog.chineseName(romBase);
-            }
+            // 目录给的显示名（中文名，没有就是规范名本身）。romBase 仍然是身份，
+            // 封面、去重、删除都认它；改名是用户的（customName 优先）。
+            g.title = Feed.bundled().displayName(platform, romBase);
             out.add(g);
         }
         return out;
@@ -154,6 +164,18 @@ public class Library {
         ProviderRegistry.cover().get(platform, romBase);
     }
 
+    /** 后台要一张封面，拿到（或失败）后回 UI 线程。界面不用自己起线程。 */
+    public static void ensureCoverAsync(final Platform platform, final String romBase, final Runnable onDone) {
+        COVERS.execute(new Runnable() { @Override public void run() {
+            try {
+                ensureCover(platform, romBase);
+            } catch (Exception ignored) {
+                // 瞬时失败：下次再试
+            }
+            if (onDone != null) MAIN.post(onDone);
+        }});
+    }
+
     /** 这个平台上某个文件名对应的本地文件（不创建）。 */
     public static File fileFor(Platform platform, String fileName) {
         return new File(Files.gamesDir(platform), fileName);
@@ -194,7 +216,7 @@ public class Library {
      *   其它    → 这次网络不行，状态不动（下次还会试）
      */
     public static void refreshCover(final GameEntry g, final Runnable onDone) {
-        new Thread(new Runnable() { @Override public void run() {
+        COVERS.execute(new Runnable() { @Override public void run() {
             try {
                 File f = ProviderRegistry.cover().refresh(g.platform, g.romBase);
                 g.coverState = f != null ? "ok" : "missing";
@@ -203,7 +225,7 @@ public class Library {
                 // 瞬时失败：状态留着，下次再试
             }
             if (onDone != null) MAIN.post(onDone);
-        }}).start();
+        }});
     }
 
     /**

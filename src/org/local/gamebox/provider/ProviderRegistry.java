@@ -17,11 +17,11 @@ public class ProviderRegistry {
     private static final CoverSource COVER;
 
     static {
-        ArchiveOrgProvider archive = new ArchiveOrgProvider();
+        FeedRomSource feed = new FeedRomSource();
         LibretroThumbnailsProvider libretro = new LibretroThumbnailsProvider();
-        ROMS.add(archive);
+        ROMS.add(feed);
         COVERS.add(libretro);
-        ROM = archive;
+        ROM = feed;
         COVER = libretro;
     }
 
