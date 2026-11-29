@@ -1,5 +1,10 @@
 # HANDOFF — Game Box 街机集成（已完成）
 
+> 历史记录（2026-11-29 的现场）。文中的「随包目录」`drvrom.xml` / `listcn.txt` /
+> `RomIndex` / `ArchiveOrgProvider` **已经全部删掉**，现在运行时只读
+> `assets/gamebox-feed.json.gz`（见 `docs/feed.md`、`docs/adr/`）。
+> 这里保留的是设备、FBA 桥、按键与踩坑记录，那些仍然有效。
+
 日期：2026-11-29 · 状态：**FBA 街机已在 EC6108V9C 上跑通**（合金弹头 60fps、投币/开始/画面/存档全部实测）
 
 ---

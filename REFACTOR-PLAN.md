@@ -134,8 +134,49 @@ ActionMenu 的菜单行 / 大厅 tab），焦点环背景还有 5 份。这几�
 
 五条全过 → 提交。过不了 → 不进下一步。
 
+### ✅ 7. 内容层收成一个 feed（这一轮）
+
+前六步没动目录层，这一轮动的就是它。
+
+- **规范先落盘**：`docs/feed.md` 定稿 + 八条 ADR + `GLOSSARY.md`。
+  一句话：feed 只管「网上有什么、怎么下」，平台表/内核/后缀/BIOS/封面仓库名全归软件。
+- **新增 `org.local.gamebox.feed`**：`Feed`（流式解析内置 feed、按平台物化、搜索、i18n 显示名）、
+  `FeedGame`（身份 + 下载方式）、`Name`（折叠与排序键，从 RomIndex + DownloadActivity 两套合成一套）。
+- **新增 `provider/FeedRomSource`** 实现 `RomSource`：URL 是 feed 里写好的完整地址，
+  它不懂 archive.org 的 item 布局；下载后按 crc32 + 包内 dump crc 验。
+- **`Net.getFile`** 多一个 `expectedCrc32`（边下边算）；**`Net` 的 connect 串行化**，见下面的坑。
+- **下载页**：街机板卡分类（CPS1/CPS2…那排 chips）删掉了 —— 那套分类来自 `drvrom.xml`，
+  按 ADR-0001 归软件侧数据，而软件侧已经没有它了。搜中文名从 0 条变成能用（i18n 覆盖 92%）。
+  搜索从「主机一条实现 + 街机又抄一条」合成一条（`Feed.search`）。
+- **海报墙/详情页/本地搜索用 feed 的名字**：`Library.scan` 给每条填
+  `Feed.displayName(platform, romBase)`，于是主机也显示中文名（雪人兄弟 / 魂斗罗），
+  `romBase` 仍是身份（封面、删除、改名都认它）。
+- **删掉**：`RomIndex`、`ArchiveOrgProvider`、`ArcadeCatalog`、`assets/index/*.tsv.gz`、
+  `assets/drvrom.xml`。`assets/` 现在只有 `gamebox-feed.json.gz` + `bios/` + `fonts/`。
+- 验收：已上机，六条全过：
+  - 冷启动大厅 9892 条解析 **3.2 秒**（后台线程），Dalvik 堆 10.8 MB，切平台零成本
+  - 四个平台 tab 都正常，街机 6 个本地游戏显示中文名
+  - 下载：FC `Contra (USA)` 87 KB，**容器 crc 通过 + 包内 dump crc 与 Retool DAT 对上**；
+    街机 `mslug2` 19 MB 下完
+  - 进游戏：Contra 出标题画面，1942 走 FBA 桥正常
+  - 本地搜索：输入「魂斗罗」→ 匹配 2 个（FC + SFC 的魂斗罗 3）
+  - 设置页：`校验下载目录` → 9892 个（红白机 2544 · 超任 3570 · 世嘉 1671 · 街机 2107）· 2026-11-29
+
+**这一轮踩到的坑（值得记住）**：这台盒子的系统 libssl 在**并发 TLS 握手**时会 double free
+（tombstone 落在 `ssl_parse_serverhello_tlsext` → `CRYPTO_free` → `dlfree`），
+一屏 8 行封面各起一个线程去要图就能把进程带走，Java 层拦不住。现在 connect（握手）串行化，
+封面取图收成 `Library` 里的单线程池。另外 `archive.org` 的存储节点偶发握手失败
+（同一地址桌面 curl 正常），`Net.getFile` 会降级用 http 再试一次（crc32 才是校验，ADR-0005）。
+
+**这一轮留下的**：
+- 下载页/搜索页一进去就弹输入法，遥控器要先按 B 关掉才能翻列表。改法不难（进页面先给列表焦点），
+  但要连「空查询显示什么」一起想，没在这一轮动。
+- `Feed` 解析 3.2 秒：冷启动大厅会空等它。可以挪进 `App` 的启动线程和界面叠着跑，收益约 0.5 秒。
+- 多 feed 合并、增量刷新仍未定义（`docs/feed.md` §12）。
+
 ## 现在的位置
 
-**六步都做完了**，每一步都上机验过、单独提交。剩下的是候选 7 之外的已知重复（见第 6 步末尾）。
+**七步都做完了**，每一步都上机验过、单独提交。剩下的是候选 7 之外的已知重复（见第 6 步末尾）
+和上面「这一轮留下的」三条。
 
 回滚任意一步：`git revert <commit>` 或 `git checkout <commit> -- <path>`。
