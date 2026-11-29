@@ -1,3 +1,6 @@
+# 生成器的下载缓存（不进 git，可随时删）
+.cache/
+
 # 编译产物
 build/
 gamebox.apk

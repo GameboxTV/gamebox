@@ -6,7 +6,7 @@ The point: App never talks to a resource site. It reads this document, which
 carries name / region / quality tags / per-file crc32 / mirrors. Sources can be
 added, removed or replaced here without touching the app.
 
-  tools/gen-catalog.py --platform FC,SFC,MD [--out assets/catalog]
+  tools/gen-catalog.py --platform FC,SFC,MD [--out .cache/feed]
 
 Each source item is read through the metadata API (paged), which is the only
 authoritative place that exposes a crc32 for every file. Items whose games live
@@ -28,6 +28,7 @@ UA = {"User-Agent": "gamebox-catalog-builder/1.0 (+local app)"}
 PLATFORMS = {
     "FC": ("Nintendo Entertainment System", [".nes", ".unf"], [
         "ef_nintendo_entertainment_-system_-no-intro_2024-04-23",
+        "No-Intro_NES",
     ]),
     "SFC": ("Super Nintendo Entertainment System", [".sfc", ".smc"], [
         "no-intro_snes",
@@ -182,7 +183,7 @@ def build(platform, out_dir):
 def main():
     args = sys.argv[1:]
     platforms = ["FC", "SFC", "MD"]
-    out = os.path.join(ROOT, "assets/catalog")
+    out = os.path.join(ROOT, ".cache/feed")
     if "--platform" in args:
         platforms = args[args.index("--platform") + 1].split(",")
     if "--out" in args:

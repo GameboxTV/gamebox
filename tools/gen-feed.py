@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""生成内置 feed：正版目录 + 中文名。
+
+    python3 tools/gen-feed.py [--full] [--out feeds/gamebox-feed.json.gz]
+
+三个输入，各管一件事：
+
+  1. No-Intro 扁平 zip 源（.cache/feed/catalog-*.json.gz，由 gen-catalog.py 采）
+     → 下载地址、容器 crc32、字节数
+  2. Retool 1G1R DAT（archive.org 的 1g1r-MattB258）
+     → 只用它带的**内层 ROM crc**（dump 身份：解压后比对，换容器也认得出）
+     不用它筛条目：多版本就都留着，让用户自己挑
+  3. 中文名（主机：yingw/rom-name-cn 的 CSV；街机：MamePlus 的 mame_cn.lst）
+     → 只进 i18n 段，缺了就退回 No-Intro 英文名
+
+条目过滤只有一条：只要正版（去掉测试版/合卡/盗版）。--full 连这条也不做。
+"""
+import csv, gzip, html, io, json, os, re, sys, time, urllib.parse, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE = os.path.join(ROOT, ".cache", "feed")
+UA = {"User-Agent": "gamebox-feed/2.0"}
+NOW = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+# 1G1R 名单：archive.org item + 各平台的 dat 文件名
+DAT_ITEM = "1g1r-MattB258"
+DATS = {
+    "FC":  "Nintendo - Nintendo Entertainment System (Headered) (20260301-211045) (Retool 2026-03-04 13-18-48) (1,396) [-aAbBcdDefkmMopPruv].dat",
+    "SFC": "Nintendo - Super Nintendo Entertainment System (20260227-023459) (Retool 2026-03-04 13-18-44) (1,727) [-aAbBcdDefkmMopPruv].dat",
+    "MD":  "Sega - Mega Drive - Genesis (20260221-141231) (Retool 2026-03-04 13-18-21) (952) [-aAbBcdDefkmMopPruv].dat",
+}
+# 街机：这个源本身就是 1G1R
+ARCADE_ITEM = "fbneo-1g1r-non-merged-rom-set_202605"
+
+# 中文名：社区项目，按 No-Intro 名 / MAME 驱动名做键
+CN_BASE = "https://raw.githubusercontent.com/yingw/rom-name-cn/master/"
+CN_CONSOLE = {
+    "FC":  "Nintendo - Nintendo Entertainment System.csv",
+    "SFC": "Nintendo - Super Nintendo Entertainment System.csv",
+    "MD":  "Sega - Mega Drive - Genesis.csv",
+}
+CN_ARCADE = ["Arcade - CPS1.csv", "Arcade - CPS2.csv", "Arcade - CPS3.csv", "Arcade - NEOGEO.csv"]
+
+# 街机的主力来源：MamePlus 项目里的 mame_cn.lst
+#   GB18030、tab 分隔：驱动名 <TAB> 中文名 <TAB> 中文名 <TAB> 厂商
+#   覆盖 92%（1939/2107），比 rom-name-cn 那四个板子全得多
+MAME_CN = "https://raw.githubusercontent.com/Ced2911/mame-lx/master/makelang/text/mame_cn.lst"
+
+
+def fetch(url, path, tries=3, timeout=180):
+    """下载并缓存；没有网络时用缓存。"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        return open(path, "rb").read()
+    last = None
+    for i in range(tries):
+        try:
+            data = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read()
+            open(path, "wb").write(data)
+            return data
+        except Exception as e:
+            last = e
+            time.sleep(1.5 * (i + 1))
+    raise SystemExit("下载失败 %s: %s" % (url, last))
+
+
+def cache(name):
+    return os.path.join(CACHE, name)
+
+
+# ---------------------------------------------------------------- 输入 1：下载源
+
+def console_from_catalog(platform, path):
+    doc = json.loads(gzip.open(path, "rt", encoding="utf-8").read())
+    out = []
+    for e in doc["entries"]:
+        arch = (e.get("archives") or [{}])[0]
+        urls = arch.get("urls") or []
+        if not urls:
+            continue
+        out.append({
+            "platform": platform,
+            "name": e["name"],
+            "files": [{"crc32": arch.get("crc32", ""), "size": arch.get("size", 0), "urls": urls}],
+        })
+    return out
+
+
+def arcade_from_source():
+    """街机源本身就是 1G1R，直接读它的文件列表（分页，缓存在本地）。"""
+    raw = open(cache("arcade-files.json"), "rb").read() if os.path.exists(cache("arcade-files.json")) else None
+    if raw:
+        files = json.loads(raw)
+    else:
+        files, start = [], 0
+        while True:
+            url = "https://archive.org/metadata/%s/files?start=%d&count=1000" % (ARCADE_ITEM, start)
+            page = json.loads(urllib.request.urlopen(
+                urllib.request.Request(url, headers=UA), timeout=180).read()).get("result") or []
+            if not page:
+                break
+            files += page
+            start += len(page)
+            if len(page) < 1000:
+                break
+        open(cache("arcade-files.json"), "wb").write(json.dumps(files).encode())
+    out = []
+    for f in files:
+        n = f.get("name") or ""
+        if not n.lower().endswith(".zip"):
+            continue
+        out.append({
+            "platform": "ARCADE",
+            "name": n[:-4],
+            "files": [{"crc32": (f.get("crc32") or ""), "size": int(f.get("size") or 0),
+                       "urls": ["https://archive.org/download/%s/%s" % (ARCADE_ITEM, urllib.parse.quote(n))]}],
+        })
+    return out
+
+
+# ---------------------------------------------------------------- 输入 2：1G1R 名单
+
+def load_dat(platform):
+    """返回 {名字: {rom, size, crc}}——名字和我们的源一样是 No-Intro 规范名。"""
+    name = DATS[platform]
+    path = cache("dat-%s.dat" % platform.lower())
+    if not os.path.exists(path):
+        url = "https://archive.org/download/%s/%s" % (DAT_ITEM, urllib.parse.quote(name))
+        open(path, "wb").write(fetch(url, path))
+    txt = open(path, encoding="utf-8", errors="replace").read()
+    out = {}
+    for block in txt.split("<game ")[1:]:
+        m = re.match(r'name="([^"]+)"', block)
+        if not m:
+            continue
+        gname = html.unescape(m.group(1))
+        rom = re.search(r'<rom\s+([^/>]+)', block)
+        info = {}
+        if rom:
+            attrs = dict(re.findall(r'(\w+)="([^"]*)"', rom.group(1)))
+            info = {"file": html.unescape(attrs.get("name", "")),
+                    "size": int(attrs.get("size") or 0),
+                    "crc32": (attrs.get("crc") or "").lower()}
+        out[gname] = info
+    return out
+
+
+# ---------------------------------------------------------------- 输入 3：中文名
+
+def read_csv_names(fname, key_hint):
+    path = cache(fname)
+    if not os.path.exists(path):
+        fetch(CN_BASE + urllib.parse.quote(fname), path)
+    raw = open(path, "rb").read()
+    for enc in ("utf-8-sig", "utf-8", "gb18030"):
+        try:
+            txt = raw.decode(enc)
+            break
+        except Exception:
+            continue
+    rows = list(csv.DictReader(io.StringIO(txt)))
+    if not rows:
+        return {}
+    key = [h for h in rows[0] if key_hint.lower() in h.lower()][0]
+    cn = [h for h in rows[0] if "CN" in h or "中文" in h][0]
+    return {r[key].strip(): r[cn].strip() for r in rows if r.get(key) and r.get(cn)}
+
+
+def read_mame_cn():
+    """MamePlus 的 mame_cn.lst：驱动名 -> 中文名。"""
+    path = cache("mame_cn.lst")
+    if not os.path.exists(path):
+        fetch(MAME_CN, path)
+    raw = open(path, "rb").read()
+    for enc in ("gb18030", "utf-8-sig", "utf-8"):
+        try:
+            txt = raw.decode(enc)
+            break
+        except Exception:
+            continue
+    out = {}
+    for line in txt.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2 and parts[0].strip() and parts[1].strip():
+            out[parts[0].strip()] = parts[1].strip()
+    return out
+
+
+def chinese_names():
+    names = {}
+    for p, f in CN_CONSOLE.items():
+        names[p] = read_csv_names(f, "Name EN")
+
+    # 街机：三个来源，优先级从"名字好看/简短"到"覆盖广"
+    arc = {}
+    for f in CN_ARCADE:                       # CPS1/2/3 + NEOGEO（名字最规范）
+        arc.update(read_csv_names(f, "MAME Name"))
+    for k, v in read_mame_cn().items():        # MamePlus 大表（覆盖 92%）
+        arc.setdefault(k, v)
+    names["ARCADE"] = arc
+    return names
+
+
+# ---------------------------------------------------------------- 质量过滤
+
+# 名字里带这些标签的，都不是"正式发行的那个版本"
+JUNK_TAG = re.compile(r"\((beta|proto|demo|sample|test|program|kiosk|pirate|unl|aftermarket)\b[^)]*\)", re.I)
+BAD_DUMP = re.compile(r"\[(b|h|o|t|p|f)\d?[^\]]*\]", re.I)
+MULTI = re.compile(r"(\d+\s*[- ]?\s*in\s*[- ]?\s*1\b)|(\bin\s*1\b)", re.I)
+
+
+def is_official(name):
+    """正式发行版：不是测试/试用/盗版，也不是"几十合一"合卡。"""
+    return not (JUNK_TAG.search(name) or BAD_DUMP.search(name) or MULTI.search(name))
+
+
+# ---------------------------------------------------------------- 组装
+
+def main():
+    argv = sys.argv[1:]
+    full = "--full" in argv
+    out = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(
+        ROOT, "assets", "gamebox-feed.json.gz")
+
+    games = []
+    for p in ("FC", "SFC", "MD"):
+        path = cache("catalog-%s.json.gz" % p)
+        if os.path.exists(path):
+            games += console_from_catalog(p, path)
+    games += arcade_from_source()
+
+    # 内层 ROM 的 crc：DAT 里有的就带上（没有就不带，不影响下载）
+    dats = {p: load_dat(p) for p in DATS}          # 每个平台只解析一次
+    for g in games:
+        info = dats.get(g["platform"], {}).get(g["name"])
+        if info and info.get("crc32"):
+            g["dump"] = info
+
+    # 过滤只有一条：只要正版。多版本就都留着，谁想玩哪个自己挑。
+    official = [g for g in games if is_official(g["name"])]
+    picked = games if full else official
+
+    cn = chinese_names()
+    i18n = {"zh-Hans": {"names": {}}}
+    for p in ("FC", "SFC", "MD", "ARCADE"):
+        table = cn.get(p, {})
+        sub = {g["name"]: table[g["name"]] for g in picked
+               if g["platform"] == p and g["name"] in table}
+        if sub:
+            i18n["zh-Hans"]["names"][p] = sub
+
+    feed = {
+        "feed": {
+            "schema": "gamebox.feed/v1",
+            "id": "gamebox-official",
+            "name": "Game Box 官方目录",
+            "updatedAt": NOW,
+            "generator": "gen-feed@2",
+            "filter": "none" if full else "official",
+            "count": len(picked),
+        },
+        "i18n": i18n,
+        "games": picked,
+    }
+    raw = json.dumps(feed, ensure_ascii=False, separators=(",", ":")).encode()
+    gz = gzip.compress(raw, 9)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, "wb").write(gz)
+    if "--plain" in argv:                 # 想用眼睛看的时候才出明文，平时只有 .gz 一个文件
+        open(out[:-3] if out.endswith(".gz") else out + ".json", "wb").write(raw)
+
+    # ---- 报告 ----
+    by = {}
+    for g in picked:
+        by[g["platform"]] = by.get(g["platform"], 0) + 1
+    before = {}
+    for g in games:
+        before[g["platform"]] = before.get(g["platform"], 0) + 1
+    print("平台      全量 → 正版")
+    for p in ("FC", "SFC", "MD", "ARCADE"):
+        print(f"  {p:7s} {before.get(p,0):5d} → {by.get(p,0):5d}")
+    print(f"  {'合计':7s} {len(games):5d} → {len(picked):5d}")
+    have = sum(len(v) for v in i18n["zh-Hans"]["names"].values())
+    print(f"\n中文名 {have} / {len(picked)} = {100*have/max(1,len(picked)):.0f}%")
+    for p in ("FC", "SFC", "MD", "ARCADE"):
+        got = len(i18n["zh-Hans"]["names"].get(p, {}))
+        tot = by.get(p, 0)
+        print(f"  {p:7s} {got:5d} / {tot:5d}  ({100*got/max(1,tot):3.0f}%)")
+    dumps = sum(1 for g in picked if g.get("dump"))
+    crcs = sum(1 for g in picked if g["files"][0]["crc32"])
+    print(f"\n容器 crc32 覆盖 {crcs}/{len(picked)}   内层 dump crc 覆盖 {dumps}/{len(picked)}")
+    print(f"体积 raw {len(raw)/1e6:.2f}MB  gz {len(gz)/1024:.0f}KB  → {out}")
+
+
+DATS_DATA = {}
+
+if __name__ == "__main__":
+    main()
