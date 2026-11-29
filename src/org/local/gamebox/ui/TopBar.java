@@ -53,7 +53,7 @@ public class TopBar {
                 break;
             case NET_BAD:
                 cloud.setText(Icons.CLOUD_OFF);
-                cloud.setTextColor(0xFFE57373);
+                cloud.setTextColor(Theme.DANGER);
                 break;
             default:
                 cloud.setText(Icons.CLOUD_QUEUE);

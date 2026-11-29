@@ -7,10 +7,8 @@ import android.widget.TextView;
 
 import org.local.gamebox.Theme;
 
-/** Bottom hint bar: colored key dot + label. */
+/** 底部提示条：彩色键帽 + 文字。颜色取自 {@link Theme}。 */
 public class HintBar {
-    public static final int A = 0xFF3F7F4F, B = 0xFF8F4438, X = 0xFF33527A, Y = 0xFF8A7A2E, NEUTRAL = 0xFF232A33;
-
     public static View build(Activity a, String[][] hints) {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -25,11 +23,11 @@ public class HintBar {
     }
 
     private static int colorFor(String key) {
-        if ("A".equals(key)) return A;
-        if ("B".equals(key)) return B;
-        if ("X".equals(key)) return X;
-        if ("Y".equals(key)) return Y;
-        return NEUTRAL;
+        if ("A".equals(key)) return Theme.KEY_A;
+        if ("B".equals(key)) return Theme.KEY_B;
+        if ("X".equals(key)) return Theme.KEY_X;
+        if ("Y".equals(key)) return Theme.KEY_Y;
+        return Theme.KEY_NEUTRAL;
     }
 
     private static View key(Activity a, String text, int color) {

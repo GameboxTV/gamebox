@@ -154,12 +154,12 @@ public class ActionMenu {
             ic.setTypeface(Ui.icons(a));
             ic.setText(it.icon);
             ic.setTextSize(18);
-            ic.setTextColor(it.danger ? 0xFFE57373 : Theme.TEXT2);
+            ic.setTextColor(it.danger ? Theme.DANGER : Theme.TEXT2);
             row.addView(ic);
             TextView lb = new TextView(a);
             lb.setText("  " + it.label);
             lb.setTextSize(15);
-            lb.setTextColor(it.danger ? 0xFFE57373 : Theme.TEXT);
+            lb.setTextColor(it.danger ? Theme.DANGER : Theme.TEXT);
             row.addView(lb);
             return row;
         }

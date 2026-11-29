@@ -4,7 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 
-/** User-selectable primary color theme (Material-style presets). */
+/**
+ * 全 App 的颜色词表：主题预设（可选）+ 固定中性色 + 语义色 + 手柄键色。
+ * 界面上不要写色号，从这里取名字。
+ */
 public class Theme {
     public static final String[] NAMES  = {"amber",  "cyan",   "violet", "green",  "red"};
     public static final String[] LABELS = {"琥珀橙", "青",     "紫罗兰", "松绿",   "珊瑚红"};
@@ -21,6 +24,17 @@ public class Theme {
     public static final int BG0 = 0xFF0D1014, BG1 = 0xFF101216, BG2 = 0xFF1B1F26, BG3 = 0xFF232A33;
     public static final int TEXT = 0xFFE8E6E3, TEXT2 = 0xFF9AA3AF, TEXT3 = 0xFF5F6875;
     public static final int OK = 0xFF7BA889, OK_BORDER = 0xFF2C4A34;
+
+    /**
+     * 语义色。固定，不从任何预设派生 —— 预设的 primary 是装饰，DANGER 必须一直是「危险」的意思。
+     * 特意比「珊瑚红」预设的 primary (0xFFE57373) 更饱和：以前两者是同一个色号，
+     * 用户选了珊瑚红，「删除」这一行就和「当前选中」长得一模一样。
+     */
+    public static final int DANGER = 0xFFFF5A5F;
+
+    /** 底栏提示上的手柄键色（A/B/X/Y）。 */
+    public static final int KEY_A = 0xFF3F7F4F, KEY_B = 0xFF8F4438, KEY_X = 0xFF33527A,
+            KEY_Y = 0xFF8A7A2E, KEY_NEUTRAL = 0xFF232A33;
 
     public int primary, strong, dim, glow, border, onPrimary, index;
 

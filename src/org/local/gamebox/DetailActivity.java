@@ -104,12 +104,12 @@ public class DetailActivity extends BaseActivity {
             ic.setTypeface(Ui.icons(this));
             ic.setText(defs[i][0]);
             ic.setTextSize(17);
-            ic.setTextColor(i == 3 ? 0xFFE57373 : Theme.TEXT2);
+            ic.setTextColor(i == 3 ? Theme.DANGER : Theme.TEXT2);
             row.addView(ic);
             TextView lb = new TextView(this);
             lb.setText("  " + defs[i][1]);
             lb.setTextSize(15);
-            lb.setTextColor(i == 3 ? 0xFFE57373 : Theme.TEXT);
+            lb.setTextColor(i == 3 ? Theme.DANGER : Theme.TEXT);
             row.addView(lb);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { doAction(idx); }

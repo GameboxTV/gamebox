@@ -53,7 +53,7 @@ public class Notify {
     private static void showNow(final Activity a, int level, String icon, String msg) {
         showing = true;
         Theme t = Theme.load(a);
-        int accent = level == SUCCESS ? Theme.OK : (level == ERROR ? 0xFFE57373 : t.primary);
+        int accent = level == SUCCESS ? Theme.OK : (level == ERROR ? Theme.DANGER : t.primary);
 
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);

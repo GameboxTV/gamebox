@@ -259,7 +259,7 @@ public class SettingsActivity extends BaseActivity {
                     TextView v = (TextView) r.getChildAt(2);
                     if (v != null) {
                         v.setText(statusText);
-                        v.setTextColor(statusText.startsWith("正常") ? Theme.OK : 0xFFE57373);
+                        v.setTextColor(statusText.startsWith("正常") ? Theme.OK : Theme.DANGER);
                     }
                 }});
             }}).start();
