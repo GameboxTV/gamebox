@@ -49,7 +49,19 @@
 - 验收：已上机。大厅四个 tab 正常、街机列出 5 个游戏且 BIOS 被过滤、1942 跑了 60fps、
   本地搜索「共 12 个游戏」对得上、设置在 adb 直启也不崩。
 
-### ☐ 3. 内容层理干净（候选 5 + 候选 4）
+### ✅ 3. 内容层理干净（候选 5 + 候选 4）
+
+- 3a `Net` 只剩三件事：`status` / `getText` / `getFile`。三个方法统一约定：
+  null = 上游确认没有（404），抛 = 这次不行，下次再试。临时文件、改名、大小校验全收进去。
+- 3b `ContentProvider` 拆成 `RomSource` + `CoverSource`。封面缓存路径不再以 static `cacheFile()`
+  漏给四个界面，改成 `cached()` / `get()` / `refresh()`。
+- 初始化改由 `App` 放 context，`ArcadeCatalog` 自己保证自己加载过。
+  删掉 `ProviderRegistry.attach`、两个 Activity 里的 attach 调用、`setRom/setCover`。
+- 顺手修掉：从 adb 直起设置页、按「同步目录」会撞「未初始化」（现在不会）。
+- 顺手修掉：设置页那个不发请求却提示「同步完成」的按钮，改成真的重读三个索引并报数。
+- 顺手删掉：Libretro 里 `saw404` 那段等价分支（从未生效过）、`httpGet`、`ArchiveOrg.cover()` 空实现。
+- 验收：已上机。真下载了一个 ROM（`download ok: Snow Brothers (USA).zip 92097B`，内含 .nes）；
+  封面走了新路径；设置页两个 probe 正常；「校验下载目录」报「13847 个游戏（红白机 6494 · 超任 4123 · 世嘉 3230）」。
 
 这两个必须一起做，拆开做会重写两遍。
 
@@ -63,9 +75,12 @@
 
 - 范围：`Library` 收下 `scan` / `rename` / `delete` / `refreshCover` / `play`
 - 换掉：3 份改名、3 份删除、4 份封面刷新、4 份启动 Intent
-- 为什么排在 3 之后：它要调封面那条新 seam
-- 顺手修掉：断网刷一次封面就把游戏永久钉死成 missing
-- 验收：Activity 里搜不到 `GameDb.` 和 `LibretroThumbnailsProvider.`
+- **新增一条证据（第 3 步踩到的）**：设置页的「重新刮削全部」删了 `db/*.json`，
+  但 `GameDb.cache` 里的内存 map 没清，于是 `scrapeAsync` 又把旧 cache 原样写回文件 ——
+  「重刮」实际什么都没刮，连旧字段（`tags` / `region`）都复活了。
+  而且 SFC/MD 的 db 被删后不会立即重建（`scrapeAsync` 只对需要刮的条目 store），
+  要等用户切到那个 tab 才自愈。删除、清库这件事必须由 GameDb 自己管。
+- 验收：Activity 里搜不到 `GameDb.` 和 `ProviderRegistry.cover()`
 
 ### ☐ 5. 内核 seam（候选 3）
 
@@ -93,14 +108,13 @@
 
 ## 现在的位置
 
-第 2 步完成（已上机验证，已提交）。下一步：第 3 步「内容层理干净」。
+第 3 步完成（已上机验证，已提交）。下一步：第 4 步「本地游戏只有一个入口」。
 
-### 开工前必须先对齐的一件事
+### 两句更正
 
-仓库里有一条**别人正在跑的线**在并行改内容层：`tools/gen-catalog.py`、`assets/catalog/*.json.gz`、
-`provider/CatalogDoc.java`、`provider/Text.java`（还有 `docs/catalog-schema.v1.md`）。
-它要做的正是「App 不直连资源站，只读一份自带目录文档，里面带 crc32 和镜像」。
-它已经在用 `Platform` 了。
-
-**第 3 步跟这条线撞车。** 建议：第 3 步先等这条线落地（或与它合并做），
-否则我会把功能一模一样的两条检索 / 下载路径拆两遍。
+1. 我早前把「断网刷一次封面就把游戏钉死成 missing」当成现存 bug 写进了报告。
+   看完调用链：`Hall` / `Detail` 在异常分支不写 `coverState`，`Library.scrapeAsync` 也不写，
+   所以那个 bug **不成立**。真正有问题的是 `Libretro` 里那段等价分支（`saw404` 从未生效），
+   它不造成误判，只是把「两个镜像都 404」和「有镜像报错」混成一条路。已在第 3 步清掉。
+2. 关于 catalog 那条线撞车：已经确认它停下来不动文件了，第 3 步按自己的路线做完。
+   它的 `CatalogDoc.java` / `Text.java` / `gen-catalog.py` 留在工作区里，一个字没动、也没提交。
