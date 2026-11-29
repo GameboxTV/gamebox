@@ -6,11 +6,15 @@
 
 ## 内容
 
-**feed** —— 一份目录文件，`docs/feed.md` 定义的 JSON。只有身份和下载方式。
-运行时的内置 feed 是 `assets/gamebox-feed.json.gz`。
+**feed** —— 一份目录，`docs/feed.md` 定义的结构。只有身份、名字、下载方式。
+发布形态是「一个清单 + 每个平台两份」（`assets/manifest.json.gz` +
+`assets/feed/<平台>.{names,games}.json.gz`），切分只为按需读，语义是同一份。
 
 **内置 feed（bundled feed）** —— 随 APK 打包的那一份，id `gamebox-official`。
-当前是 App 唯一读的 feed；订阅（多份 feed）还没做。
+当前是 App 唯一读的 feed。
+
+**订阅（subscription）** —— 将来如果有，就是「一份 feed 从 URL 来」，
+**单份、整份生效、不合并**（ADR-0010）。换订阅＝整份替换。
 
 **规范名（canonical name）** —— No-Intro / FBNeo 的原始命名，含地区/版本标签，
 不含扩展名：`Snow Bros. (Japan)`、`mslug`。**它就是身份的第二半**，不剥标签、不改写。
