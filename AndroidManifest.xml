@@ -14,6 +14,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false"/>
 
     <application
+        android:name=".App"
         android:label="游戏盒"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
         android:hardwareAccelerated="true"

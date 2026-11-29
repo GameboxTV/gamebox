@@ -10,7 +10,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.local.gamebox.provider.LibretroThumbnailsProvider;
 import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.scrape.GameDb;
 import org.local.gamebox.scrape.GameEntry;
@@ -156,7 +155,7 @@ public class DetailActivity extends BaseActivity {
 
         cover.setImageBitmap(null);
         cover.setBackgroundColor(Theme.BG3);
-        File f = LibretroThumbnailsProvider.cacheFile(g.platform, g.romBase);
+        File f = ProviderRegistry.cover().cached(g.platform, g.romBase);
         if (f.exists()) {
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             o.inSampleSize = 2;
@@ -193,13 +192,11 @@ public class DetailActivity extends BaseActivity {
                 break;
             case 2:
                 new Thread(new Runnable() { @Override public void run() {
-                    File cached = LibretroThumbnailsProvider.cacheFile(g.platform, g.romBase);
-                    if (cached.exists()) cached.delete();
                     org.local.gamebox.ui.GameCard.clearCache();
                     boolean ok = false;
                     String msg;
                     try {
-                        File f = ProviderRegistry.cover().cover(g.platform, g.romBase);
+                        File f = ProviderRegistry.cover().refresh(g.platform, g.romBase);
                         g.coverState = f != null ? "ok" : "missing";
                         GameDb.store(g);
                         ok = f != null;

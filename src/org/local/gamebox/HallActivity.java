@@ -58,7 +58,6 @@ public class HallActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         theme = Theme.load(this);
         ui = new Handler();
-        ProviderRegistry.attach(getApplicationContext());
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -335,13 +334,11 @@ public class HallActivity extends BaseActivity {
                     case 2: rename(g); break;
                     case 3:
                         new Thread(new Runnable() { @Override public void run() {
-                            File cached = org.local.gamebox.provider.LibretroThumbnailsProvider.cacheFile(g.platform, g.romBase);
-                            if (cached.exists()) cached.delete();
                             org.local.gamebox.ui.GameCard.clearCache();
                             String msg;
                             boolean ok = false;
                             try {
-                                File refreshed = ProviderRegistry.cover().cover(g.platform, g.romBase);
+                                File refreshed = ProviderRegistry.cover().refresh(g.platform, g.romBase);
                                 g.coverState = refreshed != null ? "ok" : "missing";
                                 GameDb.store(g);
                                 ok = refreshed != null;

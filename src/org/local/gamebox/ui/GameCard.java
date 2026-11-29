@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.local.gamebox.Theme;
-import org.local.gamebox.provider.LibretroThumbnailsProvider;
+import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.scrape.GameEntry;
 
 import java.io.File;
@@ -97,7 +97,7 @@ public class GameCard extends FrameLayout {
         String key = g.platform + "/" + g.romBase;
         Bitmap cached = coverCache.get(key);
         if (cached != null) return cached;
-        File f = LibretroThumbnailsProvider.cacheFile(g.platform, g.romBase);
+        File f = ProviderRegistry.cover().cached(g.platform, g.romBase);
         if (!f.exists()) return null;
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = 2;

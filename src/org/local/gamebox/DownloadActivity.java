@@ -20,9 +20,8 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import org.local.gamebox.provider.ArcadeCatalog;
-import org.local.gamebox.provider.ContentProvider;
-import org.local.gamebox.provider.LibretroThumbnailsProvider;
 import org.local.gamebox.provider.ProviderRegistry;
+import org.local.gamebox.provider.RomSource;
 import org.local.gamebox.scrape.Files;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
@@ -45,8 +44,8 @@ public class DownloadActivity extends BaseActivity {
     private TextView statusView, countView;
     private ListView list;
     private ResultAdapter adapter;
-    private final List<ContentProvider.RomEntry> results = new ArrayList<>();
-    private List<ContentProvider.RomEntry> catalog = new ArrayList<>();
+    private final List<RomSource.RomEntry> results = new ArrayList<>();
+    private List<RomSource.RomEntry> catalog = new ArrayList<>();
     private Runnable debounce;
     private String boardFilter = null;         // null = 全部
     private LinearLayout boardBar;
@@ -58,7 +57,6 @@ public class DownloadActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         theme = Theme.load(this);
         ui = new Handler();
-        ProviderRegistry.attach(getApplicationContext());
         String e = getIntent().getStringExtra("emu");
         Platform fromIntent = Platform.of(e);
         if (fromIntent != null) platform = fromIntent;
@@ -167,7 +165,7 @@ public class DownloadActivity extends BaseActivity {
         boardBar.removeAllViews();
         if (!platform.arcade) return;
         final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
-        for (ContentProvider.RomEntry e : catalog) {
+        for (RomSource.RomEntry e : catalog) {
             String b = ArcadeCatalog.boardOf(stripExt(e.name));
             if (b == null) continue;
             Integer c = counts.get(b);
@@ -227,7 +225,7 @@ public class DownloadActivity extends BaseActivity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    final List<ContentProvider.RomEntry> cat = ProviderRegistry.rom().catalog(platform);
+                    final List<RomSource.RomEntry> cat = ProviderRegistry.rom().catalog(platform);
                     ui.post(new Runnable() {
                         @Override public void run() {
                             catalog = cat;
@@ -290,9 +288,9 @@ public class DownloadActivity extends BaseActivity {
         // arcade keeps the board-category filter, which needs the local walk
         String foldedQuery = fold(q);
         if (q.length() > 0) {
-            java.util.ArrayList<ContentProvider.RomEntry> hits = new java.util.ArrayList<>();
+            java.util.ArrayList<RomSource.RomEntry> hits = new java.util.ArrayList<>();
             java.util.ArrayList<Integer> ranks = new java.util.ArrayList<>();
-            for (ContentProvider.RomEntry e : catalog) {
+            for (RomSource.RomEntry e : catalog) {
                 String driver = stripExt(e.name);
                 if (boardFilter != null
                         && !boardFilter.equals(ArcadeCatalog.boardOf(driver))) continue;
@@ -323,7 +321,7 @@ public class DownloadActivity extends BaseActivity {
                 if (results.size() >= 200) break;
             }
         } else {
-            for (ContentProvider.RomEntry e : catalog) {
+            for (RomSource.RomEntry e : catalog) {
                 if (boardFilter != null
                         && !boardFilter.equals(ArcadeCatalog.boardOf(stripExt(e.name)))) continue;
                 results.add(e);
@@ -340,7 +338,7 @@ public class DownloadActivity extends BaseActivity {
 
     private void download(final int pos) {
         if (pos < 0 || pos >= results.size()) return;
-        final ContentProvider.RomEntry e = results.get(pos);
+        final RomSource.RomEntry e = results.get(pos);
         final File dest = new File(Files.gamesDir(platform), e.name);
         if (dest.exists()) {
             Notify.info("已存在：" + e.name);
@@ -350,7 +348,7 @@ public class DownloadActivity extends BaseActivity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    ProviderRegistry.rom().download(e, dest, new ContentProvider.Progress() {
+                    ProviderRegistry.rom().download(e, dest, new RomSource.Progress() {
                         long last = 0;
                         @Override public void onProgress(final long got, final long total) {
                             long now = System.currentTimeMillis();
@@ -396,7 +394,7 @@ public class DownloadActivity extends BaseActivity {
     private void showMenu() {
         final int pos = list.getSelectedItemPosition();
         if (pos < 0 || pos >= results.size()) return;
-        final ContentProvider.RomEntry e = results.get(pos);
+        final RomSource.RomEntry e = results.get(pos);
         final File dest = new File(Files.gamesDir(platform), e.name);
         boolean exists = dest.exists();
         ActionMenu.Item[] items = exists
@@ -493,7 +491,7 @@ public class DownloadActivity extends BaseActivity {
                 h = (Holder) convert.getTag();
             }
 
-            ContentProvider.RomEntry e = results.get(position);
+            RomSource.RomEntry e = results.get(position);
             String base = stripExt(e.name);
             String cn = cnOf(base);
             h.name.setText(cn != null ? cn + "  " + base : base);
@@ -509,7 +507,7 @@ public class DownloadActivity extends BaseActivity {
 
             h.cover.setImageBitmap(null);
             h.cover.setBackgroundColor(Theme.BG3);
-            File cov = LibretroThumbnailsProvider.cacheFile(platform, base);
+            File cov = ProviderRegistry.cover().cached(platform, base);
             if (cov.exists()) {
                 android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
                 o.inSampleSize = 4;
@@ -519,7 +517,7 @@ public class DownloadActivity extends BaseActivity {
                 new Thread(new Runnable() {
                     @Override public void run() {
                         try {
-                            if (ProviderRegistry.cover().cover(platform, fb) != null) {
+                            if (ProviderRegistry.cover().get(platform, fb) != null) {
                                 ui.post(new Runnable() {
                                     @Override public void run() { adapter.notifyDataSetChanged(); }
                                 });

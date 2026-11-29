@@ -1,8 +1,9 @@
 package org.local.gamebox.provider;
 
-import android.content.Context;
 import android.content.res.AssetManager;
 import android.util.Log;
+
+import org.local.gamebox.App;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -30,24 +31,6 @@ public class ArcadeCatalog {
     private static final Map<String, String> cn = new HashMap<>();
     /** board categories from drvrom.xml: driver -> board (CPS1/CPS2/NeoGeo/...) */
     private static final Map<String, String> board = new HashMap<>();
-
-    public static synchronized void loadOnce(Context ctx) {
-        if (loaded) return;
-        loaded = true;
-        AssetManager am = ctx.getAssets();
-        try {
-            parseDrvRom(am);
-        } catch (Exception e) {
-            Log.w(TAG, "drvrom.xml: " + e);
-        }
-        try {
-            parseCn(am);
-        } catch (Exception e) {
-            Log.w(TAG, "listcn.txt: " + e);
-        }
-        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
-        Log.i(TAG, "arcade catalog: " + names.size() + " drivers, " + cn.size() + " cn names");
-    }
 
     /** Cheap streaming parse: <rom ID=..><name>x</name><board>y</board>... */
     private static void parseDrvRom(AssetManager am) throws Exception {
@@ -110,18 +93,53 @@ public class ArcadeCatalog {
         }
     }
 
-    public static List<String> drivers() { return names; }
+    public static List<String> drivers() {
+        ensureLoaded();
+        return names;
+    }
 
-    /** Chinese title for a driver, or null. */
+    /** 中文标题，没有返回 null。 */
     public static String chineseName(String driver) {
+        ensureLoaded();
         return driver == null ? null : cn.get(driver);
     }
 
     public static String boardOf(String driver) {
+        ensureLoaded();
         return driver == null ? null : board.get(driver);
     }
 
     public static boolean contains(String driver) {
-        return names.contains(driver);
+        ensureLoaded();
+        return driver != null && names.contains(driver);
+    }
+
+    /**
+     * 自己保证自己加载过。
+     *
+     * 以前这里靠别人先调 loadOnce(ctx)：只有 ArchiveOrgProvider.attach() 会调，
+     * 而 attach 只有大厅和下载页调过。于是 Library 算中文名、设置页看板卡分类这类
+     * 调用点，全都隐式依赖「你先打开过大厅」。
+     */
+    private static synchronized void ensureLoaded() {
+        if (loaded) return;
+        loaded = true;
+        if (App.ctx() == null) {
+            Log.w(TAG, "arcade catalog: 没有 context，先当空表");
+            return;
+        }
+        AssetManager am = App.ctx().getAssets();
+        try {
+            parseDrvRom(am);
+        } catch (Exception e) {
+            Log.w(TAG, "drvrom.xml: " + e);
+        }
+        try {
+            parseCn(am);
+        } catch (Exception e) {
+            Log.w(TAG, "listcn.txt: " + e);
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        Log.i(TAG, "arcade catalog: " + names.size() + " drivers, " + cn.size() + " cn names");
     }
 }

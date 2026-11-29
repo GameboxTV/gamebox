@@ -82,7 +82,7 @@ public class Library {
                 for (GameEntry g : games) {
                     if ("ok".equals(g.coverState) || "missing".equals(g.coverState)) continue;
                     try {
-                        File f = ProviderRegistry.cover().cover(g.platform, g.romBase);
+                        File f = ProviderRegistry.cover().get(g.platform, g.romBase);
                         g.coverState = f != null ? "ok" : "missing";
                         GameDb.store(g);
                         if (onEach != null) onEach.run();
@@ -98,7 +98,7 @@ public class Library {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    File f = ProviderRegistry.cover().cover(g.platform, g.romBase);
+                    File f = ProviderRegistry.cover().get(g.platform, g.romBase);
                     g.coverState = f != null ? "ok" : "missing";
                     GameDb.store(g);
                 } catch (Exception ignored) {}

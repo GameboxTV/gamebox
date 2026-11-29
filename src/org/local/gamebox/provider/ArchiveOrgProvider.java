@@ -2,48 +2,46 @@ package org.local.gamebox.provider;
 
 import org.local.gamebox.Net;
 import org.local.gamebox.Platform;
-import org.local.gamebox.scrape.Files;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.FileReader;
-import java.io.InputStream;
-import java.io.PrintWriter;
-import java.net.HttpURLConnection;
-import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
- * archive.org full-set zip provider: catalog = inner file listing of the
- * No-Intro set archive; download = inner-file direct link.
+ * archive.org 作为 ROM 来源。
+ *
+ * 目录来自随包的索引（主机）或随包的驱动表（街机），所以「找一个游戏」不需要
+ * 联网、也不需要爬 HTML。只有下载那一步真的走网络。
  */
-public class ArchiveOrgProvider implements ContentProvider {
+public class ArchiveOrgProvider implements RomSource {
+    private static final String ITEM = "ef_no-intro_2024_backup";
     // FBNeo 1G1R non-merged 集：平铺、一个驱动一个 zip、直链。
     // 注意：这个集里没有 BIOS zip —— BIOS 随 APK 打包。
     private static final String ARCADE_ITEM = "fbneo-1g1r-non-merged-rom-set_202605";
 
-    private android.content.Context appCtx;
-
     public String id() { return "archive.org"; }
     public String label() { return "ROM 下载源 · archive.org"; }
 
-    @Override
-    public void attach(android.content.Context ctx) {
-        appCtx = ctx;
-        ArcadeCatalog.loadOnce(ctx);
+    /**
+     * 每个主机平台在 archive.org 上对应哪个整包集合。
+     * 认不出来的平台返回 null，由调用方报错 —— 以前这里默认回退到 FC，
+     * 结果「没有这个平台的目录」会静悄地变成「给你 FC 的目录」。
+     */
+    private static String archiveSet(Platform p) {
+        if (p == Platform.FC)  return "Nintendo - Nintendo Entertainment System (Headered) (No-Intro 20240423-180230).zip";
+        if (p == Platform.SFC) return "Nintendo - Super Nintendo Entertainment System.zip";
+        if (p == Platform.MD)  return "Sega - Mega Drive – Genesis (No-Intro 20240421-213646).zip";
+        return null;
     }
-
-    static boolean isArcade(Platform p) { return p.arcade; }
 
     @Override
     public List<RomEntry> catalog(Platform platform) throws Exception {
         List<RomEntry> out = new ArrayList<>();
         if (platform.arcade) {
-            // 街机：驱动表随 APK 打包（drvrom.xml），中文名也有
+            // 街机：驱动表随 APK 打包（drvrom.xml），中文名也在里面
             for (String d : ArcadeCatalog.drivers()) {
                 RomEntry e = new RomEntry();
                 e.name = d + ".zip";
@@ -52,10 +50,9 @@ public class ArchiveOrgProvider implements ContentProvider {
             }
             return out;
         }
-        // 主机：随包目录文档（docs/catalog-schema.v1.md），条目里直接带下载地址
-        if (appCtx == null) throw new Exception("未初始化");
-        for (CatalogDoc.Entry ce : CatalogDoc.entries(appCtx, platform)) {
-            out.add(toRomEntry(ce));
+        // 主机：打包含生成好的索引，找游戏不用碰网络
+        for (RomIndex.Entry ie : RomIndex.entries(platform)) {
+            out.add(toRomEntry(ie));
         }
         return out;
     }
@@ -63,12 +60,12 @@ public class ArchiveOrgProvider implements ContentProvider {
     @Override
     public List<RomEntry> search(Platform platform, String query, int limit) {
         List<RomEntry> out = new ArrayList<>();
-        if (appCtx == null || query == null || query.trim().length() == 0) return out;
+        if (query == null || query.trim().length() == 0) return out;
         if (platform.arcade) {
-            String q = Text.fold(query);
+            String q = RomIndex.fold(query);
             for (String d : ArcadeCatalog.drivers()) {
                 String cn = ArcadeCatalog.chineseName(d);
-                if (Text.fold(d).contains(q) || (cn != null && Text.fold(cn).contains(q))) {
+                if (RomIndex.fold(d).contains(q) || (cn != null && RomIndex.fold(cn).contains(q))) {
                     RomEntry e = new RomEntry();
                     e.name = d + ".zip";
                     e.platform = platform;
@@ -79,136 +76,68 @@ public class ArchiveOrgProvider implements ContentProvider {
             return out;
         }
         // 搜索跑在规范名（No-Intro/TOSEC 那一套）上，跟生态里其它工具是同一个身份。
-        for (CatalogDoc.Entry ce : CatalogDoc.search(appCtx, platform, query, limit)) {
-            out.add(toRomEntry(ce));
+        for (RomIndex.Entry ie : RomIndex.search(platform, query, limit)) {
+            out.add(toRomEntry(ie));
         }
         return out;
     }
 
-    private static RomEntry toRomEntry(CatalogDoc.Entry ce) {
+    private static RomEntry toRomEntry(RomIndex.Entry ie) {
         RomEntry e = new RomEntry();
-        e.name = ce.name + ".zip";
-        e.platform = ce.platform;
-        e.size = ce.size();
-        e.urls = ce.urls();
-        e.crc32 = ce.crc32();
-        e.quality = ce.quality;
+        e.name = ie.name + ".zip";
+        e.platform = ie.platform;
+        e.size = ie.size;
         return e;
     }
 
     @Override
     public void download(RomEntry e, File dest, Progress cb) throws Exception {
-        if (!e.urls.isEmpty()) {
-            // 目录文档已经给出可 GET 的地址（含镜像）；边下边算 CRC32 校验
-            Exception last = null;
-            for (String url : e.urls) {
-                try {
-                    fetch(url, dest, e.crc32, cb);
-                    return;
-                } catch (Exception ex) {
-                    last = ex;
-                    new File(dest.getPath() + ".part").delete();
-                }
-            }
-            throw last != null ? last : new Exception("没有可用地址");
-        }
-        if (!e.platform.arcade) throw new Exception("没有 " + e.platform.id + " 的下载地址");
-        fetch("https://archive.org/download/" + ARCADE_ITEM + "/" + enc(e.name), dest, null, cb);
-    }
+        String set = e.platform.arcade ? ARCADE_ITEM : archiveSet(e.platform);
+        if (set == null) throw new Exception("没有 " + e.platform.id + " 的下载源");
+        String url = e.platform.arcade
+                ? "https://archive.org/download/" + ARCADE_ITEM + "/" + enc(e.name)
+                : "https://archive.org/download/" + ITEM + "/" + enc(set) + "/" + enc(e.name);
 
-    /** 流式下载；crc32 非空时边下边算，结束时比对，不一致抛错。 */
-    private void fetch(String url, File dest, String crc32, Progress cb) throws Exception {
-        HttpURLConnection conn = Net.open(url);
-        conn.setInstanceFollowRedirects(true);
-        if (conn.getResponseCode() != 200) throw new Exception("HTTP " + conn.getResponseCode());
-        long total = conn.getContentLength();
-        InputStream in = conn.getInputStream();
-        File tmp = new File(dest.getPath() + ".part");
-        FileOutputStream fos = new FileOutputStream(tmp);
-        java.util.zip.CRC32 crc = crc32 == null ? null : new java.util.zip.CRC32();
-        byte[] buf = new byte[16384];
-        long got = 0;
-        int n;
-        while ((n = in.read(buf)) > 0) {
-            fos.write(buf, 0, n);
-            if (crc != null) crc.update(buf, 0, n);
-            got += n;
-            if (cb != null) cb.onProgress(got, total);
-        }
-        fos.close(); in.close(); conn.disconnect();
-        if (crc != null) {
-            String got32 = String.format("%08x", crc.getValue());
-            if (!got32.equalsIgnoreCase(crc32)) {
-                tmp.delete();
-                throw new Exception("校验不符（" + got32 + " ≠ " + crc32 + "）");
-            }
-        }
-        if (!tmp.renameTo(dest)) throw new Exception("重命名失败");
-        android.util.Log.i("gamebox", "download " + dest.getName() + ": " + got + "B"
-                + (crc32 == null ? "（无 CRC 可校验）" : " crc " + crc32 + " ok"));
+        final Progress cb2 = cb;
+        File got = Net.getFile(url, dest, e.size, 60000, cb2 == null ? null : new Net.Progress() {
+            @Override public void onProgress(long g, long t) { cb2.onProgress(g, t); }
+        });
+        if (got == null) throw new Exception("上游没有这个文件：" + e.name);
+        checkZip(got);
     }
 
     /**
-     * Standard-chain step 4: the file we stored is the file we asked for.
-     *
-     * The only authoritative reference we have is the byte size published in the
-     * source listing (the listing exposes no CRC, and merging CRCs from a
-     * third-party dat is unsound — its "Mega Man X (USA)" hash belongs to a
-     * different dump). So: compare sizes, which catches truncation, a redirected
-     * error page, or a swapped member. Then hash the inner ROM and keep it as
-     * this copy's identity, the way RetroArch/Skyscraper treat a scanned file.
+     * 下来的确实是能打开的 zip，而且里面不是空的。
+     * 字节数在上一步已经比过了；这里只花一次打开 zip 目录的代价。
      */
-    private void verifyDownload(RomEntry e, File dest) throws Exception {
-        long got = dest.length();
-        if (e.size > 0 && got != e.size) {
-            dest.delete();
-            throw new Exception("大小不符（" + got + " ≠ " + e.size + " 字节），已删除");
-        }
-        String innerCrc = "";
-        java.util.zip.ZipFile zf = null;
+    private void checkZip(File dest) throws Exception {
+        ZipFile zf = null;
         try {
-            zf = new java.util.zip.ZipFile(dest);
-            java.util.zip.ZipEntry best = null;
-            java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries();
+            zf = new ZipFile(dest);
+            Enumeration<? extends ZipEntry> en = zf.entries();
             while (en.hasMoreElements()) {
-                java.util.zip.ZipEntry ze = en.nextElement();
-                if (ze.isDirectory()) continue;
-                String n = ze.getName().toLowerCase();
-                if (n.endsWith(".nes") || n.endsWith(".unf") || n.endsWith(".sfc")
-                        || n.endsWith(".smc") || n.endsWith(".md") || n.endsWith(".gen")
-                        || n.endsWith(".bin")) { best = ze; break; }
-                if (best == null) best = ze;
+                ZipEntry ze = en.nextElement();
+                if (!ze.isDirectory()) {
+                    android.util.Log.i("gamebox", "download ok: " + dest.getName()
+                            + " (" + dest.length() + "B, 内含 " + ze.getName() + ")");
+                    return;
+                }
             }
-            if (best == null) throw new Exception("压缩包是空的");
-            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
-            InputStream zin = zf.getInputStream(best);
-            byte[] b = new byte[16384];
-            int n;
-            long innerLen = 0;
-            while ((n = zin.read(b)) > 0) { crc.update(b, 0, n); innerLen += n; }
-            zin.close();
-            innerCrc = String.format("%08x", crc.getValue()) + " (" + best.getName() + ", " + innerLen + "B)";
+            throw new Exception("压缩包是空的");
         } finally {
             if (zf != null) try { zf.close(); } catch (Exception ignored) {}
         }
-        android.util.Log.i("gamebox", "download " + e.name + ": " + got + "B ok, inner crc " + innerCrc);
     }
-
-    @Override
-    public File cover(Platform platform, String romBase) { return null; } // 这里没有封面
 
     @Override
     public long probe() throws Exception {
         long t0 = System.currentTimeMillis();
-        HttpURLConnection conn = Net.open("https://archive.org/metadata/" + ARCADE_ITEM + "?output=json");
-        conn.setReadTimeout(8000);
-        InputStream in = conn.getInputStream();
-        while (in.read(new byte[4096]) > 0) break;
-        in.close(); conn.disconnect();
+        int code = Net.status("https://archive.org/metadata/" + ITEM, 8000);
+        if (code >= 400) throw new Exception("HTTP " + code);
         return System.currentTimeMillis() - t0;
     }
 
     static String enc(String s) throws Exception {
-        return URLEncoder.encode(s, "UTF-8").replace("+", "%20");
+        return java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20");
     }
 }

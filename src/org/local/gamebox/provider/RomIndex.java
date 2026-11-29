@@ -1,9 +1,9 @@
 package org.local.gamebox.provider;
 
-import android.content.Context;
 import android.content.res.AssetManager;
 import android.util.Log;
 
+import org.local.gamebox.App;
 import org.local.gamebox.Platform;
 
 import java.io.BufferedReader;
@@ -34,12 +34,17 @@ public class RomIndex {
 
     private static final Map<String, List<Entry>> cache = new HashMap<>();
 
-    public static synchronized List<Entry> entries(Context ctx, Platform platform) {
+    public static synchronized List<Entry> entries(Platform platform) {
         List<Entry> list = cache.get(platform.id);
         if (list != null) return list;
         list = new ArrayList<>();
+        if (App.ctx() == null) {
+            Log.w(TAG, "index " + platform.id + ": 没有 context");
+            cache.put(platform.id, list);
+            return list;
+        }
         try {
-            AssetManager am = ctx.getAssets();
+            AssetManager am = App.ctx().getAssets();
             InputStream in = am.open("index/" + platform.id + ".tsv.gz");
             BufferedReader r = new BufferedReader(
                     new InputStreamReader(new GZIPInputStream(in), "UTF-8"), 1 << 16);
@@ -66,6 +71,12 @@ public class RomIndex {
         cache.put(platform.id, list);
         Log.i(TAG, "index " + platform + ": " + list.size() + " entries");
         return list;
+    }
+
+    /** 丢掉缓存重新读一遍（设置页的「校验下载目录」用）。 */
+    public static synchronized List<Entry> reload(Platform platform) {
+        cache.remove(platform.id);
+        return entries(platform);
     }
 
     /** fold: lowercase, drop everything that is not a letter or digit (keeps CJK). */
@@ -96,8 +107,8 @@ public class RomIndex {
      * Ranking: exact base title > base prefix > token sequence > substring;
      * canonical dumps beat pirate/beta/hack variants; shorter names first.
      */
-    public static List<Entry> search(Context ctx, Platform platform, String query, int limit) {
-        List<Entry> all = entries(ctx, platform);
+    public static List<Entry> search(Platform platform, String query, int limit) {
+        List<Entry> all = entries(platform);
         List<Entry> out = new ArrayList<>();
         String fq = fold(query);
         if (fq.length() == 0) return out;

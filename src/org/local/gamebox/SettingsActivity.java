@@ -9,8 +9,10 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.local.gamebox.provider.ContentProvider;
+import org.local.gamebox.provider.CoverSource;
 import org.local.gamebox.provider.ProviderRegistry;
+import org.local.gamebox.provider.RomIndex;
+import org.local.gamebox.provider.RomSource;
 import org.local.gamebox.scrape.Files;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
@@ -218,18 +220,28 @@ public class SettingsActivity extends BaseActivity {
             }
         });
         divider(box);
-        row(box, Icons.SYNC, "重新同步下载目录", "archive.org 游戏清单", new View.OnClickListener() {
+        // 目录是随包带的索引，没有「同步」这回事 —— 这里只重新读一遍并按平台报数，
+        // 以前它一个网络请求都不发，却提示「目录同步完成」。
+        row(box, Icons.SYNC, "校验下载目录", "重读随包索引", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Notify.info("正在同步目录…");
+                Notify.info("正在重读目录…");
                 new Thread(new Runnable() { @Override public void run() {
                     try {
-                        final int n = ProviderRegistry.rom().catalog(Platform.FC).size();
+                        final StringBuilder detail = new StringBuilder();
+                        int total = 0;
+                        for (Platform p : Platform.consoles()) {
+                            int n = RomIndex.reload(p).size();
+                            total += n;
+                            if (detail.length() > 0) detail.append(" · ");
+                            detail.append(p.label).append(' ').append(n);
+                        }
+                        final String text = "目录正常：" + total + " 个游戏（" + detail + "）";
                         runOnUiThread(new Runnable() { @Override public void run() {
-                            Notify.success("目录同步完成，" + n + " 个游戏");
+                            Notify.success(text);
                         }});
                     } catch (final Exception e) {
                         runOnUiThread(new Runnable() { @Override public void run() {
-                            Notify.error("同步失败：" + e.getMessage());
+                            Notify.error("目录读取失败：" + e.getMessage());
                         }});
                     }
                 }}).start();
@@ -241,30 +253,40 @@ public class SettingsActivity extends BaseActivity {
         group("内容源");
         LinearLayout box = rowsBox();
         boolean first = true;
-        for (ContentProvider p : ProviderRegistry.all()) {
+        for (final RomSource p : ProviderRegistry.romSources()) {
             if (!first) divider(box);
             first = false;
-            final ContentProvider prov = p;
-            final LinearLayout r = row(box, p == ProviderRegistry.rom() ? Icons.CLOUD_DOWNLOAD : Icons.IMAGE,
-                    p.label(), "检测中…", null);
-            new Thread(new Runnable() { @Override public void run() {
-                String probeResult;
-                try {
-                    long ms = prov.probe();
-                    probeResult = "正常 · " + ms + " ms";
-                } catch (Exception e) {
-                    probeResult = "不可用";
-                }
-                final String statusText = probeResult;
-                runOnUiThread(new Runnable() { @Override public void run() {
-                    TextView v = (TextView) r.getChildAt(2);
-                    if (v != null) {
-                        v.setText(statusText);
-                        v.setTextColor(statusText.startsWith("正常") ? Theme.OK : Theme.DANGER);
-                    }
-                }});
-            }}).start();
+            providerRow(box, Icons.CLOUD_DOWNLOAD, p.label(), p);
         }
+        for (final CoverSource p : ProviderRegistry.coverSources()) {
+            if (!first) divider(box);
+            first = false;
+            providerRow(box, Icons.IMAGE, p.label(), p);
+        }
+    }
+
+    /** 一个内容源一行：名字 + 当场探测的延迟。两种 seam 的 probe() 长得一样。 */
+    private void providerRow(LinearLayout box, String icon, String label, final Object source) {
+        final LinearLayout r = row(box, icon, label, "检测中…", null);
+        new Thread(new Runnable() { @Override public void run() {
+            String result;
+            try {
+                long ms = source instanceof RomSource
+                        ? ((RomSource) source).probe()
+                        : ((CoverSource) source).probe();
+                result = "正常 · " + ms + " ms";
+            } catch (Exception e) {
+                result = "不可用";
+            }
+            final String statusText = result;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                TextView v = (TextView) r.getChildAt(2);
+                if (v != null) {
+                    v.setText(statusText);
+                    v.setTextColor(statusText.startsWith("正常") ? Theme.OK : Theme.DANGER);
+                }
+            }});
+        }}).start();
     }
 
     private void buildStorage() {

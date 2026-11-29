@@ -4,31 +4,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Single registry for all content sources. Adding/replacing a source
- * (e.g. switching ROM backend) means touching only this class.
+ * 内容源接线处：加一个来源只改这个类。
+ *
+ * 这里不再有 attach(Context) —— context 由 App 放在那里，谁需要谁取。
+ * 也不再按「一个供应商一个对象」去硬塞两条不相干的能力：
+ * ROM 来源和封面来源是两条 seam。
  */
 public class ProviderRegistry {
-    private static final List<ContentProvider> ALL = new ArrayList<>();
-    private static ContentProvider rom, cover;
+    private static final List<RomSource> ROMS = new ArrayList<>();
+    private static final List<CoverSource> COVERS = new ArrayList<>();
+    private static final RomSource ROM;
+    private static final CoverSource COVER;
 
     static {
-        ArchiveOrgProvider a = new ArchiveOrgProvider();
-        LibretroThumbnailsProvider l = new LibretroThumbnailsProvider();
-        ALL.add(a);
-        ALL.add(l);
-        rom = a;
-        cover = l;
+        ArchiveOrgProvider archive = new ArchiveOrgProvider();
+        LibretroThumbnailsProvider libretro = new LibretroThumbnailsProvider();
+        ROMS.add(archive);
+        COVERS.add(libretro);
+        ROM = archive;
+        COVER = libretro;
     }
 
-    /** Give every source the app context (bundled-asset catalogs need it). */
-    public static void attach(android.content.Context ctx) {
-        for (ContentProvider p : ALL) p.attach(ctx);
-    }
+    public static List<RomSource> romSources() { return ROMS; }
+    public static List<CoverSource> coverSources() { return COVERS; }
 
-    public static List<ContentProvider> all() { return ALL; }
-    public static ContentProvider rom() { return rom; }
-    public static ContentProvider cover() { return cover; }
-
-    public static void setRom(ContentProvider p) { rom = p; }
-    public static void setCover(ContentProvider p) { cover = p; }
+    public static RomSource rom() { return ROM; }
+    public static CoverSource cover() { return COVER; }
 }
