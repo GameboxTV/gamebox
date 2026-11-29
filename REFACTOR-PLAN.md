@@ -71,16 +71,25 @@
 - 顺手修掉：设置页那个不发请求的「重新同步目录」；`attach()` 只在两个页调用的初始化地雷
 - 验收：`LibretroThumbnailsProvider.cacheFile` 在界面层不再出现
 
-### ☐ 4. 本地游戏只有一个入口（候选 2）
+### ✅ 4. 本地游戏只有一个入口（候选 2）
 
-- 范围：`Library` 收下 `scan` / `rename` / `delete` / `refreshCover` / `play`
-- 换掉：3 份改名、3 份删除、4 份封面刷新、4 份启动 Intent
-- **新增一条证据（第 3 步踩到的）**：设置页的「重新刮削全部」删了 `db/*.json`，
-  但 `GameDb.cache` 里的内存 map 没清，于是 `scrapeAsync` 又把旧 cache 原样写回文件 ——
-  「重刮」实际什么都没刮，连旧字段（`tags` / `region`）都复活了。
-  而且 SFC/MD 的 db 被删后不会立即重建（`scrapeAsync` 只对需要刮的条目 store），
-  要等用户切到那个 tab 才自愈。删除、清库这件事必须由 GameDb 自己管。
-- 验收：Activity 里搜不到 `GameDb.` 和 `ProviderRegistry.cover()`
+- `Library` 现在是唯一入口：`scan` / `find` / `rename` / `delete` / `refreshCover` /
+  `markPlayed` / `play` / `openDetail` / `scrapeAsync`。凡「改了要存盘」的动作，存盘在里面做完。
+- `GameDb` 变成 package-private：界面层想改东西只能走 Library，「忘了存盘」这件事不可能再发生。
+- 换掉的重复：3 份改名、3 份删除、4 份封面刷新、4 处手写 `emu`/`rom` Intent、
+  3 份封面位图解码（收进 `ui/CoverImage` 一份）。
+- `GameDb.reset()` 同时清内存和文件 —— 修掉那条实证过的 bug：
+  「重新刮削全部」删了文件但内存 cache 还在，重刮又把旧数据原样写回。
+- 删除现在连元数据和封面一起清（以前只删文件，db 里留垃圾）。
+- `markPlayed` 挪到后台线程；`scrapeAsync` 改成最后一次性落盘（以前每刮一张重写整个 JSON）。
+- `CoverSource` 新增 `count` / `clearAll` —— 缓存有多少、清空，是它自己的事。
+- 新增 `ui/CoverImage`：解码 + 缓存 + 按文件 mtime 自动失效。
+  `GameCard.clearCache()` 这个「业务代码要记得喊」的约定消失了。
+- **修掉一个真 bug**：`refresh` 以前是「先删旧图再取新图」，取不到就两手空空。
+  现在是「先取到临时文件，成功才替换；只有上游确认没有才删旧的」。
+- 验收：已上机。改名写盘 + 回读、删除（文件/元数据/封面一起没）、
+  刷封面成功替换、进游戏 60fps 且 `lastPlayed` 落盘、
+  「重新刮削全部」按下后 db 文件真的消失再重建（customName 清空）。
 
 ### ☐ 5. 内核 seam（候选 3）
 
@@ -108,13 +117,9 @@
 
 ## 现在的位置
 
-第 3 步完成（已上机验证，已提交）。下一步：第 4 步「本地游戏只有一个入口」。
+第 4 步完成（已上机验证，已提交）。下一步：第 5 步「内核 seam」——六步里唯一可能弄坏东西的一步。
 
-### 两句更正
+### 这一轮又发现的两处
 
-1. 我早前把「断网刷一次封面就把游戏钉死成 missing」当成现存 bug 写进了报告。
-   看完调用链：`Hall` / `Detail` 在异常分支不写 `coverState`，`Library.scrapeAsync` 也不写，
-   所以那个 bug **不成立**。真正有问题的是 `Libretro` 里那段等价分支（`saw404` 从未生效），
-   它不造成误判，只是把「两个镜像都 404」和「有镜像报错」混成一条路。已在第 3 步清掉。
-2. 关于 catalog 那条线撞车：已经确认它停下来不动文件了，第 3 步按自己的路线做完。
-   它的 `CatalogDoc.java` / `Text.java` / `gen-catalog.py` 留在工作区里，一个字没动、也没提交。
+1. `refresh` 先删后取：取不到就丢图。已改成「先取到临时文件，成功才替换」。
+2. `assets/catalog/*.json.gz` 又被改动了（`git status` 里是 M）。不是我的改动，我没碰、也没提交。
