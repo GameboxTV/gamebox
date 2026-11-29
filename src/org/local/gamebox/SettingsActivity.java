@@ -220,15 +220,16 @@ public class SettingsActivity extends BaseActivity {
                 Notify.info("正在重读目录…");
                 new Thread(new Runnable() { @Override public void run() {
                     try {
-                        final Feed feed = Feed.reload();
-                        if (feed.error() != null) throw new Exception(feed.error());
+                        // 只读清单（260 字节），不解析任何游戏
+                        final Feed.Manifest m = Feed.reload();
+                        if (m.error != null) throw new Exception(m.error);
                         final StringBuilder detail = new StringBuilder();
                         for (Platform p : Platform.all()) {
                             if (detail.length() > 0) detail.append(" · ");
-                            detail.append(p.label).append(' ').append(feed.games(p).size());
+                            detail.append(p.label).append(' ').append(m.countOf(p));
                         }
-                        final String text = "目录正常：" + feed.size() + " 个游戏（" + detail + "）"
-                                + (feed.updatedAt() == null ? "" : " · " + day(feed.updatedAt()));
+                        final String text = "目录正常：" + m.count + " 个游戏（" + detail + "）"
+                                + (m.updatedAt == null ? "" : " · " + day(m.updatedAt));
                         runOnUiThread(new Runnable() { @Override public void run() {
                             Notify.success(text);
                         }});

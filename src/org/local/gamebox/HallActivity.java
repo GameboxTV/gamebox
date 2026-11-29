@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.local.gamebox.provider.ProviderRegistry;
+import org.local.gamebox.feed.Feed;
 import org.local.gamebox.scrape.GameEntry;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
@@ -39,6 +40,8 @@ public class HallActivity extends BaseActivity {
     private boolean initialFocusDone = false;
     private Handler ui;
     private volatile long scanGen = 0;
+    /** 后台预热其余平台只做一次（onCreate + onResume 都会走 loadGames）。 */
+    private static boolean prefetched = false;
 
 
     @Override
@@ -211,6 +214,21 @@ public class HallActivity extends BaseActivity {
                         }
                     }
                 });
+                // 其余平台在后台挨个解析好：切 tab 时零等待。
+                // 一个线程、低优先级：并发解析会互相抢 GC（实测每份从 0.4 s 涨到 2 s）。
+                // 整个进程只做一次（onCreate 和 onResume 都会走到这里）。
+                if (!prefetched) {
+                    prefetched = true;
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            android.os.Process.setThreadPriority(
+                                    android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                            for (Platform p : PLATFORMS) {
+                                if (p != PLATFORMS[platform]) Feed.of(p);
+                            }
+                        }
+                    }).start();
+                }
                 Library.scrapeAsync(found, new Runnable() {
                     @Override public void run() {
                         ui.post(new Runnable() {

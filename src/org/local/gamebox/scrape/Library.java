@@ -74,7 +74,7 @@ public class Library {
             GameDb.hydrate(g);
             // 目录给的显示名（中文名，没有就是规范名本身）。romBase 仍然是身份，
             // 封面、去重、删除都认它；改名是用户的（customName 优先）。
-            g.title = Feed.bundled().displayName(platform, romBase);
+            g.title = Feed.displayName(platform, romBase);
             out.add(g);
         }
         return out;

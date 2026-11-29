@@ -36,9 +36,9 @@ public class FeedRomSource implements RomSource {
 
     @Override
     public List<RomEntry> catalog(Platform platform) throws Exception {
-        Feed feed = check();
+        Feed feed = check(platform);
         List<RomEntry> out = new ArrayList<>();
-        for (FeedGame g : feed.games(platform)) out.add(toEntry(g));
+        for (FeedGame g : feed.games()) out.add(toEntry(g));
         return out;
     }
 
@@ -46,7 +46,7 @@ public class FeedRomSource implements RomSource {
     public List<RomEntry> search(Platform platform, String query, int limit) {
         List<RomEntry> out = new ArrayList<>();
         try {
-            for (FeedGame g : check().search(platform, query, limit)) out.add(toEntry(g));
+            for (FeedGame g : check(platform).search(query, limit)) out.add(toEntry(g));
         } catch (Exception e) {
             Log.w(TAG, "搜索失败：" + e);
         }
@@ -79,7 +79,7 @@ public class FeedRomSource implements RomSource {
 
     @Override
     public long probe() throws Exception {
-        String origin = check().origin();
+        String origin = Feed.manifest().romOrigin;
         if (origin == null) throw new Exception("目录里没有可用地址");
         long t0 = System.currentTimeMillis();
         int code = Net.status(origin + "/", 8000);
@@ -88,8 +88,8 @@ public class FeedRomSource implements RomSource {
     }
 
     /** 目录读不出来时把它当异常摆到界面上（下载页会显示这句话）。 */
-    private static Feed check() throws Exception {
-        Feed feed = Feed.bundled();
+    private static Feed check(Platform platform) throws Exception {
+        Feed feed = Feed.of(platform);
         if (feed.error() != null) throw new Exception(feed.error());
         return feed;
     }
@@ -133,7 +133,7 @@ public class FeedRomSource implements RomSource {
                 return;
             }
             String have = crc32Of(zf, inner);
-            FeedGame g = Feed.bundled().find(e.platform, e.name);
+            FeedGame g = Feed.of(e.platform).find(e.name);
             if (g != null && g.romCrc32 != null && have != null) {
                 if (have.equalsIgnoreCase(g.romCrc32)) {
                     Log.i(TAG, "下载 ok：" + e.name + "（内层 rom crc " + have + " 对上了）");

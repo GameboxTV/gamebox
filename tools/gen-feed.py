@@ -25,6 +25,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "feed")
 UA = {"User-Agent": "gamebox-feed/2.0"}
 NOW = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+SCHEMA = "gamebox.feed/v1"
+FEED_ID = "gamebox-official"
 
 # 1G1R 名单：archive.org item + 各平台的 dat 文件名
 DAT_ITEM = "1g1r-MattB258"
@@ -319,8 +321,7 @@ def is_official(name):
 def main():
     argv = sys.argv[1:]
     full = "--full" in argv
-    out = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(
-        ROOT, "assets", "gamebox-feed.json.gz")
+    out = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(ROOT, "assets")
 
     games = []
     for p in ("FC", "SFC", "MD"):
@@ -370,25 +371,61 @@ def main():
                 # 文件名里有空格括号（"1942 (Revision B).png"），URL 里必须转义
                 g["cover"] = COVER_MIRROR % (COVER_REPOS[p], urllib.parse.quote(rel))
 
-    feed = {
+    # ---- 写盘：清单 + 每平台一份
+    # 为什么拆：单文件 4.4 MB，想读 ARCADE 也得把前面全扫一遍（gzip 不能随机访问）。
+    # 拆开之后切平台只解压/解析那一份（~1.1 MB），内存里也只留当前平台。
+    outdir = out
+    feeddir = os.path.join(outdir, "feed")
+    os.makedirs(feeddir, exist_ok=True)
+    platforms = []
+    total_raw = total_gz = 0
+    for p in ("FC", "SFC", "MD", "ARCADE"):
+        sub = [g for g in picked if g["platform"] == p]
+        names = {}
+        for lang, block in i18n.items():
+            table = block["names"].get(p)
+            if table:
+                names[lang] = table
+        doc = {
+            "feed": {"schema": SCHEMA, "id": FEED_ID, "platform": p,
+                     "updatedAt": NOW, "count": len(sub)},
+            "names": names,
+            "games": sub,
+        }
+        raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
+        gz = gzip.compress(raw, 9)
+        path = os.path.join(feeddir, p + ".json.gz")
+        open(path, "wb").write(gz)
+        if "--plain" in argv:
+            open(os.path.join(feeddir, p + ".json"), "wb").write(raw)
+        total_raw += len(raw)
+        total_gz += len(gz)
+        platforms.append({"id": p, "file": "feed/%s.json.gz" % p, "count": len(sub)})
+
+    manifest = {
         "feed": {
-            "schema": "gamebox.feed/v1",
-            "id": "gamebox-official",
+            "schema": SCHEMA,
+            "id": FEED_ID,
             "name": "Game Box 官方目录",
             "updatedAt": NOW,
-            "generator": "gen-feed@3",
+            "generator": "gen-feed@4",
             "filter": "none" if full else "official",
             "count": len(picked),
-        },
-        "i18n": i18n,
-        "games": picked,
+            "origins": {
+                "rom": urllib.parse.urlsplit(next(g["files"][0]["urls"][0] for g in picked)).scheme
+                       + "://" + urllib.parse.urlsplit(next(g["files"][0]["urls"][0] for g in picked)).netloc,
+                "cover": next((urllib.parse.urlsplit(g["cover"]).scheme + "://"
+                               + urllib.parse.urlsplit(g["cover"]).netloc
+                               for g in picked if g.get("cover")), None),
+            },
+            "platforms": platforms,
+        }
     }
-    raw = json.dumps(feed, ensure_ascii=False, separators=(",", ":")).encode()
-    gz = gzip.compress(raw, 9)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    open(out, "wb").write(gz)
-    if "--plain" in argv:                 # 想用眼睛看的时候才出明文，平时只有 .gz 一个文件
-        open(out[:-3] if out.endswith(".gz") else out + ".json", "wb").write(raw)
+    mraw = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
+    mgz = gzip.compress(mraw, 9)
+    open(os.path.join(outdir, "manifest.json.gz"), "wb").write(mgz)
+    total_raw += len(mraw)
+    total_gz += len(mgz)
 
     # ---- 报告 ----
     by = {}
@@ -417,7 +454,7 @@ def main():
         sub = [g for g in picked if g["platform"] == p]
         c = sum(1 for g in sub if g.get("cover"))
         print(f"  {p:7s} 封面 {c:5d} / {len(sub):5d}  ({100*c/max(1,len(sub)):3.0f}%)")
-    print(f"体积 raw {len(raw)/1e6:.2f}MB  gz {len(gz)/1024:.0f}KB  → {out}")
+    print(f"体积 raw {total_raw/1e6:.2f}MB  gz {total_gz/1024:.0f}KB  → {outdir}/manifest.json.gz + feed/")
 
 
 DATS_DATA = {}

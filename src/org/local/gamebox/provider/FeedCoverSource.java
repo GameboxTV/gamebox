@@ -78,7 +78,7 @@ public class FeedCoverSource implements CoverSource {
 
     @Override
     public long probe() throws Exception {
-        String origin = Feed.bundled().coverOrigin();
+        String origin = Feed.manifest().coverOrigin;
         if (origin == null) throw new Exception("目录里没有封面地址");
         long t0 = System.currentTimeMillis();
         int code = Net.status(origin + "/", 8000);
@@ -88,7 +88,7 @@ public class FeedCoverSource implements CoverSource {
 
     /** 下到 f。null = feed 里这条没有封面（不用再试）。 */
     private static File fetch(Platform platform, String romBase, File f) throws Exception {
-        FeedGame g = Feed.bundled().find(platform, romBase);
+        FeedGame g = Feed.of(platform).find(romBase);
         if (g == null || g.cover == null) return null;
         File got;
         try {

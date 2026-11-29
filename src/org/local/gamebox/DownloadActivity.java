@@ -324,7 +324,7 @@ public class DownloadActivity extends BaseActivity {
 
             RomSource.RomEntry e = results.get(position);
             String base = e.name;
-            String cn = Feed.bundled().displayName(platform, base);
+            String cn = Feed.displayName(platform, base);
             h.name.setText(cn.equals(base) ? base : cn + "  " + base);
             File dest = Library.fileFor(platform, e.file);
             boolean exists = dest.exists();

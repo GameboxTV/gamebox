@@ -1,8 +1,5 @@
 package org.local.gamebox.feed;
 
-import android.content.res.AssetManager;
-import android.util.JsonReader;
-import android.util.JsonToken;
 import android.util.Log;
 
 import org.local.gamebox.App;
@@ -11,7 +8,6 @@ import org.local.gamebox.Platform;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -21,100 +17,129 @@ import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 /**
- * 内置目录：`assets/gamebox-feed.json.gz` 的内存形态。
+ * 内置目录：`assets/manifest.json.gz` + `assets/feed/<平台>.json.gz`。规范见 docs/feed.md。
  *
- * 这是「网上有什么、怎么下」的唯一入口。手机/盒子里没有第二份目录。
- * 规范见 docs/feed.md；口径由 docs/adr/0001..0006 定。
+ * ---- 为什么是「清单 + 每平台一份」而不是一个大文件 ----
+ * 单文件 4.4 MB，gzip 不能随机访问 —— 想读 ARCADE 也得解压并扫过前面所有平台的数据。
+ * 拆开之后：切平台只读那一份（1.1 MB），内存里也只留当前平台；清单只有 260 字节，
+ * 设置页报「目录共几条」不用解析任何游戏。
  *
- * ---- 为什么是流式 ----
- * 原文 3 MB。`new JSONObject(整串)` 在这台 2014 年的 Cortex-A7 上要先把 3 MB 变成
- * 一个 String、再建一棵几万个结点的树，内存和耗时都吃不下。JsonReader 顺着文档走，
- * 走完只留下我们要的两样东西：每条一个 FeedGame，和一个 i18n 表。
- *
- * ---- 为什么一次读全部平台 ----
- * 试过「按平台过滤、只物化当前平台」，但 i18n 在文档里排在 games 前面，
- * 每换一个平台就要重新解压重读整份文件（4 个平台 = 4 次）。一次读完大约是
- * 3.6 MB 的堆，换来一次 0.5 秒的解析，之后切平台是零成本。
+ * ---- 为什么手写解析器 ----
+ * 见 {@link Json} 的类注释：官方 JsonReader 在这台盒子上走一遍 token 要 2.5 秒。
  *
  * ---- 失败的样子 ----
- * 只有一种情况整份拒绝：`schema` 不认识（ADR-0005）。其余错误（文件读不出来、
- * count 对不上）都只是记日志 + 把 error 摆出来，能读到多少算多少。
+ * 只有一种情况整份拒绝：`schema` 不认识。其余错误（文件缺失、读不出来、count 对不上）
+ * 都只记日志 + 把 error 摆出来，能读到多少算多少。
  */
 public final class Feed {
     private static final String TAG = "gamebox";
-    private static final String FILE = "gamebox-feed.json.gz";
     private static final String SCHEMA = "gamebox.feed/v1";
+    private static final String MANIFEST = "manifest.json.gz";
 
-    private static Feed current;
+    /** 清单：整份 feed 的封皮，不含任何游戏。 */
+    public static final class Manifest {
+        public String id;
+        public String updatedAt;
+        public int count;
+        /** 平台 id → 条数（读清单就有，不用解析游戏）。 */
+        public final Map<String, Integer> counts = new HashMap<>();
+        /** 平台 id → 资源路径（"feed/FC.json.gz"）。 */
+        public final Map<String, String> files = new HashMap<>();
+        public String romOrigin;
+        public String coverOrigin;
+        /** null = 正常。 */
+        public String error;
 
-    private String schema, id, updatedAt;
-    private int declaredCount;
+        public int countOf(Platform p) {
+            Integer n = p == null ? null : counts.get(p.id);
+            return n == null ? 0 : n;
+        }
+    }
+
+    private static Manifest manifest;
+    private static final Map<String, Feed> cache = new HashMap<>();
+
+    private final Platform platform;
+    private List<FeedGame> games = Collections.emptyList();
+    /** 语言 tag → 规范名 → 显示名。名字只有这一个来源（docs/feed.md §5）。 */
+    private final Map<String, Map<String, String>> names = new HashMap<>();
     private String error;
 
-    /** platform.id → 条目（按名字排序）。 */
-    private final Map<String, List<FeedGame>> byPlatform = new HashMap<>();
-    /** 语言 tag → platform.id → 规范名 → 本地化名。加一种语言＝feed 里多一个键。 */
-    private final Map<String, Map<String, Map<String, String>>> langs = new HashMap<>();
     /** 显示名的回退顺序：当前界面语言 → en → 规范名。 */
     private static final String[] LANG_ORDER = {"zh-Hans", "en"};
-    /** 第一个用得上 url 的 scheme://host，连通性检查用。 */
-    private String origin;
-    private String coverOrigin;
 
-    private Feed() { }
+    private Feed(Platform p) { this.platform = p; }
 
     // ---------------------------------------------------------------- 取
 
-    /** 内置 feed，进程内只解析一次。第一次调用会阻塞（后台线程里调）。 */
-    public static synchronized Feed bundled() {
-        if (current == null) current = load();
-        return current;
-    }
-
-    /** 丢掉缓存重读一遍（设置页的「校验下载目录」）。 */
-    public static synchronized Feed reload() {
-        current = load();
-        return current;
-    }
-
-    /** null = 正常；非 null = 整份或部分读不出来的原因。 */
-    public String error() { return error; }
-
-    public String id() { return id; }
-    /** 内容时间戳（"2026-11-29T17:32:48Z"），没有则 null。 */
-    public String updatedAt() { return updatedAt; }
-    /** 实际装进来多少条（所有平台）。 */
-    public int size() {
-        int n = 0;
-        for (List<FeedGame> l : byPlatform.values()) n += l.size();
-        return n;
-    }
-
-    /** 一个平台的全部条目。没有就是空表，不返回 null。 */
-    public List<FeedGame> games(Platform platform) {
-        if (platform == null) return Collections.emptyList();
-        List<FeedGame> l = byPlatform.get(platform.id);
-        return l == null ? Collections.<FeedGame>emptyList() : l;
-    }
-
-    public FeedGame find(Platform platform, String gameName) {
-        if (platform == null || gameName == null) return null;
-        for (FeedGame g : games(platform)) if (gameName.equals(g.name)) return g;
-        return null;
+    public static synchronized Manifest manifest() {
+        if (manifest == null) manifest = loadManifest();
+        return manifest;
     }
 
     /**
-     * 显示名：zh-Hans → en → 规范名。
+     * 某平台的目录，第一次调用时解析并把结果留着。
      *
-     * 名字只有这一个来源（feed 的 i18n 段）。街机的 name 是驱动名（mslug），
-     * en 那层给的是官方名（Metal Slug - Super Vehicle-001），所以中文缺了也不会露出驱动名。
+     * 同一平台只解析一次：大厅扫描、封面补图、后台预热可能同时要它，
+     * 各解析一遍既费时又互相抢 GC（实测会从 0.4 s 涨到 1.3 s）。
+     * 等的是「正在解析这份」的线程 —— 它本来就是要这份数据，等是对的。
      */
-    public String displayName(Platform platform, String gameName) {
-        if (platform == null || gameName == null) return gameName;
+    public static Feed of(Platform platform) {
+        if (platform == null) {
+            Feed f = new Feed(null);
+            f.error = "没有平台";
+            return f;
+        }
+        synchronized (Feed.class) {
+            Feed f = cache.get(platform.id);
+            if (f != null) return f;
+        }
+        synchronized (lockFor(platform.id)) {
+            synchronized (Feed.class) {
+                Feed f = cache.get(platform.id);
+                if (f != null) return f;
+            }
+            Feed f = load(platform);
+            synchronized (Feed.class) { cache.put(platform.id, f); }
+            return f;
+        }
+    }
+
+    private static final Map<String, Object> LOCKS = new HashMap<>();
+
+    private static Object lockFor(String id) {
+        synchronized (Feed.class) {
+            Object o = LOCKS.get(id);
+            if (o == null) { o = new Object(); LOCKS.put(id, o); }
+            return o;
+        }
+    }
+
+    /** 丢掉全部缓存重新读（设置页的「校验下载目录」）。 */
+    public static synchronized Manifest reload() {
+        cache.clear();
+        manifest = null;
+        return manifest();
+    }
+
+    public Platform platform() { return platform; }
+    public String error() { return error; }
+    public int size() { return games.size(); }
+
+    /** 这个平台的全部条目（按名字排序）。没有就是空表。 */
+    public List<FeedGame> games() { return games; }
+
+    public FeedGame find(String gameName) {
+        if (gameName == null) return null;
+        for (FeedGame g : games) if (gameName.equals(g.name)) return g;
+        return null;
+    }
+
+    /** 显示名：zh-Hans → en → 规范名。 */
+    public String displayName(String gameName) {
+        if (gameName == null) return null;
         for (String tag : LANG_ORDER) {
-            Map<String, Map<String, String>> perPlatform = langs.get(tag);
-            if (perPlatform == null) continue;
-            Map<String, String> table = perPlatform.get(platform.id);
+            Map<String, String> table = names.get(tag);
             if (table == null) continue;
             String v = table.get(gameName);
             if (v != null && v.length() > 0) return v;
@@ -122,29 +147,16 @@ public final class Feed {
         return gameName;
     }
 
-    /** "https://archive.org"。探活时用；认不出来返回 null。 */
-    public String origin() { return origin; }
-
-    /** 封面图所在的主机（"https://fastly.jsdelivr.net"），探活时用。 */
-    public String coverOrigin() { return coverOrigin; }
-
-    /**
-     * 按名字搜一个平台。规范名和每种语言的名字都参与匹配。
-     * 排序：精确基名 > 精确本地化名 > 基名前缀 > 本地化名前缀 >
-     * 名字前缀 > 词按序出现 > 子串；同档短的先。
-     */
-    public List<FeedGame> search(Platform platform, String query, int limit) {
+    public List<FeedGame> search(String query, int limit) {
         List<FeedGame> out = new ArrayList<>();
         String q = query == null ? "" : query.trim();
         String fq = Name.fold(q);
         if (fq.length() == 0) return out;
         String[] terms = q.split("\\s+");
-        for (FeedGame g : games(platform)) {
-            // 每种语言的名字都算一遍（中文名、英文官方名都能搜到），取最好的那个
+        for (FeedGame g : games) {
+            // 每种语言的名字都参与匹配（中文名、英文官方名都能搜到），取最好的那个
             int best = Name.rank(g, null, fq, terms);
-            for (Map<String, Map<String, String>> perPlatform : langs.values()) {
-                Map<String, String> table = perPlatform.get(platform.id);
-                if (table == null) continue;
+            for (Map<String, String> table : names.values()) {
                 String alt = table.get(g.name);
                 if (alt == null) continue;
                 int sc = Name.rank(g, alt, fq, terms);
@@ -166,255 +178,250 @@ public final class Feed {
         }
     };
 
+    // ---------------------------------------------------------------- 快捷方式（大多数调用点只用这些）
+
+    public static String displayName(Platform p, String gameName) {
+        if (p == null) return gameName;
+        try {
+            return of(p).displayName(gameName);
+        } catch (Exception e) {
+            return gameName;
+        }
+    }
+
     // ---------------------------------------------------------------- 读
 
-    private static Feed load() {
-        Feed f = new Feed();
-        if (App.ctx() == null) {
-            f.error = "没有 context";
-            return f;
-        }
+    private static final String[] MANIFEST_KEYS =
+            {"feed", "schema", "id", "name", "updatedAt", "generator", "filter",
+             "count", "platforms", "file", "origins", "rom", "cover"};
+
+    private static Manifest loadManifest() {
+        Manifest m = new Manifest();
+        if (App.ctx() == null) { m.error = "没有 context"; return m; }
         long t0 = System.currentTimeMillis();
-        InputStream in = null;
         try {
-            in = open(App.ctx().getAssets());
-            f.parse(in);
-        } catch (UnknownSchema e) {
-            f.error = "不认识的 schema：" + e.tag + "（只认 " + SCHEMA + "）";
-            f.byPlatform.clear();
+            Json j = Json.read(gunzip(MANIFEST));
+            j.expect('{');
+            while (!j.closed('}')) {
+                int k = j.keyOf(MANIFEST_KEYS);
+                if (k == 0) {                       // feed
+                    j.expect('{');
+                    while (!j.closed('}')) {
+                        int f = j.keyOf(MANIFEST_KEYS);
+                        if (f == 1) {
+                            String s = j.string();
+                            if (!SCHEMA.equals(s)) {
+                                m.error = "不认识的 schema：" + s + "（只认 " + SCHEMA + "）";
+                                return m;
+                            }
+                        } else if (f == 2) m.id = j.string();
+                        else if (f == 4) m.updatedAt = j.string();
+                        else if (f == 7) m.count = (int) j.number();
+                        else if (f == 8) readPlatforms(j, m);
+                        else if (f == 10) readOrigins(j, m);
+                        else j.skip();
+                        j.commaUnlessEnd();
+                    }
+                } else {
+                    j.skip();
+                }
+                j.commaUnlessEnd();
+            }
+            Log.i(TAG, "feed 清单 " + m.id + ": " + m.count + " 条，"
+                    + m.files.size() + " 个平台，" + (System.currentTimeMillis() - t0) + " ms");
         } catch (Exception e) {
-            f.error = "目录读取失败：" + e;
-        } finally {
-            close(in);
+            m.error = "清单读取失败：" + e;
+            Log.w(TAG, m.error);
         }
-        if (f.error == null && f.declaredCount != 0 && f.declaredCount != f.size()) {
-            Log.w(TAG, "feed: count 写的是 " + f.declaredCount + "，实际 " + f.size());
+        return m;
+    }
+
+    private static void readPlatforms(Json j, Manifest m) throws IOException {
+        j.expect('[');
+        while (!j.closed(']')) {
+            String id = null, file = null;
+            int count = 0;
+            j.expect('{');
+            while (!j.closed('}')) {
+                int k = j.keyOf(MANIFEST_KEYS);
+                if (k == 2) id = j.string();
+                else if (k == 9) file = j.string();
+                else if (k == 7) count = (int) j.number();
+                else j.skip();
+                j.commaUnlessEnd();
+            }
+            if (id != null && file != null) {
+                m.files.put(id, file);
+                m.counts.put(id, count);
+            }
+            j.commaUnlessEnd();
         }
-        Log.i(TAG, "feed " + f.id + ": " + f.size() + " 条，名字 " + f.nameCount()
-                + " 条，解析 " + (System.currentTimeMillis() - t0) + " ms"
-                + (f.error == null ? "" : "，问题：" + f.error));
+    }
+
+    private static void readOrigins(Json j, Manifest m) throws IOException {
+        j.expect('{');
+        while (!j.closed('}')) {
+            int k = j.keyOf(MANIFEST_KEYS);
+            if (k == 11) m.romOrigin = j.string();
+            else if (k == 12) m.coverOrigin = j.string();
+            else j.skip();
+            j.commaUnlessEnd();
+        }
+    }
+
+    private static final String[] PART_KEYS =
+            {"feed", "schema", "id", "platform", "count", "names", "games",
+             "name", "files", "crc32", "size", "urls", "rom", "cover", "file"};
+
+    private static Feed load(Platform p) {
+        Feed f = new Feed(p);
+        Manifest m = manifest();
+        if (m.error != null) { f.error = m.error; return f; }
+        String file = m.files.get(p.id);
+        if (file == null) { f.error = "清单里没有平台 " + p.id; return f; }
+        long t0 = System.currentTimeMillis();
+        try {
+            Json j = Json.read(gunzip(file));
+            j.expect('{');
+            while (!j.closed('}')) {
+                int k = j.keyOf(PART_KEYS);
+                if (k == 0) readHeader(j, p);
+                else if (k == 5) readNames(j, f);
+                else if (k == 6) readGames(j, f);
+                else j.skip();
+                j.commaUnlessEnd();
+            }
+            Collections.sort(f.games, new Comparator<FeedGame>() {
+                @Override public int compare(FeedGame a, FeedGame b) {
+                    return a.name.compareToIgnoreCase(b.name);
+                }
+            });
+            Log.i(TAG, "feed " + p.id + ": " + f.games.size() + " 条，名字 "
+                    + f.nameCount() + " 条，" + (System.currentTimeMillis() - t0) + " ms");
+        } catch (Exception e) {
+            f.error = "平台 " + p.id + " 读取失败：" + e;
+            Log.w(TAG, f.error);
+        }
         return f;
     }
 
     private int nameCount() {
         int n = 0;
-        for (Map<String, Map<String, String>> perPlatform : langs.values()) {
-            for (Map<String, String> m : perPlatform.values()) n += m.size();
-        }
+        for (Map<String, String> t : names.values()) n += t.size();
         return n;
     }
 
-    /** 按魔数判断要不要解压（不信扩展名）。 */
-    private static InputStream open(AssetManager am) throws IOException {
-        InputStream raw = am.open(FILE);
+    private static void readHeader(Json j, Platform p) throws IOException {
+        j.expect('{');
+        while (!j.closed('}')) {
+            int k = j.keyOf(PART_KEYS);
+            if (k == 1) {                       // schema
+                String s = j.string();
+                if (!SCHEMA.equals(s)) throw new IOException("不认识的 schema：" + s);
+            } else if (k == 3) {                // platform
+                String s = j.string();
+                if (!p.id.equals(s)) throw new IOException("平台对不上：" + s);
+            } else {
+                j.skip();                       // count / updatedAt / id：清单里已经有了
+            }
+            j.commaUnlessEnd();
+        }
+    }
+
+    private static void readNames(Json j, Feed f) throws IOException {
+        j.expect('{');
+        while (!j.closed('}')) {
+            String lang = j.key();
+            Map<String, String> table = new HashMap<>();
+            j.expect('{');
+            while (!j.closed('}')) {
+                String key = j.key();
+                table.put(key, j.string());
+                j.commaUnlessEnd();
+            }
+            f.names.put(lang, table);
+            j.commaUnlessEnd();
+        }
+    }
+
+    private static void readGames(Json j, Feed f) throws IOException {
+        List<FeedGame> list = new ArrayList<>(4096);
+        j.expect('[');
+        while (!j.closed(']')) {
+            FeedGame g = new FeedGame();
+            g.platform = f.platform;
+            j.expect('{');
+            while (!j.closed('}')) {
+                int k = j.keyOf(PART_KEYS);
+                if (k == 7) g.name = j.string();
+                else if (k == 8) readFiles(j, g);
+                else if (k == 12) readRom(j, g);
+                else if (k == 13) g.cover = j.string();
+                else j.skip();
+                j.commaUnlessEnd();
+            }
+            if (g.name != null && g.urls != null && g.urls.length > 0) list.add(g);
+            j.commaUnlessEnd();
+        }
+        f.games = list;
+    }
+
+    /** files[]：同一份数据的镜像。url 取并集（按顺序），crc/size 认第一个给了的。 */
+    private static void readFiles(Json j, FeedGame g) throws IOException {
+        List<String> urls = new ArrayList<>(2);
+        String crc = null;
+        long size = 0;
+        j.expect('[');
+        while (!j.closed(']')) {
+            j.expect('{');
+            while (!j.closed('}')) {
+                int k = j.keyOf(PART_KEYS);
+                if (k == 11) {
+                    j.expect('[');
+                    while (!j.closed(']')) {
+                        String u = j.string();
+                        if (u.length() > 0) urls.add(u);
+                        j.commaUnlessEnd();
+                    }
+                } else if (k == 9) {
+                    String c = j.string();
+                    if (crc == null && c.length() > 0) crc = c.toLowerCase();
+                } else if (k == 10) {
+                    long v = j.number();
+                    if (size == 0 && v > 0) size = v;
+                } else j.skip();
+                j.commaUnlessEnd();
+            }
+            j.commaUnlessEnd();
+        }
+        g.urls = urls.toArray(new String[0]);
+        g.crc32 = crc;
+        g.size = size;
+    }
+
+    private static void readRom(Json j, FeedGame g) throws IOException {
+        j.expect('{');
+        while (!j.closed('}')) {
+            int k = j.keyOf(PART_KEYS);
+            if (k == 14) g.romFile = j.string();
+            else if (k == 9) {
+                String c = j.string();
+                g.romCrc32 = c == null || c.length() == 0 ? null : c.toLowerCase();
+            } else if (k == 10) g.romSize = j.number();
+            else j.skip();
+            j.commaUnlessEnd();
+        }
+    }
+
+    // ---------------------------------------------------------------- 底层
+
+    /** 按魔数判断要不要解压（不信扩展名）。资源路径相对于 assets。 */
+    private static InputStream gunzip(String name) throws IOException {
+        InputStream raw = App.ctx().getAssets().open(name);
         BufferedInputStream buf = new BufferedInputStream(raw, 1 << 15);
         buf.mark(2);
         int a = buf.read(), b = buf.read();
         buf.reset();
         return (a == 0x1f && b == 0x8b) ? new GZIPInputStream(buf, 1 << 15) : buf;
-    }
-
-    private static void close(InputStream in) {
-        if (in != null) try { in.close(); } catch (IOException ignored) { }
-    }
-
-    private void parse(InputStream in) throws IOException {
-        JsonReader r = new JsonReader(new InputStreamReader(in, "UTF-8"));
-        boolean sawSchema = false;
-        r.beginObject();
-        while (r.hasNext()) {
-            String k = r.nextName();
-            if ("feed".equals(k)) sawSchema = readMeta(r);
-            else if ("i18n".equals(k)) readI18n(r);
-            else if ("games".equals(k)) readGames(r);
-            else r.skipValue();
-        }
-        r.endObject();
-        if (!sawSchema) throw new UnknownSchema(String.valueOf(schema));
-        if (schema != null && !SCHEMA.equals(schema)) throw new UnknownSchema(schema);
-        for (List<FeedGame> l : byPlatform.values()) {
-            Collections.sort(l, new Comparator<FeedGame>() {
-                @Override public int compare(FeedGame a, FeedGame b) {
-                    return a.name.compareToIgnoreCase(b.name);
-                }
-            });
-        }
-    }
-
-    /** 封皮。返回是否读到了 schema 字段。 */
-    private boolean readMeta(JsonReader r) throws IOException {
-        boolean saw = false;
-        r.beginObject();
-        while (r.hasNext()) {
-            String k = r.nextName();
-            if ("schema".equals(k)) { schema = str(r); saw = schema != null; }
-            else if ("id".equals(k)) id = str(r);
-            else if ("updatedAt".equals(k)) updatedAt = str(r);
-            else if ("name".equals(k)) r.skipValue();
-            else if ("generator".equals(k) || "filter".equals(k)) r.skipValue();
-            else if ("count".equals(k)) declaredCount = num(r);
-            else r.skipValue();
-        }
-        r.endObject();
-        return saw;
-    }
-
-    /** 每种语言照单全收：feed 里加语言就是多一个键，app 不用改。 */
-    private void readI18n(JsonReader r) throws IOException {
-        r.beginObject();
-        while (r.hasNext()) {
-            String lang = r.nextName();
-            boolean keep = lang != null && lang.length() > 0;
-            r.beginObject();
-            Map<String, Map<String, String>> perPlatform = new HashMap<>();
-            while (r.hasNext()) {
-                String k = r.nextName();
-                if (!keep || !"names".equals(k)) { r.skipValue(); continue; }
-                r.beginObject();
-                while (r.hasNext()) {
-                    String pid = r.nextName();
-                    Map<String, String> table = new HashMap<>();
-                    r.beginObject();
-                    while (r.hasNext()) {
-                        String key = r.nextName();
-                        String val = str(r);
-                        if (val != null && val.length() > 0) table.put(key, val);
-                    }
-                    r.endObject();
-                    perPlatform.put(pid, table);
-                }
-                r.endObject();
-            }
-            r.endObject();
-            if (keep) langs.put(lang, perPlatform);
-        }
-        r.endObject();
-    }
-
-    private void readGames(JsonReader r) throws IOException {
-        r.beginArray();
-        while (r.hasNext()) {
-            Draft d = new Draft();
-            String pid = null, gname = null;
-            r.beginObject();
-            while (r.hasNext()) {
-                String k = r.nextName();
-                if ("platform".equals(k)) pid = str(r);
-                else if ("name".equals(k)) gname = str(r);
-                else if ("files".equals(k)) readFiles(r, d);
-                else if ("rom".equals(k)) readRom(r, d);
-                else if ("cover".equals(k)) d.cover = str(r);
-                else r.skipValue();
-            }
-            r.endObject();
-            Platform p = Platform.of(pid);
-            if (p == null) {
-                Log.w(TAG, "feed: 不认识的平台 " + pid + "，丢弃 " + gname);
-                continue;
-            }
-            if (gname == null || gname.length() == 0 || d.urls.isEmpty()) continue;
-            FeedGame g = new FeedGame();
-            g.platform = p;
-            g.name = gname;
-            g.urls = d.urls.toArray(new String[0]);
-            g.crc32 = d.crc32;
-            g.size = d.size;
-            g.romFile = d.romFile;
-            g.romCrc32 = d.romCrc;
-            g.romSize = d.romSize;
-            g.cover = d.cover;
-            List<FeedGame> list = byPlatform.get(p.id);
-            if (list == null) {
-                list = new ArrayList<>();
-                byPlatform.put(p.id, list);
-            }
-            list.add(g);
-            if (origin == null) origin = originOf(g.urls[0]);
-            if (coverOrigin == null && g.cover != null) coverOrigin = originOf(g.cover);
-        }
-        r.endArray();
-    }
-
-    /** files[] 是同一份数据的镜像：url 取并集（按顺序），crc/size 认第一个给了的。 */
-    private void readFiles(JsonReader r, Draft d) throws IOException {
-        r.beginArray();
-        while (r.hasNext()) {
-            r.beginObject();
-            while (r.hasNext()) {
-                String k = r.nextName();
-                if ("urls".equals(k)) {
-                    r.beginArray();
-                    while (r.hasNext()) {
-                        String u = str(r);
-                        if (u != null && u.length() > 0) d.urls.add(u);
-                    }
-                    r.endArray();
-                } else if ("crc32".equals(k)) {
-                    String c = str(r);
-                    if (d.crc32 == null && c != null && c.length() > 0) d.crc32 = c.toLowerCase();
-                } else if ("size".equals(k)) {
-                    int n = num(r);
-                    if (d.size == 0 && n > 0) d.size = n;
-                } else r.skipValue();
-            }
-            r.endObject();
-        }
-        r.endArray();
-    }
-
-    private void readRom(JsonReader r, Draft d) throws IOException {
-        r.beginObject();
-        while (r.hasNext()) {
-            String k = r.nextName();
-            if ("file".equals(k)) d.romFile = str(r);
-            else if ("crc32".equals(k)) {
-                String c = str(r);
-                d.romCrc = c == null || c.length() == 0 ? null : c.toLowerCase();
-            } else if ("size".equals(k)) d.romSize = num(r);
-            else r.skipValue();
-        }
-        r.endObject();
-    }
-
-    private static String originOf(String url) {
-        int at = url.indexOf("://");
-        if (at < 0) return null;
-        int slash = url.indexOf('/', at + 3);
-        return slash < 0 ? url : url.substring(0, slash);
-    }
-
-    /** 下一个 token 当字符串读；null / 对象 / 数组都安全跳过。 */
-    private static String str(JsonReader r) throws IOException {
-        JsonToken t = r.peek();
-        if (t == JsonToken.NULL) { r.nextNull(); return null; }
-        if (t == JsonToken.STRING || t == JsonToken.NUMBER) return r.nextString();
-        r.skipValue();
-        return null;
-    }
-
-    /** 下一个 token 当整数读（JSON 里可能写 129656，也可能写 "129656"）。 */
-    private static int num(JsonReader r) throws IOException {
-        String s = str(r);
-        if (s == null) return 0;
-        try {
-            return (int) Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    private static final class Draft {
-        final List<String> urls = new ArrayList<>(2);
-        String crc32;
-        long size;
-        String romFile;
-        String romCrc;
-        long romSize;
-        String cover;
-    }
-
-    private static final class UnknownSchema extends IOException {
-        final String tag;
-        UnknownSchema(String tag) { this.tag = tag; }
     }
 }
