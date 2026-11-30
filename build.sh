@@ -21,9 +21,10 @@ if [ jni/arcade_bridge.c -nt "$BRIDGE" ] || [ jni/build-so.sh -nt "$BRIDGE" ]; t
     ./jni/build-so.sh
 fi
 
-# 1. package manifest+resources
+# 1. package manifest+resources（res/ 里的图标和 TV banner 先编译成 .flat 再 link）
+"$BT/aapt2" compile --dir res -o "$OUT/res.zip" >/dev/null
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$AJAR" \
-    --manifest AndroidManifest.xml -A assets --auto-add-overlay
+    --manifest AndroidManifest.xml -A assets --auto-add-overlay "$OUT/res.zip"
 
 # 2. compile java
 find src -name '*.java' > "$OUT/sources.txt"
