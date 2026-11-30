@@ -46,13 +46,17 @@ def render(svg, px, out):
     return out
 
 
-BG = (0x1b, 0x1f, 0x26)       # Theme.BG2
+BG = (0xf5, 0xa6, 0x23)       # Theme.PRESETS[0].primary（琥珀橙），和图标底板同色
 FG = (0xe8, 0xe6, 0xe3)       # Theme.TEXT
 ACCENT = (0xf5, 0xa6, 0x23)   # Theme.PRESETS[0].primary（琥珀橙）
 
 
 def write_banner_master():
-    """16:9 banner：只放图标本身，居中，四周留安全区。不放任何文字。"""
+    """16:9 banner：琥珀橙底 + 白色图形，居中，四周留安全区。不放任何文字。
+
+    和图标同一套：纯色板 + 白 logo（见 icon.svg 的注释），
+    启动器把图标重绘成「板色渐变 + 白 logo」时，banner 和图标看起来是一回事。
+    """
     W, H = BANNER_SIZES["xxxhdpi"]
     img = Image.new("RGB", (W, H), BG)
     # 只取图形本身（去掉底色的圆角方块）—— banner 底色和图标底色同一个色，
