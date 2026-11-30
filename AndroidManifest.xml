@@ -17,6 +17,7 @@
         android:name=".App"
         android:label="游戏盒"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@mipmap/banner"
         android:isGame="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
         android:hardwareAccelerated="true"
