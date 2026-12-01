@@ -52,8 +52,8 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     private boolean selectDown = false, startDown = false;
     private boolean logInput = false;
 
-    // deviceId -> player index（0=1P, 1=2P, ...），先到先得
-    private final HashMap<Integer, Integer> devicePlayer = new HashMap<>();
+    // 统一热插拔玩家槽位（0=1P, 1=2P, ...）
+    private final GamepadPorts gamepadPorts = new GamepadPorts();
     // deviceId -> 摇杆推出来的方向位（UP=1 DOWN=2 LEFT=4 RIGHT=8）
     private final HashMap<Integer, Integer> stickState = new HashMap<>();
 
@@ -95,6 +95,21 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         }
 
         session = Cores.create(getApplicationContext(), Platform.of(emuType), romPath, intent);
+        gamepadPorts.attach(this, new GamepadPorts.Listener() {
+            @Override public void onConnected(int player, int deviceId, String name) {
+                org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已连接");
+            }
+
+            @Override public void onDisconnected(int player, int deviceId) {
+                Integer old = stickState.remove(deviceId);
+                if (old != null && old != 0 && coreReady) {
+                    for (int i = 0; i < 4; i++) {
+                        if ((old & (1 << i)) != 0) session.key(player, STICK_CODES[i], false);
+                    }
+                }
+                org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已断开");
+            }
+        });
 
         view = new GLSurfaceView(this);
         view.setKeepScreenOn(true);
@@ -199,13 +214,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     }
 
     private int playerFor(int deviceId) {
-        Integer p = devicePlayer.get(deviceId);
-        if (p == null) {
-            p = devicePlayer.size();
-            devicePlayer.put(deviceId, p);
-            Log.i(TAG, "input device " + deviceId + " assigned to player " + (p + 1));
-        }
-        return p;
+        return gamepadPorts.portOf(deviceId);
     }
 
     // ---- 游戏内菜单 ----
@@ -273,6 +282,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     }
 
     private void exitGame() {
+        gamepadPorts.detach();
         boolean wasReady = coreReady;
         coreReady = false;
         if (wasReady) {
@@ -313,6 +323,12 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         if (!isFinishing()) {
             exitGame();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        gamepadPorts.detach();
+        super.onDestroy();
     }
 
     // ---- 画面 ----
