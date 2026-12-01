@@ -32,23 +32,36 @@ public final class FeedGame {
     /** 封面图地址（生成期算好的），没有封面则 null。 */
     public String cover;
 
+    /**
+     * 按键映射：玩家("1P"/"2P") -> 一组一组 {@code [游戏键, 设备键]}。见 docs/feed.md §4.3。
+     */
+    public java.util.Map<String, int[][]> remap;
+
+
     /** search() 的临时排序键。 */
     int score;
 
     private String file;
 
     /**
-     * 落盘文件名：URL 末段（百分号解码），取不到才退回 name + ".zip"。
-     * 容器格式由发布者决定，App 不改名 —— 改了就得靠后缀猜怎么解包。
+     * 落盘文件名 = <b>name</b> + URL 末段里的扩展名（见 docs/feed.md §4.1 的合同）。
+     *
+     * <p>为什么不用 URL 末段当文件名：身份是 name，本地库按文件名反查 feed（names/keys）。
+     * 两者一旦不是同一个字符串，下载完之后中文名和键位就查不到了 —— 这是 FLASH 那几个
+     * 源（`<sha>.swf`、`game.swf`）踩过的坑。
      */
     public String fileName() {
-        if (file == null) {
-            String f = null;
-            if (urls != null && urls.length > 0) f = lastSegment(urls[0]);
-            if (f == null || f.length() == 0) f = name + ".zip";
-            file = f;
-        }
+        if (file == null) file = name + extension(urls);
         return file;
+    }
+
+    /** URL 末段的扩展名（含点）；没有就用 .zip。 */
+    private static String extension(String[] urls) {
+        if (urls == null || urls.length == 0) return ".zip";
+        String seg = lastSegment(urls[0]);
+        int dot = seg.lastIndexOf('.');
+        if (dot <= 0 || dot == seg.length() - 1) return ".zip";
+        return seg.substring(dot);
     }
 
     private static String lastSegment(String url) {

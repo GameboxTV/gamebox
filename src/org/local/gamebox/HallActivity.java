@@ -226,7 +226,7 @@ public class HallActivity extends BaseActivity {
                             // 只预热名字表（每份 250 ms 上下）：大厅、本地搜索要的是显示名，
                             // 条目（url/crc/封面）留给下载页，打开时再读。
                             for (Platform p : PLATFORMS) {
-                                if (p != PLATFORMS[platform]) Feed.names(p);
+                                if (p != PLATFORMS[platform]) Feed.i18n(p);
                             }
                         }
                     }).start();

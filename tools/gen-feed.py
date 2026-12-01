@@ -311,6 +311,39 @@ BAD_DUMP = re.compile(r"\[(b|h|o|t|p|f)\d?[^\]]*\]", re.I)
 MULTI = re.compile(r"(\d+\s*[- ]?\s*in\s*[- ]?\s*1\b)|(\bin\s*1\b)", re.I)
 
 
+BAD_FNAME = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
+
+
+def file_name(g):
+    """与 FeedGame.fileName() 同构：name + urls[0] 末段扩展名。"""
+    urls = (g.get("files") or [{}])[0].get("urls") or []
+    ext = ".zip"
+    if urls:
+        u = urls[0].split("?", 1)[0].split("#", 1)[0]
+        seg = urllib.parse.unquote(u.rsplit("/", 1)[-1])
+        dot = seg.rfind(".")
+        if 0 < dot < len(seg) - 1:
+            ext = seg[dot:]
+    return g["name"] + ext
+
+
+def validate_games(games):
+    """写盘前构建期断言（docs/feed.md §4.1）：(platform, name) 唯一 + fileName() 安全。"""
+    seen = set()
+    for g in games:
+        plat = g.get("platform") or ""
+        name = g.get("name") or ""
+        key = (plat, name)
+        if key in seen:
+            raise AssertionError("重复身份 (platform, name): %r" % (key,))
+        seen.add(key)
+        if not name or name.strip() != name or name in (".", ".."):
+            raise AssertionError("非法 name: %r" % (name,))
+        fn = file_name(g)
+        if BAD_FNAME.search(fn) or len(fn.encode("utf-8")) > 255:
+            raise AssertionError("不安全的落盘文件名 fileName(): %r" % (fn,))
+
+
 def is_official(name):
     """正式发行版：不是测试/试用/盗版，也不是"几十合一"合卡。"""
     return not (JUNK_TAG.search(name) or BAD_DUMP.search(name) or MULTI.search(name))
@@ -371,6 +404,9 @@ def main():
                 # 文件名里有空格括号（"1942 (Revision B).png"），URL 里必须转义
                 g["cover"] = COVER_MIRROR % (COVER_REPOS[p], urllib.parse.quote(rel))
 
+    # ---- 写盘前断言：(platform, name) 唯一 + 落盘文件名安全
+    validate_games(picked)
+
     # ---- 写盘：清单 + 每平台一份
     # 为什么拆：单文件 4.4 MB，想读 ARCADE 也得把前面全扫一遍（gzip 不能随机访问）。
     # 拆开之后切平台只解压/解析那一份（~1.1 MB），内存里也只留当前平台。
@@ -381,14 +417,14 @@ def main():
     total_raw = total_gz = 0
     for p in ("FC", "SFC", "MD", "ARCADE"):
         sub = [g for g in picked if g["platform"] == p]
-        names = {}
+        by_lang = {}
         for lang, block in i18n.items():
             table = block["names"].get(p)
             if table:
-                names[lang] = table
-        # 名字和条目分开装：大厅只要名字（显示名），下载页才要条目（url/crc/封面）。
+                by_lang[lang] = {k: {"name": v} for k, v in table.items()}
+        # i18n 和条目分开装：大厅只要 i18n（显示名），下载页才要条目（url/crc/封面）。
         # 捆在一起的话，冷启动为了十几个本地文件的中文名要把 2544 条游戏全解析一遍。
-        parts = (("names", {"names": names}), ("games", {"games": sub}))
+        parts = (("i18n", {"i18n": by_lang}), ("games", {"games": sub}))
         for kind, body in parts:
             doc = {"feed": {"schema": SCHEMA, "id": FEED_ID, "platform": p,
                             "updatedAt": NOW, "kind": kind},
@@ -405,7 +441,7 @@ def main():
         # 路径一律相对于「feed 根」：随包时根是 assets/，订阅时根是那个 URL。
         # 清单内容两种情况下完全一样 —— 换的只是根（docs/feed.md §12）。
         platforms.append({"id": p, "count": len(sub),
-                          "names": "feed/%s.names.json.gz" % p,
+                          "i18n": "feed/%s.i18n.json.gz" % p,
                           "games": "feed/%s.games.json.gz" % p})
 
     manifest = {

@@ -17,7 +17,7 @@ import java.io.InputStream;
  *
  * 订阅不是另一套逻辑 —— 它是同一组文件换了个根：
  *
- *   内置：根 = assets/                → getAssets().open("feed/FC.names.json.gz")
+ *   内置：根 = assets/                → getAssets().open("feed/FC.i18n.json.gz")
  *   订阅：根 = https://…/             → 先整份下到 filesDir/feeddata/，之后读本地文件
  *
  * 清单里所有路径都是相对的，所以「换源」在这里只是一个字符串。
@@ -45,7 +45,7 @@ public final class Source {
         return r.length() == 0 ? "内置" : r;
     }
 
-    /** 读一份 feed 文件（相对路径，如 "feed/FC.names.json.gz"）。 */
+    /** 读一份 feed 文件（相对路径，如 "feed/FC.i18n.json.gz"）。 */
     public static InputStream open(String relPath) throws IOException {
         if (isRemote()) return new FileInputStream(new File(dir(), relPath));
         return App.ctx().getAssets().open(relPath);
@@ -82,13 +82,10 @@ public final class Source {
         if (m.error != null) { delete(tmp); throw new IOException(m.error); }
         if (m.count <= 0) { delete(tmp); throw new IOException("清单里一个游戏都没有"); }
 
-        // 2. 各分片（名字 / 条目）
-        int total = 0;
-        for (String f : m.gameFiles.values()) total++;
-        for (String f : m.nameFiles.values()) total++;
+        // 2. 各分片（i18n / 条目）。遍历的就是清单里登记的那几份，不再分两处写。
+        int files = m.i18nFiles.size() + m.gameFiles.size() + 1;
         int done = 1;
-        int files = total + 1;
-        for (String rel : concat(m.nameFiles.values(), m.gameFiles.values())) {
+        for (String rel : concat(m.i18nFiles.values(), m.gameFiles.values())) {
             cb.onStep(done++, files, rel);
             File dest = new File(tmp, rel);
             File parent = dest.getParentFile();
