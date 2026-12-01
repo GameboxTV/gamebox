@@ -21,16 +21,35 @@ public final class Controls {
 
     public static final String[] PLAYERS = {"1P", "2P"};
 
+    /**
+     * feed 没写 {@code controls} 时的兜底 1P 模板：常用动作键默认绑到手柄按钮，
+     * WASD 留 0（未绑定，不抢方向键透传；玩家打开键位弹窗可随时绑定）。
+     */
+    private static final int[][] DEFAULT_1P = {
+            {62, 96},   // SPACE -> BUTTON_A
+            {54, 97},   // Z -> BUTTON_B
+            {52, 99},   // X -> BUTTON_X
+            {31, 100},  // C -> BUTTON_Y
+            {66, 102},  // ENTER -> BUTTON_L1
+            {59, 103},  // SHIFT_LEFT -> BUTTON_R1
+            {51, 0},    // W -> unbound
+            {47, 0},    // S -> unbound
+            {29, 0},    // A -> unbound
+            {32, 0},    // D -> unbound
+    };
+
     private Controls() {
     }
 
     /** feed 的映射 + 玩家改过的映射（玩家优先，按游戏键覆盖）。 */
     public static Map<String, int[][]> remap(FeedGame feed, GameEntry g) {
         Map<String, int[][]> out = new LinkedHashMap<>();
-        if (feed != null && feed.remap != null) {
+        if (feed != null && feed.remap != null && !feed.remap.isEmpty()) {
             for (Map.Entry<String, int[][]> e : feed.remap.entrySet()) {
                 out.put(e.getKey(), copy(e.getValue()));
             }
+        } else {
+            out.put("1P", copy(DEFAULT_1P));
         }
         if (g != null && g.remap != null) {
             for (Map.Entry<String, int[][]> e : g.remap.entrySet()) {

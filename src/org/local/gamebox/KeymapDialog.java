@@ -459,14 +459,14 @@ public class KeymapDialog extends Dialog {
                 v.setText("请按手柄键… (5s)");
                 v.setTextColor(Theme.DANGER);
                 v.setBackgroundDrawable(Ui.card(0x28FF5A5F, 6, Theme.DANGER));
-            } else if (idx >= 0 && idx < pairs.length) {
+            } else if (idx >= 0 && idx < pairs.length && pairs[idx][1] > 0) {
                 v.setText(Controls.shortName(pairs[idx][1]));
                 v.setTextColor(Theme.TEXT);
                 v.setBackgroundDrawable(Ui.card(Theme.BG3, 6, 0));
             } else {
                 v.setText("—");
                 v.setTextColor(Theme.TEXT3);
-                v.setBackgroundDrawable(null);
+                v.setBackgroundDrawable(Ui.card(Theme.BG2, 6, 0x18FFFFFF));
             }
         }
     }
