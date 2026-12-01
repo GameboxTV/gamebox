@@ -9,6 +9,10 @@ gamebox.apk.idsig
 # 由 jni/arcade_bridge.c 编译生成，build.sh 会自动重编
 jniLibs/armeabi-v7a/libarcadebridge.so
 
+# Flash 外部运行时/插件 APK（本地打包随带，不进 git；远期走 feed plugins[] 下发）
+assets/flash-runtime.apk
+assets/flash-plugin.apk
+
 # 编辑器
 .vscode/
 *.swp

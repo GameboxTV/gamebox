@@ -6,6 +6,8 @@
 
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 运行时前台时用悬浮窗显示提示条（与大厅同一套样式），见 ui/Hud.java -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
@@ -47,6 +49,15 @@
             android:exported="false"
             android:launchMode="standard"/>
 
+        <!-- 游戏内菜单：透明、无动画，盖在运行时之上（复用同一个 ActionMenu） -->
+        <activity
+            android:name=".FlashMenuActivity"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:excludeFromRecents="true"
+            android:exported="true"/>
+
         <activity
             android:name=".DownloadActivity"
             android:screenOrientation="sensorLandscape"
@@ -73,5 +84,10 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false"/>
+        <receiver android:name=".RuntimeEventReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="org.local.gamebox.action.RUNTIME_EVENT"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -50,29 +50,40 @@ public class Notify {
         });
     }
 
-    private static void showNow(final Activity a, int level, String icon, String msg) {
-        showing = true;
-        Theme t = Theme.load(a);
+    /**
+     * 画一条提示条（图标 + 一行字），主题色跟当前主题。
+     * 大厅里挂在 DecorView 上；运行时前台时挂在 {@code TYPE_SYSTEM_ALERT} 悬浮窗上（见 {@link Hud}）——
+     * 两种用法共用这一份样式，才不会有"两套 UI"。
+     */
+    public static View buildBar(android.content.Context c, int level, String msg) {
+        Theme t = Theme.load(c);
         int accent = level == SUCCESS ? Theme.OK : (level == ERROR ? Theme.DANGER : t.primary);
 
-        LinearLayout bar = new LinearLayout(a);
+        LinearLayout bar = new LinearLayout(c);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(16), Ui.dp(10));
         bar.setBackgroundDrawable(Ui.card(Theme.BG2, 10, 0));
 
-        TextView ic = new TextView(a);
-        ic.setTypeface(Ui.icons(a));
-        ic.setText(icon);
+        TextView ic = new TextView(c);
+        ic.setTypeface(Ui.icons(c));
+        ic.setText(level == SUCCESS ? Icons.CHECK_CIRCLE
+                : (level == ERROR ? Icons.ERROR : Icons.INFO));
         ic.setTextSize(16);
         ic.setTextColor(accent);
         bar.addView(ic);
 
-        TextView tv = new TextView(a);
+        TextView tv = new TextView(c);
         tv.setText("  " + msg);
         tv.setTextSize(14);
         tv.setTextColor(Theme.TEXT);
         bar.addView(tv);
+        return bar;
+    }
+
+    private static void showNow(final Activity a, final int level, String icon, final String msg) {
+        showing = true;
+        View bar = buildBar(a, level, msg);
 
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
                 -2, -2, android.view.Gravity.TOP | android.view.Gravity.RIGHT);

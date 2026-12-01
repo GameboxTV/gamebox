@@ -2,6 +2,8 @@ package org.local.gamebox;
 
 import org.local.gamebox.core.CoreSession;
 import org.local.gamebox.core.Cores;
+import org.local.gamebox.scrape.GameEntry;
+import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.Icons;
 
 import android.app.Activity;
@@ -76,6 +78,21 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         }
         logInput = intent.getBooleanExtra("loginput", false);
         Log.i(TAG, "emu=" + emuType + " rom=" + romPath);
+
+        // 外部运行时平台（FLASH）不该走到这里：改道，然后自己退出
+        Platform p0 = Platform.of(emuType);
+        if (p0 != null && p0.external) {
+            GameEntry ge = Library.find(p0, romPath);
+            if (ge == null) {
+                ge = new GameEntry();
+                ge.platform = p0;
+                ge.file = new java.io.File(romPath);
+                ge.romBase = GameEntry.stripExt(ge.file.getName());
+            }
+            FlashRuntime.launch(this, ge);
+            finish();
+            return;
+        }
 
         session = Cores.create(getApplicationContext(), Platform.of(emuType), romPath, intent);
 

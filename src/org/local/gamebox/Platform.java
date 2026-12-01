@@ -19,15 +19,20 @@ public final class Platform {
     public static final Platform MD     = new Platform("MD",     "世嘉",   false, "mdmain");
     /** 街机的内核不走 coreLib()：bridge 自己 dlopen libfba.so。 */
     public static final Platform ARCADE = new Platform("ARCADE", "街机",   true,  null);
+    /**
+     * Flash 小游戏：App 自己不跑，交给外部运行时（{@code com.gamebox.runtime.flash}）。
+     * 没有内核 .so、不参与 BIOS/封面刮削；键位等默认值在 feed 的 controls 里（ADR-0011）。
+     */
+    public static final Platform FLASH  = new Platform("FLASH",  "小游戏", false, null, true);
 
     /** 界面上的顺序（大厅 tab 就按这个来）。 */
-    private static final Platform[] ALL = {FC, SFC, MD, ARCADE};
+    private static final Platform[] ALL = {FC, SFC, MD, ARCADE, FLASH};
     /** 有封面可刮的平台。街机没有，所以设置页「重新刮削」不能连它一起清库。 */
     private static final Platform[] CONSOLES = {FC, SFC, MD};
 
     /** 可玩的 ROM 后缀。街机实际只认驱动 zip，这里没有额外收紧，保持原来的判定。 */
     private static final String[] ROM_EXTS =
-            {".zip", ".nes", ".fds", ".sfc", ".smc", ".md", ".gen", ".bin"};
+            {".zip", ".nes", ".fds", ".sfc", ".smc", ".md", ".gen", ".bin", ".swf"};
 
     /** 街机 BIOS：驱动要用，但本身不能当游戏玩。assets/bios 里有的会在启动时拷进 ROM 目录。 */
     private static final String[] ARCADE_BIOS =
@@ -38,14 +43,21 @@ public final class Platform {
     /** 界面上的中文名。 */
     public final String label;
     public final boolean arcade;
+    /** 这个平台由外部 App 跑（现在只有 FLASH）：App 只负责拼启动请求，不加载内核。 */
+    public final boolean external;
 
     private final String coreLib;
 
     private Platform(String id, String label, boolean arcade, String coreLib) {
+        this(id, label, arcade, coreLib, false);
+    }
+
+    private Platform(String id, String label, boolean arcade, String coreLib, boolean external) {
         this.id = id;
         this.label = label;
         this.arcade = arcade;
         this.coreLib = coreLib;
+        this.external = external;
     }
 
     public static Platform[] all() { return ALL.clone(); }

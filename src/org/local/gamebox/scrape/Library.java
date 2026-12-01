@@ -8,6 +8,7 @@ import android.os.Looper;
 
 import org.local.gamebox.DetailActivity;
 import org.local.gamebox.EmuActivity;
+import org.local.gamebox.FlashRuntime;
 import org.local.gamebox.Platform;
 import org.local.gamebox.feed.Feed;
 import org.local.gamebox.provider.ProviderRegistry;
@@ -75,6 +76,7 @@ public class Library {
             // 目录给的显示名（中文名，没有就是规范名本身）。romBase 仍然是身份，
             // 封面、去重、删除都认它；改名是用户的（customName 优先）。
             g.title = Feed.displayName(platform, romBase);
+            // 外部运行时平台：键位/玩家都来自 feed 的 controls，库这边只存玩家改过的 diff
             out.add(g);
         }
         return out;
@@ -251,6 +253,11 @@ public class Library {
         }}).start();
     }
 
+    /** 把这条游戏的内存改动落盘（键位绑定等）。存盘只走这里，见类注释。 */
+    public static void save(GameEntry g) {
+        GameDb.store(g);
+    }
+
     // ---------------------------------------------------------------- 维护
 
     /** 清空主机平台的元数据（含重命名）。街机不清：它没有封面可刮，清了纯亏。 */
@@ -268,6 +275,10 @@ public class Library {
     /** 进游戏（顺手记 lastPlayed）。 */
     public static void play(Activity from, GameEntry g) {
         markPlayed(g);
+        if (FlashRuntime.handles(g.platform)) {
+            FlashRuntime.play(from, g);        // 组件够了就玩，不够先装（不建内核）
+            return;
+        }
         from.startActivity(emulatorIntent(from, g));
     }
 

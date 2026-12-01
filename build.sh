@@ -23,8 +23,9 @@ fi
 
 # 1. package manifest+resources（res/ 里的图标和 TV banner 先编译成 .flat 再 link）
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip" >/dev/null
+# -0 apk：assets 里那个 Flash 运行时本来就是 zip，别再压一遍（省安装时的解压时间/空间）
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$AJAR" \
-    --manifest AndroidManifest.xml -A assets --auto-add-overlay "$OUT/res.zip"
+    --manifest AndroidManifest.xml -A assets -0 apk --auto-add-overlay "$OUT/res.zip"
 
 # 2. compile java
 find src -name '*.java' > "$OUT/sources.txt"
