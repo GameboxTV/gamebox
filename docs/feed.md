@@ -363,15 +363,13 @@ URL 末段叫什么本身无所谓 —— `<sha256>.swf`、`game.swf` 都行，�
 ## 11. 发布者最小工作流
 
 ```
-1. 采：docs/sources.json 的 item → 分页读 /metadata/<id>/files
+1. 采：archive.org 对应合集 item → 分页读 /metadata/<id>/files
 2. 归一：命名不许改；容器 crc32 / size 照抄；内层 ROM crc 从 DAT 取
 3. 名字：中文名表 + 官方名 DAT → i18n 段（按语言分）
 4. 封面：对着封面仓库的文件清单算好地址（盒图 → 标题画面 → 截图）
 5. 自检：count == games.length；每条至少 1 个 url；各类覆盖率打日志
-6. 发布：任意静态托管，gzip 一份
+6. 发布：任意静态托管，gzip 一份（官方 feed 托管在 GameboxTV/gamebox-feed）
 ```
-
-参考实现：`tools/gen-feed.py`（输入缓存在 `.cache/feed/`）。
 
 ---
 
@@ -384,14 +382,14 @@ URL 末段叫什么本身无所谓 —— `<sha256>.swf`、`game.swf` 都行，�
   URL 源可以把它**顶掉**，也可以再切回来。
 * 所以「同一游戏两份 feed 冲突怎么办」这个问题不存在 —— 同时生效的只有一条；
   `feed.id` 只用于标识一份源，不参与任何优先级判断。
-* 同一份 feed 内 `(platform, name)` 唯一，是**生成器**的责任（`gen-feed.py` 保证）。
+* 同一份 feed 内 `(platform, name)` 唯一，是**生成器**的责任。
 
 **订阅就是换个根路径。** 清单里所有路径**一律相对**（`feed/FC.i18n.json.gz`），
 根在哪由「当前源」决定：
 
 ```
-"source": "assets"                                 ← 内置：根是 APK 的 assets
-"source": "https://user.github.io/gamebox-feed/"   ← 订阅：根是一个 URL
+"source": "assets"                                      ← 内置：根是 APK 的 assets
+"source": "https://gameboxtv.github.io/gamebox-feed/"   ← 订阅：根是一个 URL
 ```
 
 | | 根 | 读的方式 |
