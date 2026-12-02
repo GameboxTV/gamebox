@@ -1,11 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 默认资源（英文）。中文在 values-zh-rCN/。键名约定：<页面>_<用途>。 -->
+<!--
+  默认资源（英文）。中文在 values-zh-rCN/。
+  键名约定：<页面>_<用途>；带参数的一律用位置索引，方便译文调整语序。
+-->
 <resources>
     <string name="app_name">GameBox</string>
 
+    <!-- 通用 -->
+    <string name="hint_ok">OK</string>
+    <string name="hint_back">Back</string>
+
+    <!-- 设置页 -->
+    <string name="settings_title">GameBox / Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_changed">Theme set to %1$s</string>
+    <string name="settings_theme_pick">Choose a theme</string>
+
+    <string name="settings_section_content">Content</string>
+    <string name="settings_rescrape">Re-scrape all</string>
+    <string name="settings_rescrape_hint">Covers and metadata</string>
+    <string name="settings_rescrape_start">Re-scraping…</string>
+    <string name="settings_rescrape_done">Cleared and re-scraped %1$d games</string>
+    <string name="settings_verify">Verify catalog</string>
+    <string name="settings_verify_hint">Re-read the cached catalog</string>
+    <string name="settings_verify_start">Reading catalog…</string>
+    <string name="settings_verify_ok">Catalog OK · %1$d games · %2$s</string>
+    <string name="settings_verify_ok_dated">Catalog OK · %1$d games · %2$s · %3$s</string>
+    <string name="settings_verify_fail">Catalog read failed: %1$s</string>
+
+    <string name="settings_section_source">Sources</string>
+    <string name="settings_source">Source</string>
+    <string name="settings_no_source">No sources yet</string>
+
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_games_dir">Games folder</string>
+    <string name="settings_cover_cache">Cover cache</string>
+    <string name="settings_cover_count">%1$d items · Clear</string>
+    <string name="settings_cover_clear_confirm">Clear the cover cache? Covers are downloaded again when needed.</string>
+    <string name="settings_cover_clear">Clear</string>
+    <string name="settings_cover_cleared">Cover cache cleared</string>
+    <string name="settings_free_space">Free space</string>
+    <string name="settings_size_gb">%1$d GB</string>
+
+    <string name="settings_section_about">About</string>
+    <string name="settings_app_title">GameBox</string>
     <string name="settings_check_update">Check for updates</string>
     <string name="settings_check_update_hint">GitHub Releases</string>
+    <string name="settings_checking_update">Checking for updates…</string>
+    <string name="settings_up_to_date">Up to date (%1$s)</string>
+    <string name="settings_update_found">Version %1$s available</string>
+    <string name="settings_update_action">Download and install</string>
+    <string name="settings_update_fail">Update check failed: %1$s</string>
 
-    <!-- 不该翻译的：品牌、技术名词、格式串 -->
     <string name="brand_github" translatable="false">GitHub</string>
 </resources>

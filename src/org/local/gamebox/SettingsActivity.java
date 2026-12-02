@@ -38,7 +38,8 @@ public class SettingsActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
         root.addView(
-                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 设置"),
+                TopBar.build(
+                        this, theme, Icons.ARROW_BACK + "  " + getString(R.string.settings_title)),
                 new LinearLayout.LayoutParams(-1, -2));
 
         final android.widget.ScrollView sv = new android.widget.ScrollView(this);
@@ -48,7 +49,13 @@ public class SettingsActivity extends BaseActivity {
         sv.addView(container);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        root.addView(HintBar.build(this, new String[][] {{"A", "确认"}, {"B", "返回"}}));
+        root.addView(
+                HintBar.build(
+                        this,
+                        new String[][] {
+                            {"A", getString(R.string.hint_ok)},
+                            {"B", getString(R.string.hint_back)}
+                        }));
         setContentView(root);
 
         buildTheme();
@@ -144,7 +151,7 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void buildTheme() {
-        group("外观");
+        group(getString(R.string.settings_section_appearance));
         LinearLayout box = rowsBox();
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -157,7 +164,7 @@ public class SettingsActivity extends BaseActivity {
         ic.setTextColor(Theme.TEXT2);
         row.addView(ic);
         TextView lb = new TextView(this);
-        lb.setText("  主题色");
+        lb.setText("  " + getString(R.string.settings_theme));
         lb.setTextSize(15);
         lb.setTextColor(Theme.TEXT);
         row.addView(lb, new LinearLayout.LayoutParams(0, -2, 1));
@@ -179,7 +186,8 @@ public class SettingsActivity extends BaseActivity {
                         @Override
                         public void onClick(View v) {
                             Theme.save(SettingsActivity.this, idx);
-                            Notify.info("主题已切换：" + Theme.LABELS[idx]);
+                            Notify.info(
+                                    getString(R.string.settings_theme_changed, Theme.LABELS[idx]));
                             recreate();
                         }
                     });
@@ -199,14 +207,17 @@ public class SettingsActivity extends BaseActivity {
                                             Theme.LABELS[i] + (i == theme.index ? "  ✓" : ""));
                         ActionMenu.show(
                                 SettingsActivity.this,
-                                "选择主题色",
+                                getString(R.string.settings_theme_pick),
                                 items,
                                 new ActionMenu.OnPick() {
                                     @Override
                                     public void onPick(int i) {
                                         Theme.save(SettingsActivity.this, i);
                                         recreate();
-                                        Notify.info("主题已切换：" + Theme.LABELS[i]);
+                                        Notify.info(
+                                                getString(
+                                                        R.string.settings_theme_changed,
+                                                        Theme.LABELS[i]));
                                     }
                                 });
                     }
@@ -225,17 +236,17 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void buildContent() {
-        group("内容");
+        group(getString(R.string.settings_section_content));
         LinearLayout box = rowsBox();
         row(
                 box,
                 Icons.REFRESH,
-                "重新刮削全部",
-                "封面与元数据",
+                getString(R.string.settings_rescrape),
+                getString(R.string.settings_rescrape_hint),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        Notify.info("开始重新刮削…");
+                        Notify.info(getString(R.string.settings_rescrape_start));
                         new Thread(
                                         new Runnable() {
                                             @Override
@@ -249,7 +260,10 @@ public class SettingsActivity extends BaseActivity {
                                                             @Override
                                                             public void run() {
                                                                 Notify.success(
-                                                                        "已清空并重新刮削 " + n + " 个游戏");
+                                                                        getString(
+                                                                                R.string
+                                                                                        .settings_rescrape_done,
+                                                                                n));
                                                             }
                                                         });
                                             }
@@ -262,12 +276,12 @@ public class SettingsActivity extends BaseActivity {
         row(
                 box,
                 Icons.SYNC,
-                "校验下载目录",
-                "重读本地目录缓存",
+                getString(R.string.settings_verify),
+                getString(R.string.settings_verify_hint),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        Notify.info("正在重读目录…");
+                        Notify.info(getString(R.string.settings_verify_start));
                         new Thread(
                                         new Runnable() {
                                             @Override
@@ -290,15 +304,18 @@ public class SettingsActivity extends BaseActivity {
                                                                 .append(n);
                                                     }
                                                     final String text =
-                                                            "目录正常 · "
-                                                                    + total
-                                                                    + " 个游戏 · "
-                                                                    + detail
-                                                                    + (m.updatedAt == null
-                                                                            ? ""
-                                                                            : " · "
-                                                                                    + day(
-                                                                                            m.updatedAt));
+                                                            m.updatedAt == null
+                                                                    ? getString(
+                                                                            R.string
+                                                                                    .settings_verify_ok,
+                                                                            total,
+                                                                            detail)
+                                                                    : getString(
+                                                                            R.string
+                                                                                    .settings_verify_ok_dated,
+                                                                            total,
+                                                                            detail,
+                                                                            day(m.updatedAt));
                                                     runOnUiThread(
                                                             new Runnable() {
                                                                 @Override
@@ -312,9 +329,11 @@ public class SettingsActivity extends BaseActivity {
                                                                 @Override
                                                                 public void run() {
                                                                     Notify.error(
-                                                                            "目录读取失败："
-                                                                                    + e
-                                                                                            .getMessage());
+                                                                            getString(
+                                                                                    R.string
+                                                                                            .settings_verify_fail,
+                                                                                    e
+                                                                                            .getMessage()));
                                                                 }
                                                             });
                                                 }
@@ -336,15 +355,18 @@ public class SettingsActivity extends BaseActivity {
      * <p>以前这里是两行「ROM 目录 / 封面源」，各自探活。封面源现在由 feed 里的地址决定， 不再是用户可选的独立来源（ADR-0001 更正），所以并成一行。
      */
     private void buildProviders() {
-        group("内容源");
+        group(getString(R.string.settings_section_source));
         LinearLayout box = rowsBox();
         Feed.Manifest m = Feed.manifest();
         boolean none = Source.all().isEmpty();
-        String detail = none ? "还没有内容源" : (m.error != null ? m.error : Source.label());
+        String detail =
+                none
+                        ? getString(R.string.settings_no_source)
+                        : (m.error != null ? m.error : Source.label());
         row(
                 box,
                 Icons.CLOUD_DOWNLOAD,
-                "内容源",
+                getString(R.string.settings_source),
                 detail,
                 new View.OnClickListener() {
                     @Override
@@ -355,7 +377,7 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void buildStorage() {
-        group("存储");
+        group(getString(R.string.settings_section_storage));
         LinearLayout box = rowsBox();
         new Thread(
                         new Runnable() {
@@ -376,7 +398,7 @@ public class SettingsActivity extends BaseActivity {
                                                 row(
                                                         box,
                                                         Icons.FOLDER,
-                                                        "游戏目录",
+                                                        getString(R.string.settings_games_dir),
                                                         counts.toString(),
                                                         new View.OnClickListener() {
                                                             @Override
@@ -390,16 +412,21 @@ public class SettingsActivity extends BaseActivity {
                                                 row(
                                                         box,
                                                         Icons.CACHED,
-                                                        "封面缓存",
-                                                        ProviderRegistry.cover().count()
-                                                                + " 个 · 清理",
+                                                        getString(R.string.settings_cover_cache),
+                                                        getString(
+                                                                R.string.settings_cover_count,
+                                                                ProviderRegistry.cover().count()),
                                                         new View.OnClickListener() {
                                                             @Override
                                                             public void onClick(View v) {
                                                                 ActionMenu.confirm(
                                                                         SettingsActivity.this,
-                                                                        "清空封面缓存？下次会自动重新下载",
-                                                                        "清空缓存",
+                                                                        getString(
+                                                                                R.string
+                                                                                        .settings_cover_clear_confirm),
+                                                                        getString(
+                                                                                R.string
+                                                                                        .settings_cover_clear),
                                                                         new Runnable() {
                                                                             @Override
                                                                             public void run() {
@@ -407,7 +434,10 @@ public class SettingsActivity extends BaseActivity {
                                                                                         .cover()
                                                                                         .clearAll();
                                                                                 Notify.success(
-                                                                                        "封面缓存已清空");
+                                                                                        getString(
+                                                                                                R
+                                                                                                        .string
+                                                                                                        .settings_cover_cleared));
                                                                                 recreate();
                                                                             }
                                                                         });
@@ -417,8 +447,10 @@ public class SettingsActivity extends BaseActivity {
                                                 row(
                                                         box,
                                                         Icons.STORAGE,
-                                                        "可用空间",
-                                                        (free / 1024 / 1024 / 1024) + " GB",
+                                                        getString(R.string.settings_free_space),
+                                                        getString(
+                                                                R.string.settings_size_gb,
+                                                                (int) (free / 1024 / 1024 / 1024)),
                                                         null);
                                             }
                                         });
@@ -428,9 +460,14 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void buildAbout() {
-        group("关于");
+        group(getString(R.string.settings_section_about));
         LinearLayout box = rowsBox();
-        row(box, Icons.INFO, "游戏盒 Game Box", "v" + Update.installedName(this), null);
+        row(
+                box,
+                Icons.INFO,
+                getString(R.string.settings_app_title),
+                "v" + Update.installedName(this),
+                null);
         divider(box);
         row(
                 box,
@@ -447,7 +484,7 @@ public class SettingsActivity extends BaseActivity {
 
     /** 问 GitHub Releases 有没有比当前包更新的版本。 */
     private void checkUpdate() {
-        Notify.info("正在检查更新…");
+        Notify.info(getString(R.string.settings_checking_update));
         new Thread(
                         new Runnable() {
                             @Override
@@ -460,10 +497,12 @@ public class SettingsActivity extends BaseActivity {
                                                     @Override
                                                     public void run() {
                                                         Notify.success(
-                                                                "已是最新版 "
-                                                                        + Update.installedName(
+                                                                getString(
+                                                                        R.string
+                                                                                .settings_up_to_date,
+                                                                        Update.installedName(
                                                                                 SettingsActivity
-                                                                                        .this));
+                                                                                        .this)));
                                                     }
                                                 });
                                         return;
@@ -474,8 +513,12 @@ public class SettingsActivity extends BaseActivity {
                                                 public void run() {
                                                     ActionMenu.confirm(
                                                             SettingsActivity.this,
-                                                            "发现新版本 " + info.tag,
-                                                            "下载并安装",
+                                                            getString(
+                                                                    R.string.settings_update_found,
+                                                                    info.tag),
+                                                            getString(
+                                                                    R.string
+                                                                            .settings_update_action),
                                                             new Runnable() {
                                                                 @Override
                                                                 public void run() {
@@ -491,8 +534,12 @@ public class SettingsActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    android.util.Log.w("gamebox", "检查更新失败：" + e);
-                                                    Notify.error("检查更新失败：" + e.getMessage());
+                                                    android.util.Log.w(
+                                                            "gamebox", "update check failed", e);
+                                                    Notify.error(
+                                                            getString(
+                                                                    R.string.settings_update_fail,
+                                                                    e.getMessage()));
                                                 }
                                             });
                                 }

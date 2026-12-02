@@ -2,6 +2,48 @@
 <resources>
     <string name="app_name">游戏盒</string>
 
+    <string name="hint_ok">确认</string>
+    <string name="hint_back">返回</string>
+
+    <string name="settings_title">游戏盒 / 设置</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_theme">主题色</string>
+    <string name="settings_theme_changed">主题已切换：%1$s</string>
+    <string name="settings_theme_pick">选择主题色</string>
+
+    <string name="settings_section_content">内容</string>
+    <string name="settings_rescrape">重新刮削全部</string>
+    <string name="settings_rescrape_hint">封面与元数据</string>
+    <string name="settings_rescrape_start">开始重新刮削…</string>
+    <string name="settings_rescrape_done">已清空并重新刮削 %1$d 个游戏</string>
+    <string name="settings_verify">校验下载目录</string>
+    <string name="settings_verify_hint">重读本地目录缓存</string>
+    <string name="settings_verify_start">正在重读目录…</string>
+    <string name="settings_verify_ok">目录正常 · %1$d 个游戏 · %2$s</string>
+    <string name="settings_verify_ok_dated">目录正常 · %1$d 个游戏 · %2$s · %3$s</string>
+    <string name="settings_verify_fail">目录读取失败：%1$s</string>
+
+    <string name="settings_section_source">内容源</string>
+    <string name="settings_source">内容源</string>
+    <string name="settings_no_source">还没有内容源</string>
+
+    <string name="settings_section_storage">存储</string>
+    <string name="settings_games_dir">游戏目录</string>
+    <string name="settings_cover_cache">封面缓存</string>
+    <string name="settings_cover_count">%1$d 个 · 清理</string>
+    <string name="settings_cover_clear_confirm">清空封面缓存？下次会自动重新下载</string>
+    <string name="settings_cover_clear">清空缓存</string>
+    <string name="settings_cover_cleared">封面缓存已清空</string>
+    <string name="settings_free_space">可用空间</string>
+    <string name="settings_size_gb">%1$d GB</string>
+
+    <string name="settings_section_about">关于</string>
+    <string name="settings_app_title">游戏盒 Game Box</string>
     <string name="settings_check_update">检查更新</string>
     <string name="settings_check_update_hint">GitHub Releases</string>
+    <string name="settings_checking_update">正在检查更新…</string>
+    <string name="settings_up_to_date">已是最新版 %1$s</string>
+    <string name="settings_update_found">发现新版本 %1$s</string>
+    <string name="settings_update_action">下载并安装</string>
+    <string name="settings_update_fail">检查更新失败：%1$s</string>
 </resources>

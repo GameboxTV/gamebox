@@ -69,8 +69,24 @@ public final class Feed {
      */
     private static final Map<String, Map<String, Map<String, I18n>>> I18N = new HashMap<>();
 
-    /** 显示名的回退顺序：当前界面语言 → en → 规范名。 */
-    private static final String[] LANG_ORDER = {"zh-Hans", "en"};
+    /**
+     * 显示名的回退顺序：设备语言 → en → 规范名。
+     *
+     * <p>只认 feed 里实际存在的语言标签。中文按地区分简繁（港台用 zh-Hant）， 其它语言（日语、法语……）直接落到 en —— feed 目前只有 zh-Hans 与 en
+     * 两套。
+     */
+    private static final String[] LANG_ORDER = resolveLangOrder();
+
+    private static String[] resolveLangOrder() {
+        java.util.Locale l = java.util.Locale.getDefault();
+        if ("zh".equals(l.getLanguage())) {
+            String country = l.getCountry();
+            boolean traditional =
+                    "TW".equals(country) || "HK".equals(country) || "MO".equals(country);
+            return traditional ? new String[] {"zh-Hant", "en"} : new String[] {"zh-Hans", "en"};
+        }
+        return new String[] {"en"};
+    }
 
     private Feed(Platform p) {
         this.platform = p;
