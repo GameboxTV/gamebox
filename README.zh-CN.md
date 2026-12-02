@@ -3,10 +3,20 @@
 > 面向 Android TV / 电视盒子的轻量级复古游戏前端（`API 19+`，`armeabi-v7a`），纯 `aapt2` + `javac` + `d8` + `zipalign` + `apksigner` 构建，无需 Gradle。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Android API 19+](https://img.shields.io/badge/Android-4.4%20%2F%20API%2019%2B-3DDC84?logo=android&logoColor=white)
-![ABI armeabi-v7a](https://img.shields.io/badge/ABI-armeabi--v7a-555555)
+[![Android 4.4+ / API 19](https://img.shields.io/badge/Android-4.4%2B%20%2F%20API%2019%2B-3DDC84?logo=android&logoColor=white)](#环境要求)
+[![ABI armeabi-v7a](https://img.shields.io/badge/ABI-armeabi--v7a-555555)](#环境要求)
+[![No Gradle](https://img.shields.io/badge/build-aapt2%20%2B%20d8%20%2B%20apksigner-F5A623)](#构建说明)
+[![Feed](https://img.shields.io/badge/feed-GameboxTV%2Fgamebox--feed-2563EB?logo=github&logoColor=white)](https://github.com/GameboxTV/gamebox-feed)
+[![Runtime](https://img.shields.io/badge/runtime-GameboxTV%2Fgamebox--runtime-2563EB?logo=github&logoColor=white)](https://github.com/GameboxTV/gamebox-runtime)
 
 [English](README.md) · **简体中文**
+
+---
+
+<p align="center">
+  <img src="docs/images/hall.png" alt="游戏盒在 Android 4.4 电视盒子上运行" width="880">
+</p>
+<p align="center"><sub>Hi3798MV100 机顶盒（Android 4.4.2，1280×720）上的大厅：5 个平台，封面与名字都来自 feed。</sub></p>
 
 ---
 

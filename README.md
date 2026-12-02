@@ -3,10 +3,20 @@
 > A lightweight Android TV retro game frontend (`API 19+`, `armeabi-v7a`) built directly with `aapt2`, `javac`, `d8`, `zipalign`, and `apksigner` — no Gradle required.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Android API 19+](https://img.shields.io/badge/Android-4.4%20%2F%20API%2019%2B-3DDC84?logo=android&logoColor=white)
-![ABI armeabi-v7a](https://img.shields.io/badge/ABI-armeabi--v7a-555555)
+[![Android 4.4+ / API 19](https://img.shields.io/badge/Android-4.4%2B%20%2F%20API%2019%2B-3DDC84?logo=android&logoColor=white)](#requirements)
+[![ABI armeabi-v7a](https://img.shields.io/badge/ABI-armeabi--v7a-555555)](#requirements)
+[![No Gradle](https://img.shields.io/badge/build-aapt2%20%2B%20d8%20%2B%20apksigner-F5A623)](#building)
+[![Feed](https://img.shields.io/badge/feed-GameboxTV%2Fgamebox--feed-2563EB?logo=github&logoColor=white)](https://github.com/GameboxTV/gamebox-feed)
+[![Runtime](https://img.shields.io/badge/runtime-GameboxTV%2Fgamebox--runtime-2563EB?logo=github&logoColor=white)](https://github.com/GameboxTV/gamebox-runtime)
 
 **English** · [简体中文](README.zh-CN.md)
+
+---
+
+<p align="center">
+  <img src="docs/images/hall.png" alt="GameBox running on an Android 4.4 TV box" width="880">
+</p>
+<p align="center"><sub>Hall on a Hi3798MV100 set-top box (Android 4.4.2, 1280×720) — 5 platforms, covers and names coming straight from the feed.</sub></p>
 
 ---
 
@@ -73,7 +83,7 @@ Key capabilities:
 
 ## Building
 
-### Prerequisites
+### Requirements
 
 - **JDK** (`java`, `javac`, `jar`, `keytool`)
 - **Android SDK** (`build-tools/35.0.0`, `platforms/android-35`, `cmdline-tools/23.0/bin/d8`)
