@@ -139,6 +139,9 @@ public class SearchActivity extends BaseActivity {
                     }
                 if (hit) results.add(g);
             }
+        } else {
+            // 空查询：列出全部本地游戏，直接挑
+            results.addAll(all);
         }
         posterGrid.notifyChanged();
         if (q.length() == 0) count.setText(scopeText());
