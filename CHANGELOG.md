@@ -2,6 +2,17 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.7] - 2026-12-03
+
+### 修复
+
+- **提示条不再跨页面残留**：原来是一个静态 `ArrayDeque` + `showing` 布尔量，页面切走时
+  队列不清、状态不复位，旧消息会等到下一个页面才弹出来（例如「已删除」出现在下载页）。
+  现在照 Material `SnackbarManager` 的做法：只有 `current` / `next` 两个槽，
+  记录用 `WeakReference` 持有 Activity，超时由主线程 Handler 统一调度，
+  页面销毁后弱引用自然为空，队列里不会留下待显示的旧消息。
+- 提示条最多同时存在一条：后来的消息会先把当前这条送走，不再排队堆积。
+
 ## [0.6] - 2026-12-03
 
 ### 新增
