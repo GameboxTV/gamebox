@@ -1,18 +1,16 @@
-# 生成器的下载缓存（不进 git，可随时删）
+# 下载与构建缓存（mbedTLS 源码包等，可随时删除）
 .cache/
 
 # 编译产物
 build/
-gamebox.apk
-gamebox.apk.idsig
+*.apk
+*.apk.idsig
 
-# 由 jni/arcade_bridge.c 编译生成，build.sh 会自动重编
-jniLibs/armeabi-v7a/libarcadebridge.so
-
-# Flash 外部运行时/插件 APK（本地打包随带，不进 git；远期走 feed plugins[] 下发）
+# Flash 外部运行时/插件 APK（可选随包携带，不进 git；默认走 feed plugins[] 下发）
 assets/flash-runtime.apk
 assets/flash-plugin.apk
 
-# 编辑器
+# 编辑器与系统文件
 .vscode/
 *.swp
+.DS_Store

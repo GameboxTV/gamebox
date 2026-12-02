@@ -1,28 +1,31 @@
 #!/bin/bash
-# XJFront prototype build: pure aapt2/javac/d8/zipalign/apksigner, no Gradle.
+# GameBox APK build: pure aapt2/javac/d8/zipalign/apksigner, no Gradle.
 set -euo pipefail
 cd "$(dirname "$0")"
 exec 2>&1  # surface all build output
 
-SDK=~/.local/share/mise/installs/android-sdk/latest
-BT=$SDK/build-tools/35.0.0
-AJAR=$SDK/platforms/android-35/android.jar
-D8=$SDK/cmdline-tools/23.0/bin/d8
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sdk/latest}}"
+BT="$SDK/build-tools/35.0.0"
+AJAR="$SDK/platforms/android-35/android.jar"
+D8="$SDK/cmdline-tools/23.0/bin/d8"
 JDK=$(dirname "$(dirname "$(readlink -f "$(which java)")")")
-KEYSTORE=~/.android/xjfront-debug.keystore
+KEYSTORE="${KEYSTORE:-$HOME/.android/gamebox-debug.keystore}"
+KEY_ALIAS="${KEY_ALIAS:-gamebox}"
+KEY_PASS="${KEY_PASS:-android}"
 
 OUT=build
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/pkg/lib/armeabi-v7a"
 
-# 0. native bridge (only when its source changed; needs the box's system libs)
+# 0. native libs (prebuilt .so tracked in jniLibs/; rebuild when missing, BUILD_JNI=1, or source is newer & syslib exists)
+SYSLIB="${SYSLIB:-/tmp/syslib}"
 BRIDGE=jniLibs/armeabi-v7a/libarcadebridge.so
-if [ jni/arcade_bridge.c -nt "$BRIDGE" ] || [ jni/build-so.sh -nt "$BRIDGE" ]; then
+if [ "${BUILD_JNI:-0}" = "1" ] || [ ! -f "$BRIDGE" ] || { [ -d "$SYSLIB" ] && { [ jni/arcade_bridge.c -nt "$BRIDGE" ] || [ jni/build-so.sh -nt "$BRIDGE" ]; }; }; then
     echo "--- rebuilding libarcadebridge.so"
     ./jni/build-so.sh
 fi
 
 TLS_SO=jniLibs/armeabi-v7a/libtls.so
-if [ ! -f "$TLS_SO" ] || [ jni/tls_jni.c -nt "$TLS_SO" ] || [ jni/tls_mbedtls_config.h -nt "$TLS_SO" ] || [ jni/threading_alt.h -nt "$TLS_SO" ] || [ jni/build-tls.sh -nt "$TLS_SO" ]; then
+if [ "${BUILD_JNI:-0}" = "1" ] || [ ! -f "$TLS_SO" ] || { [ -d "$SYSLIB" ] && { [ jni/tls_jni.c -nt "$TLS_SO" ] || [ jni/tls_mbedtls_config.h -nt "$TLS_SO" ] || [ jni/threading_alt.h -nt "$TLS_SO" ] || [ jni/build-tls.sh -nt "$TLS_SO" ]; }; }; then
     echo "--- rebuilding libtls.so"
     ./jni/build-tls.sh
 fi
@@ -54,12 +57,13 @@ mv "$OUT/unsigned.apk" "$OUT/aligned-input.apk"
 
 # 5. sign
 if [ ! -f "$KEYSTORE" ]; then
-    mkdir -p ~/.android
-    "$JDK/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storepass android \
-        -keypass android -alias xjfront -keyalg RSA -keysize 2048 -validity 36500 \
-        -dname "CN=XJFront Debug"
+    mkdir -p "$(dirname "$KEYSTORE")"
+    "$JDK/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storepass "$KEY_PASS" \
+        -keypass "$KEY_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 36500 \
+        -dname "CN=GameBox Debug"
 fi
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+    --ks-pass "pass:$KEY_PASS" --key-pass "pass:$KEY_PASS" \
     --out gamebox.apk "$OUT/aligned.apk"
 "$BT/apksigner" verify gamebox.apk
 echo "OK: $(ls -l gamebox.apk | awk '{print $5}') bytes"

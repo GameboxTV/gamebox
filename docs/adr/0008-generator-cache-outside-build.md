@@ -1,6 +1,6 @@
 # ADR-0008：生成器的下载缓存放 `.cache/feed/`
 
-状态：已采纳（2026-11-30）
+状态：已采纳（2026-11-30）；生成器已移出主仓（见文末注）
 
 ## 背景
 
@@ -33,3 +33,10 @@
 * `rm -rf build` 不再伤到缓存；`rm -rf .cache` 明确表示「原料重新拉一遍」。
 * `gen-catalog.py` 的默认 `--out` 也从 `assets/catalog` 改成 `.cache/feed`，
   它现在**只产出中间物**，不再碰 `assets/`。
+
+## 注（2026-12）
+
+采集与生成脚本已全部从主仓移除：它们是高度绑定当时数据源的一次性 ETL，
+产物定版后保留在 `GameboxTV/gamebox-feed`（历史可回溯）。本 ADR 记录的
+「中间物放 `.cache/`、不进 git 也不进 APK」这条约束仍然有效 ——
+今天 `jni/build-tls.sh` 解压的 mbedTLS 源码包同样落在 `.cache/`。
