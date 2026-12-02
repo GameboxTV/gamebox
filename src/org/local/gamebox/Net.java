@@ -1,89 +1,63 @@
 package org.local.gamebox;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.InetAddress;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
-
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
+import java.util.Locale;
+import java.util.zip.CRC32;
 
 /**
- * HTTP：只做三件事 —— 看一眼通不通、取一段文字、取一个文件。
+ * HTTP/HTTPS：只做三件事 —— 看一眼通不通、取一段文字、取一个文件。
  *
- * 三个方法的约定一致：返回 null 表示上游明确说「没有这个东西」（404），
+ * <p>三个方法的约定一致：返回 null 表示上游明确说「没有这个东西」（404），
  * 抛异常表示「这次不行」，调用方可以留到下次再试。
  *
- * 以前这里只负责借出一个 HttpURLConnection，于是读循环、临时文件、改名、
- * 大小校验被两个 provider 各写了一遍，还写得不一样：一个用 .part 一个用 .tmp，
- * 一个校验字节数一个不校验，404 和网络错误的分辨靠猜。
- *
- * Android 4.4 支持 TLS 1.2 但默认不开，archive.org / jsdelivr 都要，所以在这里补上。
- *
- * ---- 一次只握手一个 ----
- * 这台盒子（Hi3798MV100 + Android 4.4.2）的系统 libssl 在**并发握手**时会 double free：
- * tombstone 落在 ssl_parse_serverhello_tlsext → CRYPTO_free → dlfree（"invalid address
- * or address of corrupt block ... passed to dlfree"），直接把进程带走，Java 层拦不住。
- * 触发场景很普通：下载页一次给 8 行配封面，8 个线程同时握手。
- *
- * 所以 connect()（= 握手）串行化，取数据仍然并行。代价是并发请求多花几个握手时间，
- * 换来不崩。
+ * <p>HTTPS 走内置的 {@link TlsSocket}（mbedTLS 3.6.8 + assets/cacert.pem），
+ * 绕开 Android 4.4.2 系统 OpenSSL 缺 AES-GCM / ISRG Root、以及并发握手 double-free 的问题；
+ * 并显式处理 301/302/303/307/308 跳转（含 http ↔ https 跨协议重定向）。
  */
 public class Net {
     public interface Progress { void onProgress(long got, long total); }
 
     private static final int CONNECT_TIMEOUT = 10000;
-    /** 见类注释：系统 OpenSSL 撑不住并发握手。 */
-    private static final Object TLS_LOCK = new Object();
-    private static SSLSocketFactory tls12;
+    private static final int MAX_REDIRECTS = 8;
 
-    /** 只问状态码，不下载。握手失败时同样降级用 http 再试一次（见 getFile）。 */
+    /** 只问状态码，不下载。 */
     public static int status(String url, int readTimeoutMs) throws IOException {
+        Response r = openHttp("HEAD", url, readTimeoutMs);
         try {
-            return statusOnce(url, readTimeoutMs);
-        } catch (javax.net.ssl.SSLException e) {
-            if (!url.startsWith("https://")) throw e;
-            String plain = "http://" + url.substring("https://".length());
-            android.util.Log.w("gamebox", "握手失败，改用 http 重试：" + host(plain) + "（" + e.getMessage() + "）");
-            return statusOnce(plain, readTimeoutMs);
-        }
-    }
-
-    private static int statusOnce(String url, int readTimeoutMs) throws IOException {
-        HttpURLConnection conn = open(url, readTimeoutMs);
-        try {
-            return connect(conn).getResponseCode();
+            if (r.code == 405) {
+                r.close();
+                r = openHttp("GET", url, readTimeoutMs);
+            }
+            return r.code;
         } finally {
-            conn.disconnect();
+            r.close();
         }
     }
 
     /** 取一段文字（UTF-8）。null = 404。 */
     public static String getText(String url, int readTimeoutMs) throws IOException {
-        HttpURLConnection conn = open(url, readTimeoutMs);
+        Response r = openHttp("GET", url, readTimeoutMs);
         try {
-            int code = connect(conn).getResponseCode();
-            if (code == 404) return null;
-            if (code != 200) throw new IOException("HTTP " + code);
-            InputStream in = conn.getInputStream();
-            try {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                return new String(out.toByteArray(), "UTF-8");
-            } finally {
-                in.close();
-            }
+            if (r.code == 404) return null;
+            if (r.code != 200) throw new IOException("HTTP " + r.code);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = r.body.read(buf)) > 0) out.write(buf, 0, n);
+            return new String(out.toByteArray(), "UTF-8");
         } finally {
-            conn.disconnect();
+            r.close();
         }
     }
 
@@ -95,47 +69,27 @@ public class Net {
      */
     public static File getFile(String url, File dest, long expectedSize, String expectedCrc32,
                                int readTimeoutMs, Progress cb) throws IOException {
-        try {
-            return get(url, dest, expectedSize, expectedCrc32, readTimeoutMs, cb);
-        } catch (javax.net.ssl.SSLException e) {
-            // 这台盒子的老 OpenSSL 过不了某些存储节点的握手（同一地址桌面 curl 正常）。
-            // 换 http 再试一次：协议不是安全边界，crc32 才是校验（ADR-0005）。
-            if (!url.startsWith("https://")) throw e;
-            String plain = "http://" + url.substring("https://".length());
-            android.util.Log.w("gamebox", "握手失败，改用 http 重试：" + host(plain) + "（" + e.getMessage() + "）");
-            return get(plain, dest, expectedSize, expectedCrc32, readTimeoutMs, cb);
-        }
-    }
-
-    private static File get(String url, File dest, long expectedSize, String expectedCrc32,
-                            int readTimeoutMs, Progress cb) throws IOException {
         File tmp = new File(dest.getPath() + ".part");
-        HttpURLConnection conn = open(url, readTimeoutMs);
+        Response r = openHttp("GET", url, readTimeoutMs);
         try {
-            int code = connect(conn).getResponseCode();
-            if (code == 404) return null;
-            if (code != 200) throw new IOException("HTTP " + code + "（" + host(url) + "）");
+            if (r.code == 404) return null;
+            if (r.code != 200) throw new IOException("HTTP " + r.code + "（" + host(r.finalUrl) + "）");
 
-            long total = conn.getContentLength();
-            java.util.zip.CRC32 crc = expectedCrc32 == null ? null : new java.util.zip.CRC32();
-            InputStream in = conn.getInputStream();
+            long total = r.contentLength;
+            CRC32 crc = expectedCrc32 == null ? null : new CRC32();
+            FileOutputStream out = new FileOutputStream(tmp);
             try {
-                FileOutputStream out = new FileOutputStream(tmp);
-                try {
-                    byte[] buf = new byte[16384];
-                    long got = 0;
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
-                        if (crc != null) crc.update(buf, 0, n);
-                        got += n;
-                        if (cb != null) cb.onProgress(got, total);
-                    }
-                } finally {
-                    out.close();
+                byte[] buf = new byte[16384];
+                long got = 0;
+                int n;
+                while ((n = r.body.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (crc != null) crc.update(buf, 0, n);
+                    got += n;
+                    if (cb != null) cb.onProgress(got, total);
                 }
             } finally {
-                in.close();
+                out.close();
             }
 
             long got = tmp.length();
@@ -144,7 +98,7 @@ public class Net {
                 throw new IOException("大小不符（" + got + " ≠ " + expectedSize + " 字节）");
             }
             if (crc != null) {
-                String have = String.format("%08x", crc.getValue());
+                String have = String.format(Locale.US, "%08x", crc.getValue());
                 if (!have.equalsIgnoreCase(expectedCrc32)) {
                     tmp.delete();
                     throw new IOException("crc32 不符（" + have + " ≠ " + expectedCrc32 + "）");
@@ -159,7 +113,7 @@ public class Net {
             tmp.delete();   // 出错不留半截文件
             throw e;
         } finally {
-            conn.disconnect();
+            r.close();
         }
     }
 
@@ -172,56 +126,252 @@ public class Net {
         }
     }
 
-    /** 建连（= 握手）串行，之后读数据互不干扰。 */
-    private static HttpURLConnection connect(HttpURLConnection conn) throws IOException {
-        synchronized (TLS_LOCK) {
-            conn.connect();
-        }
-        return conn;
-    }
+    // ---------------------------------------------------------------- HTTP/1.1 + Redirects
 
-    private static HttpURLConnection open(String url, int readTimeoutMs) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setConnectTimeout(CONNECT_TIMEOUT);
-        conn.setReadTimeout(readTimeoutMs);
-        conn.setRequestProperty("User-Agent", "GameBox/0.3");
-        conn.setInstanceFollowRedirects(true);
-        if (conn instanceof HttpsURLConnection) {
-            HttpsURLConnection https = (HttpsURLConnection) conn;
-            https.setSSLSocketFactory(tls12());
-        }
-        return conn;
-    }
-
-    private static synchronized SSLSocketFactory tls12() {
-        if (tls12 == null) {
-            try {
-                SSLContext ctx = SSLContext.getInstance("TLSv1.2");
-                ctx.init(null, null, null);
-                tls12 = new Tls12Factory(ctx.getSocketFactory());
-            } catch (Exception e) {
-                android.util.Log.w("gamebox", "TLS1.2 不可用: " + e);
+    private static Response openHttp(String method, String url, int readTimeoutMs) throws IOException {
+        String cur = url;
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            Response r = openOnce(method, cur, readTimeoutMs);
+            if (r.code == 301 || r.code == 302 || r.code == 303 || r.code == 307 || r.code == 308) {
+                String loc = r.location;
+                r.close();
+                if (loc == null || loc.isEmpty()) throw new IOException("HTTP " + r.code + " 缺少 Location");
+                cur = new URL(new URL(cur), loc).toString();
+                continue;
             }
+            return r;
         }
-        return tls12;
+        throw new IOException("重定向次数过多（" + host(cur) + "）");
     }
 
-    private static class Tls12Factory extends SSLSocketFactory {
-        private final SSLSocketFactory inner;
-        Tls12Factory(SSLSocketFactory inner) { this.inner = inner; }
+    private static Response openOnce(String method, String url, int readTimeoutMs) throws IOException {
+        URL u = new URL(url);
+        String scheme = u.getProtocol().toLowerCase(Locale.US);
+        boolean isHttps;
+        if ("https".equals(scheme)) isHttps = true;
+        else if ("http".equals(scheme)) isHttps = false;
+        else throw new IOException("不支持的协议：" + scheme);
 
-        private Socket fix(Socket s) {
-            if (s instanceof SSLSocket) {
-                ((SSLSocket) s).setEnabledProtocols(new String[]{"TLSv1.2", "TLSv1.1", "TLSv1"});
+        String host = u.getHost();
+        int port = u.getPort();
+        if (port <= 0) port = u.getDefaultPort();
+        String path = u.getFile();
+        if (path == null || path.isEmpty()) path = "/";
+        String hostHeader = (u.getPort() > 0 && u.getPort() != u.getDefaultPort())
+                ? host + ":" + port
+                : host;
+
+        Socket sock = new Socket();
+        Closeable connResource = sock;
+        try {
+            sock.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT);
+            sock.setSoTimeout(readTimeoutMs);
+
+            InputStream rawIn;
+            TlsSocket tls = null;
+            OutputStream plainOut = null;
+            if (isHttps) {
+                tls = new TlsSocket(sock, host);
+                connResource = tls;
+                rawIn = new TlsInputStream(tls);
+            } else {
+                plainOut = sock.getOutputStream();
+                rawIn = sock.getInputStream();
             }
-            return s;
+
+            byte[] req = (method + " " + path + " HTTP/1.1\r\n"
+                    + "Host: " + hostHeader + "\r\n"
+                    + "User-Agent: GameBox/0.3\r\n"
+                    + "Accept: */*\r\n"
+                    + "Accept-Encoding: identity\r\n"
+                    + "Connection: close\r\n\r\n").getBytes("ISO-8859-1");
+
+            if (tls != null) {
+                tls.write(req, 0, req.length);
+            } else {
+                plainOut.write(req);
+                plainOut.flush();
+            }
+
+            BufferedInputStream bis = new BufferedInputStream(rawIn, 16384);
+            String statusLine = readLine(bis);
+            if (statusLine == null) throw new EOFException("空响应（" + host + "）");
+            int code = parseStatusCode(statusLine);
+
+            String location = null;
+            long contentLength = -1;
+            boolean chunked = false;
+            String line;
+            while ((line = readLine(bis)) != null && line.length() > 0) {
+                int colon = line.indexOf(':');
+                if (colon <= 0) continue;
+                String k = line.substring(0, colon).trim().toLowerCase(Locale.US);
+                String v = line.substring(colon + 1).trim();
+                if ("location".equals(k)) location = v;
+                else if ("content-length".equals(k)) {
+                    try { contentLength = Long.parseLong(v); } catch (NumberFormatException ignored) { }
+                } else if ("transfer-encoding".equals(k)) {
+                    if (v.toLowerCase(Locale.US).contains("chunked")) chunked = true;
+                }
+            }
+
+            InputStream body;
+            if (chunked) body = new ChunkedInputStream(bis);
+            else if (contentLength >= 0) body = new FixedInputStream(bis, contentLength);
+            else body = bis;
+
+            return new Response(code, url, location, chunked ? -1 : contentLength, body, connResource);
+        } catch (IOException e) {
+            closeQuietly(connResource);
+            throw e;
+        } catch (RuntimeException e) {
+            closeQuietly(connResource);
+            throw e;
         }
-        @Override public String[] getDefaultCipherSuites() { return inner.getDefaultCipherSuites(); }
-        @Override public String[] getSupportedCipherSuites() { return inner.getSupportedCipherSuites(); }
-        @Override public Socket createSocket(Socket s, String h, int p, boolean a) throws IOException { return fix(inner.createSocket(s, h, p, a)); }
-        @Override public Socket createSocket(String h, int p) throws IOException { return fix(inner.createSocket(h, p)); }
-        @Override public Socket createSocket(String h, int p, InetAddress l, int lp) throws IOException { return fix(inner.createSocket(h, p, l, lp)); }
-        @Override public Socket createSocket(InetAddress h, int p) throws IOException { return fix(inner.createSocket(h, p)); }
-        @Override public Socket createSocket(InetAddress h, int p, InetAddress l, int lp) throws IOException { return fix(inner.createSocket(h, p, l, lp)); }
+    }
+
+    private static int parseStatusCode(String statusLine) throws IOException {
+        int sp1 = statusLine.indexOf(' ');
+        if (sp1 < 0) throw new IOException("非法 HTTP 响应行：" + statusLine);
+        int i = sp1 + 1;
+        while (i < statusLine.length() && statusLine.charAt(i) == ' ') i++;
+        int sp2 = statusLine.indexOf(' ', i);
+        String num = sp2 > i ? statusLine.substring(i, sp2) : statusLine.substring(i);
+        try {
+            return Integer.parseInt(num);
+        } catch (NumberFormatException e) {
+            throw new IOException("非法 HTTP 状态码：" + statusLine);
+        }
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream(128);
+        int b;
+        boolean any = false;
+        while ((b = in.read()) != -1) {
+            any = true;
+            if (b == '\n') break;
+            if (buf.size() >= 16384) throw new IOException("HTTP 响应头过长");
+            buf.write(b);
+        }
+        if (!any) return null;
+        byte[] arr = buf.toByteArray();
+        int len = arr.length;
+        if (len > 0 && arr[len - 1] == '\r') len--;
+        return new String(arr, 0, len, "ISO-8859-1");
+    }
+
+    private static void closeQuietly(Closeable c) {
+        if (c != null) try { c.close(); } catch (Exception ignored) { }
+    }
+
+    private static final class Response implements Closeable {
+        final int code;
+        final String finalUrl;
+        final String location;
+        final long contentLength;
+        final InputStream body;
+        final Closeable conn;
+
+        Response(int code, String finalUrl, String location, long contentLength,
+                 InputStream body, Closeable conn) {
+            this.code = code;
+            this.finalUrl = finalUrl;
+            this.location = location;
+            this.contentLength = contentLength;
+            this.body = body;
+            this.conn = conn;
+        }
+
+        @Override public void close() {
+            closeQuietly(conn);
+        }
+    }
+
+    private static final class TlsInputStream extends InputStream {
+        private final TlsSocket tls;
+        private final byte[] single = new byte[1];
+
+        TlsInputStream(TlsSocket tls) { this.tls = tls; }
+
+        @Override public int read() throws IOException {
+            int n = read(single, 0, 1);
+            return n < 0 ? -1 : (single[0] & 0xFF);
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            return tls.read(b, off, len);
+        }
+    }
+
+    private static final class FixedInputStream extends InputStream {
+        private final InputStream in;
+        private long remaining;
+        private final byte[] single = new byte[1];
+
+        FixedInputStream(InputStream in, long length) {
+            this.in = in;
+            this.remaining = length;
+        }
+
+        @Override public int read() throws IOException {
+            int n = read(single, 0, 1);
+            return n < 0 ? -1 : (single[0] & 0xFF);
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (remaining <= 0) return -1;
+            int toRead = (int) Math.min(len, remaining);
+            int n = in.read(b, off, toRead);
+            if (n < 0) throw new EOFException("响应提前结束（还缺 " + remaining + " 字节）");
+            remaining -= n;
+            return n;
+        }
+    }
+
+    private static final class ChunkedInputStream extends InputStream {
+        private final InputStream in;
+        private long chunkRemaining = 0;
+        private boolean firstChunk = true;
+        private boolean eof = false;
+        private final byte[] single = new byte[1];
+
+        ChunkedInputStream(InputStream in) { this.in = in; }
+
+        @Override public int read() throws IOException {
+            int n = read(single, 0, 1);
+            return n < 0 ? -1 : (single[0] & 0xFF);
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (eof || len <= 0) return -1;
+            if (chunkRemaining == 0) {
+                if (!firstChunk) {
+                    String crlf = readLine(in);
+                    if (crlf == null) throw new EOFException("chunked 响应提前结束");
+                }
+                firstChunk = false;
+                String sizeLine = readLine(in);
+                if (sizeLine == null) throw new EOFException("chunked 响应提前结束");
+                int semi = sizeLine.indexOf(';');
+                if (semi >= 0) sizeLine = sizeLine.substring(0, semi);
+                try {
+                    chunkRemaining = Long.parseLong(sizeLine.trim(), 16);
+                } catch (NumberFormatException e) {
+                    throw new IOException("非法 chunk 长度：" + sizeLine);
+                }
+                if (chunkRemaining == 0) {
+                    String trailer;
+                    while ((trailer = readLine(in)) != null && trailer.length() > 0) { }
+                    eof = true;
+                    return -1;
+                }
+            }
+            int toRead = (int) Math.min(len, chunkRemaining);
+            int n = in.read(b, off, toRead);
+            if (n < 0) throw new EOFException("chunked 响应提前结束");
+            chunkRemaining -= n;
+            return n;
+        }
     }
 }

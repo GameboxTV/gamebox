@@ -21,6 +21,12 @@ if [ jni/arcade_bridge.c -nt "$BRIDGE" ] || [ jni/build-so.sh -nt "$BRIDGE" ]; t
     ./jni/build-so.sh
 fi
 
+TLS_SO=jniLibs/armeabi-v7a/libtls.so
+if [ ! -f "$TLS_SO" ] || [ jni/tls_jni.c -nt "$TLS_SO" ] || [ jni/tls_mbedtls_config.h -nt "$TLS_SO" ] || [ jni/threading_alt.h -nt "$TLS_SO" ] || [ jni/build-tls.sh -nt "$TLS_SO" ]; then
+    echo "--- rebuilding libtls.so"
+    ./jni/build-tls.sh
+fi
+
 # 1. package manifest+resources（res/ 里的图标和 TV banner 先编译成 .flat 再 link）
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip" >/dev/null
 # -0 apk：assets 里那个 Flash 运行时本来就是 zip，别再压一遍（省安装时的解压时间/空间）
