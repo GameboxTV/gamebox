@@ -8,16 +8,13 @@ import java.nio.charset.StandardCharsets;
 /**
  * 手写的 JSON 扫描器：只为读 feed 存在。
  *
- * ---- 为什么不用 android.util.JsonReader ----
- * 实测（EC6108V9C，Cortex-A7）：4.4 MB 的 feed，JsonReader 走一遍 token 要 **2.5 秒**，
- * 其中 0 毫秒花在"建对象"上 —— 全是它自己的开销：经 InputStreamReader 逐字符解码 UTF-8，
- * 而且每个字段名都 `new String`（9892 条 × 6 个字段名 ≈ 6 万次小分配）。
- * 换成"整块读进 byte[] + 按字节扫"之后，同样的活是百毫秒级：字段名直接和已知键比字节，
- * 只有真要保留的值才分配 String（走 `new String(bytes, UTF-8)` 的原生快路径）。
+ * <p>---- 为什么不用 android.util.JsonReader ---- 实测（EC6108V9C，Cortex-A7）：4.4 MB 的 feed，JsonReader 走一遍
+ * token 要 **2.5 秒**， 其中 0 毫秒花在"建对象"上 —— 全是它自己的开销：经 InputStreamReader 逐字符解码 UTF-8， 而且每个字段名都 `new
+ * String`（9892 条 × 6 个字段名 ≈ 6 万次小分配）。 换成"整块读进 byte[] + 按字节扫"之后，同样的活是百毫秒级：字段名直接和已知键比字节， 只有真要保留的值才分配
+ * String（走 `new String(bytes, UTF-8)` 的原生快路径）。
  *
- * ---- 边界 ----
- * 只认标准 JSON（RFC 8259）：对象/数组/字符串/数字/true/false/null，转义按规范处理。
- * 不校验重复键、不保证深拷贝语义 —— feed 是我们自己生成的，够用。
+ * <p>---- 边界 ---- 只认标准 JSON（RFC 8259）：对象/数组/字符串/数字/true/false/null，转义按规范处理。 不校验重复键、不保证深拷贝语义 —— feed
+ * 是我们自己生成的，够用。
  */
 final class Json {
     private final byte[] b;
@@ -39,8 +36,9 @@ final class Json {
         return new Json(out.toByteArray());
     }
 
-    int size() { return n; }
-
+    int size() {
+        return n;
+    }
 
     // ---------------------------------------------------------------- 结构
 
@@ -48,7 +46,10 @@ final class Json {
     byte peek() {
         while (i < n) {
             byte c = b[i];
-            if (c == ' ' || c == '\n' || c == '\r' || c == '\t') { i++; continue; }
+            if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+                i++;
+                continue;
+            }
             return c;
         }
         return 0;
@@ -61,7 +62,10 @@ final class Json {
 
     /** peek() == close 时吃掉并返回 true（用于 "还有下一项吗"）。 */
     boolean closed(char close) {
-        if (peek() == close) { i++; return true; }
+        if (peek() == close) {
+            i++;
+            return true;
+        }
         return false;
     }
 
@@ -72,10 +76,7 @@ final class Json {
 
     // ---------------------------------------------------------------- 键
 
-    /**
-     * 读一个键（含冒号），和候选逐个比对，返回命中的下标；没命中返回 -1。
-     * 不分配字符串：键按字节比 ASCII 名字。
-     */
+    /** 读一个键（含冒号），和候选逐个比对，返回命中的下标；没命中返回 -1。 不分配字符串：键按字节比 ASCII 名字。 */
     int keyOf(String[] names) throws IOException {
         peek();
         if (b[i] != '"') throw err("期望键");
@@ -84,7 +85,11 @@ final class Json {
         boolean esc = false;
         while (i < n) {
             byte c = b[i];
-            if (c == '\\') { esc = true; i += 2; continue; }
+            if (c == '\\') {
+                esc = true;
+                i += 2;
+                continue;
+            }
             if (c == '"') break;
             i++;
         }
@@ -132,7 +137,11 @@ final class Json {
         boolean esc = false;
         while (i < n) {
             byte c = b[i];
-            if (c == '\\') { esc = true; i += 2; continue; }
+            if (c == '\\') {
+                esc = true;
+                i += 2;
+                continue;
+            }
             if (c == '"') break;
             i++;
         }
@@ -149,31 +158,53 @@ final class Json {
         int end = start + len;
         int p = start;
         while (p < end) {
-            if (b[p] != '\\') { p++; continue; }
-            if (p > runStart) sb.append(new String(b, runStart, p - runStart, StandardCharsets.UTF_8));
-            p++;                                  // 跳过反斜杠
+            if (b[p] != '\\') {
+                p++;
+                continue;
+            }
+            if (p > runStart)
+                sb.append(new String(b, runStart, p - runStart, StandardCharsets.UTF_8));
+            p++; // 跳过反斜杠
             if (p >= end) throw err("转义不完整");
             byte c = b[p++];
             switch (c) {
-                case '"':  sb.append('"'); break;
-                case '\\': sb.append('\\'); break;
-                case '/':  sb.append('/'); break;
-                case 'b':  sb.append('\b'); break;
-                case 'f':  sb.append('\f'); break;
-                case 'n':  sb.append('\n'); break;
-                case 'r':  sb.append('\r'); break;
-                case 't':  sb.append('\t'); break;
+                case '"':
+                    sb.append('"');
+                    break;
+                case '\\':
+                    sb.append('\\');
+                    break;
+                case '/':
+                    sb.append('/');
+                    break;
+                case 'b':
+                    sb.append('\b');
+                    break;
+                case 'f':
+                    sb.append('\f');
+                    break;
+                case 'n':
+                    sb.append('\n');
+                    break;
+                case 'r':
+                    sb.append('\r');
+                    break;
+                case 't':
+                    sb.append('\t');
+                    break;
                 case 'u':
                     if (p + 4 > end) throw err("\\u 不完整");
                     int v = 0;
                     for (int k = 0; k < 4; k++) v = v * 16 + hex(b[p++]);
                     sb.append((char) v);
                     break;
-                default: throw err("未知转义 \\" + (char) c);
+                default:
+                    throw err("未知转义 \\" + (char) c);
             }
             runStart = p;
         }
-        if (end > runStart) sb.append(new String(b, runStart, end - runStart, StandardCharsets.UTF_8));
+        if (end > runStart)
+            sb.append(new String(b, runStart, end - runStart, StandardCharsets.UTF_8));
         return sb.toString();
     }
 
@@ -188,7 +219,10 @@ final class Json {
     long number() throws IOException {
         peek();
         boolean neg = false;
-        if (b[i] == '-') { neg = true; i++; }
+        if (b[i] == '-') {
+            neg = true;
+            i++;
+        }
         long v = 0;
         boolean any = false, frac = false;
         while (i < n) {
@@ -198,7 +232,7 @@ final class Json {
                 any = true;
                 i++;
             } else if (c == '.' || c == 'e' || c == 'E' || c == '+' || c == '-') {
-                frac = true;      // 小数/指数：只吃字符，不当真
+                frac = true; // 小数/指数：只吃字符，不当真
                 i++;
             } else break;
         }
@@ -208,7 +242,10 @@ final class Json {
 
     void skip() throws IOException {
         byte c = peek();
-        if (c == '"') { string(); return; }
+        if (c == '"') {
+            string();
+            return;
+        }
         if (c == '{' || c == '[') {
             int depth = 0;
             while (i < n) {
@@ -217,21 +254,31 @@ final class Json {
                     i++;
                     while (i < n) {
                         byte e = b[i];
-                        if (e == '\\') { i += 2; continue; }
+                        if (e == '\\') {
+                            i += 2;
+                            continue;
+                        }
                         i++;
                         if (e == '"') break;
                     }
                     continue;
                 }
                 if (d == '{' || d == '[') depth++;
-                else if (d == '}' || d == ']') { depth--; if (depth == 0) { i++; return; } }
+                else if (d == '}' || d == ']') {
+                    depth--;
+                    if (depth == 0) {
+                        i++;
+                        return;
+                    }
+                }
                 i++;
             }
             throw err("对象没闭合");
         }
         while (i < n) {
             byte d = b[i];
-            if (d == ',' || d == '}' || d == ']' || d == ' ' || d == '\n' || d == '\r' || d == '\t') return;
+            if (d == ',' || d == '}' || d == ']' || d == ' ' || d == '\n' || d == '\r' || d == '\t')
+                return;
             i++;
         }
     }

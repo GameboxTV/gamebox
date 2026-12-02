@@ -1,7 +1,5 @@
 package org.local.gamebox;
 
-import org.local.gamebox.ui.Icons;
-
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -10,13 +8,14 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.feed.Feed;
+import org.local.gamebox.provider.ProviderRegistry;
 import org.local.gamebox.scrape.GameEntry;
 import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
 import org.local.gamebox.ui.HintBar;
+import org.local.gamebox.ui.Icons;
 import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
@@ -40,9 +39,9 @@ public class HallActivity extends BaseActivity {
     private boolean initialFocusDone = false;
     private Handler ui;
     private volatile long scanGen = 0;
+
     /** 后台预热其余平台只做一次（onCreate + onResume 都会走 loadGames）。 */
     private static boolean prefetched = false;
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,38 +53,72 @@ public class HallActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
 
-        root.addView(TopBar.build(this, theme, "游戏盒  GAME BOX"), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(
+                TopBar.build(this, theme, "游戏盒  GAME BOX"), new LinearLayout.LayoutParams(-1, -2));
 
         tabsBar = new LinearLayout(this);
         tabsBar.setOrientation(LinearLayout.HORIZONTAL);
         tabsBar.setPadding(Ui.dp(24), Ui.dp(6), Ui.dp(24), Ui.dp(10));
         for (int i = 0; i < PLATFORMS.length; i++) {
             final int idx = i;
-            makeTab(PLATFORMS[i].label + " " + PLATFORMS[i].id, new Runnable() {
-                @Override public void run() { setPlatform(idx); posterGrid.focusFirst(); }
-            });
+            makeTab(
+                    PLATFORMS[i].label + " " + PLATFORMS[i].id,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            setPlatform(idx);
+                            posterGrid.focusFirst();
+                        }
+                    });
         }
-        makeTab(Icons.SEARCH + "  搜索", new Runnable() {
-            @Override public void run() { startActivity(new Intent(HallActivity.this, SearchActivity.class)); }
-        });
-        makeTab(Icons.DOWNLOAD + "  下载", new Runnable() {
-            @Override public void run() { openDownloads(); }
-        });
-        makeTab(Icons.SETTINGS + "  设置", new Runnable() {
-            @Override public void run() { startActivity(new Intent(HallActivity.this, SettingsActivity.class)); }
-        });
+        makeTab(
+                Icons.SEARCH + "  搜索",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        startActivity(new Intent(HallActivity.this, SearchActivity.class));
+                    }
+                });
+        makeTab(
+                Icons.DOWNLOAD + "  下载",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        openDownloads();
+                    }
+                });
+        makeTab(
+                Icons.SETTINGS + "  设置",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        startActivity(new Intent(HallActivity.this, SettingsActivity.class));
+                    }
+                });
         root.addView(tabsBar);
 
         posterGrid = new org.local.gamebox.ui.PosterGrid(this, theme, games);
-        posterGrid.setOnPick(new org.local.gamebox.ui.PosterGrid.OnPick() {
-            @Override public void onPick(int pos) { launch(pos); }
-        });
-        posterGrid.setOnMove(new org.local.gamebox.ui.PosterGrid.OnMove() {
-            @Override public void onMove(int pos) { showDetail(pos); }
-        });
-        posterGrid.setUpFromTop(new org.local.gamebox.ui.PosterGrid.UpFromTop() {
-            @Override public void onUp() { focusTab(tabFocus); }
-        });
+        posterGrid.setOnPick(
+                new org.local.gamebox.ui.PosterGrid.OnPick() {
+                    @Override
+                    public void onPick(int pos) {
+                        launch(pos);
+                    }
+                });
+        posterGrid.setOnMove(
+                new org.local.gamebox.ui.PosterGrid.OnMove() {
+                    @Override
+                    public void onMove(int pos) {
+                        showDetail(pos);
+                    }
+                });
+        posterGrid.setUpFromTop(
+                new org.local.gamebox.ui.PosterGrid.UpFromTop() {
+                    @Override
+                    public void onUp() {
+                        focusTab(tabFocus);
+                    }
+                });
         root.addView(posterGrid, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout strip = new LinearLayout(this);
@@ -104,38 +137,54 @@ public class HallActivity extends BaseActivity {
         strip.addView(detailSub);
         root.addView(strip);
 
-        root.addView(HintBar.build(this, new String[][]{
-                {"A", "开始游戏"}, {"Y", "操作菜单"}, {"X", "下载"}, {"B", "退出"},
-        }));
+        root.addView(
+                HintBar.build(
+                        this,
+                        new String[][] {
+                            {"A", "开始游戏"}, {"Y", "操作菜单"}, {"X", "下载"}, {"B", "退出"},
+                        }));
 
         setContentView(root);
         refreshTabs();
         loadGames();
         // TV convention: land on the poster wall; UP reaches the tab row
-        ui.post(new Runnable() { @Override public void run() { posterGrid.focusFirst(); } });
+        ui.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        posterGrid.focusFirst();
+                    }
+                });
         checkNet();
     }
 
     private void checkNet() {
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    if (org.local.gamebox.feed.Source.sync()) {
-                        ui.post(new Runnable() {
-                            @Override public void run() { loadGames(); }
-                        });
-                    }
-                } catch (Exception e) {
-                    android.util.Log.w("gamebox", "目录同步失败：" + e);
-                }
-                try {
-                    ProviderRegistry.rom().probe();
-                    TopBar.setNetState(HallActivity.this, TopBar.NET_OK);
-                } catch (Exception e) {
-                    TopBar.setNetState(HallActivity.this, TopBar.NET_BAD);
-                }
-            }
-        }).start();
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    if (org.local.gamebox.feed.Source.sync()) {
+                                        ui.post(
+                                                new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        loadGames();
+                                                    }
+                                                });
+                                    }
+                                } catch (Exception e) {
+                                    android.util.Log.w("gamebox", "目录同步失败：" + e);
+                                }
+                                try {
+                                    ProviderRegistry.rom().probe();
+                                    TopBar.setNetState(HallActivity.this, TopBar.NET_OK);
+                                } catch (Exception e) {
+                                    TopBar.setNetState(HallActivity.this, TopBar.NET_BAD);
+                                }
+                            }
+                        })
+                .start();
     }
 
     private void makeTab(String label, final Runnable action) {
@@ -149,15 +198,21 @@ public class HallActivity extends BaseActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(0, 0, Ui.dp(10), 0);
         tabsBar.addView(t, lp);
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { action.run(); }
-        });
-        t.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                if (has) tabFocus = myIndex;
-                refreshTabs();
-            }
-        });
+        t.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        action.run();
+                    }
+                });
+        t.setOnFocusChangeListener(
+                new View.OnFocusChangeListener() {
+                    @Override
+                    public void onFocusChange(View v, boolean has) {
+                        if (has) tabFocus = myIndex;
+                        refreshTabs();
+                    }
+                });
         tabs.add(t);
     }
 
@@ -189,66 +244,96 @@ public class HallActivity extends BaseActivity {
         loadGames(true);
     }
 
-    private void loadGames() { loadGames(false); }
+    private void loadGames() {
+        loadGames(false);
+    }
 
     private void loadGames(final boolean focusGridAfterLoad) {
         final long gen = ++scanGen;
         detailName.setText("扫描中…");
         detailSub.setText("");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final List<GameEntry> found = Library.scan(PLATFORMS[platform]);
-                ui.post(new Runnable() {
-                    @Override public void run() {
-                        if (gen != scanGen) return;
-                        games.clear();
-                        games.addAll(found);
-                        posterGrid.notifyChanged();
-                        View cur = getCurrentFocus();
-                        if (!games.isEmpty()) {
-                            showDetail(0);
-                            if (focusGridAfterLoad || !initialFocusDone || cur == null
-                                    || cur == getWindow().getDecorView() || cur == posterGrid) {
-                                initialFocusDone = true;
-                                posterGrid.focusFirst();
-                            } else {
-                                posterGrid.syncSelection();
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                final List<GameEntry> found = Library.scan(PLATFORMS[platform]);
+                                ui.post(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (gen != scanGen) return;
+                                                games.clear();
+                                                games.addAll(found);
+                                                posterGrid.notifyChanged();
+                                                View cur = getCurrentFocus();
+                                                if (!games.isEmpty()) {
+                                                    showDetail(0);
+                                                    if (focusGridAfterLoad
+                                                            || !initialFocusDone
+                                                            || cur == null
+                                                            || cur == getWindow().getDecorView()
+                                                            || cur == posterGrid) {
+                                                        initialFocusDone = true;
+                                                        posterGrid.focusFirst();
+                                                    } else {
+                                                        posterGrid.syncSelection();
+                                                    }
+                                                } else {
+                                                    detailName.setText("这个平台还没有游戏");
+                                                    detailSub.setText(
+                                                            "按 X 去下载，或把 zip 放进 "
+                                                                    + Library.romDir(
+                                                                                    PLATFORMS[
+                                                                                            platform])
+                                                                            .getPath());
+                                                    if (focusGridAfterLoad
+                                                            || cur == null
+                                                            || cur == posterGrid) {
+                                                        focusTab(platform);
+                                                    }
+                                                }
+                                            }
+                                        });
+                                // 其余平台在后台挨个解析好：切 tab 时零等待。
+                                // 一个线程、低优先级：并发解析会互相抢 GC（实测每份从 0.4 s 涨到 2 s）。
+                                // 整个进程只做一次（onCreate 和 onResume 都会走到这里）。
+                                if (!prefetched && org.local.gamebox.feed.Source.hasCache()) {
+                                    prefetched = true;
+                                    new Thread(
+                                                    new Runnable() {
+                                                        @Override
+                                                        public void run() {
+                                                            android.os.Process.setThreadPriority(
+                                                                    android.os.Process
+                                                                            .THREAD_PRIORITY_BACKGROUND);
+                                                            // 只预热名字表（每份 250 ms 上下）：大厅、本地搜索要的是显示名，
+                                                            // 条目（url/crc/封面）留给下载页，打开时再读。
+                                                            for (Platform p : PLATFORMS) {
+                                                                if (p != PLATFORMS[platform])
+                                                                    Feed.i18n(p);
+                                                            }
+                                                        }
+                                                    })
+                                            .start();
+                                }
+                                Library.scrapeAsync(
+                                        found,
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                ui.post(
+                                                        new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                if (gen == scanGen)
+                                                                    posterGrid.notifyChanged();
+                                                            }
+                                                        });
+                                            }
+                                        });
                             }
-                        } else {
-                            detailName.setText("这个平台还没有游戏");
-                            detailSub.setText("按 X 去下载，或把 zip 放进 " + Library.romDir(PLATFORMS[platform]).getPath());
-                            if (focusGridAfterLoad || cur == null || cur == posterGrid) {
-                                focusTab(platform);
-                            }
-                        }
-                    }
-                });
-                // 其余平台在后台挨个解析好：切 tab 时零等待。
-                // 一个线程、低优先级：并发解析会互相抢 GC（实测每份从 0.4 s 涨到 2 s）。
-                // 整个进程只做一次（onCreate 和 onResume 都会走到这里）。
-                if (!prefetched && org.local.gamebox.feed.Source.hasCache()) {
-                    prefetched = true;
-                    new Thread(new Runnable() {
-                        @Override public void run() {
-                            android.os.Process.setThreadPriority(
-                                    android.os.Process.THREAD_PRIORITY_BACKGROUND);
-                            // 只预热名字表（每份 250 ms 上下）：大厅、本地搜索要的是显示名，
-                            // 条目（url/crc/封面）留给下载页，打开时再读。
-                            for (Platform p : PLATFORMS) {
-                                if (p != PLATFORMS[platform]) Feed.i18n(p);
-                            }
-                        }
-                    }).start();
-                }
-                Library.scrapeAsync(found, new Runnable() {
-                    @Override public void run() {
-                        ui.post(new Runnable() {
-                            @Override public void run() { if (gen == scanGen) posterGrid.notifyChanged(); }
-                        });
-                    }
-                });
-            }
-        }).start();
+                        })
+                .start();
     }
 
     private void showDetail(int pos) {
@@ -256,7 +341,11 @@ public class HallActivity extends BaseActivity {
         GameEntry g = games.get(pos);
         detailName.setText(g.displayName());
         StringBuilder sb = new StringBuilder(g.romBase);
-        sb.append("   ·   ").append(PLATFORMS[platform]).append("   ·   ").append(g.size / 1024).append(" KB");
+        sb.append("   ·   ")
+                .append(PLATFORMS[platform])
+                .append("   ·   ")
+                .append(g.size / 1024)
+                .append(" KB");
         if (g.lastPlayed > 0) sb.append("   ·   上次游玩 ").append(ago(g.lastPlayed));
         detailSub.setText(sb.toString());
     }
@@ -297,57 +386,87 @@ public class HallActivity extends BaseActivity {
         final int pos = posterGrid.getSelectedItemPosition();
         if (pos < 0 || pos >= games.size()) return;
         final GameEntry g = games.get(pos);
-        ActionMenu.show(this, g.displayName(), new ActionMenu.Item[]{
-                new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
-                new ActionMenu.Item(Icons.INFO, "查看详情"),
-                new ActionMenu.Item(Icons.EDIT, "重命名"),
-                new ActionMenu.Item(Icons.REFRESH, "刷新封面"),
-                new ActionMenu.Item(Icons.DELETE, "删除游戏").danger(),
-        }, new ActionMenu.OnPick() {
-            @Override public void onPick(int i) {
-                switch (i) {
-                    case 0: launch(pos); break;
-                    case 1: Library.openDetail(HallActivity.this, g); break;
-                    case 2: rename(g); break;
-                    case 3: refreshCover(g); break;
-                    case 4: delete(g); break;
-                }
-            }
-        });
+        ActionMenu.show(
+                this,
+                g.displayName(),
+                new ActionMenu.Item[] {
+                    new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
+                    new ActionMenu.Item(Icons.INFO, "查看详情"),
+                    new ActionMenu.Item(Icons.EDIT, "重命名"),
+                    new ActionMenu.Item(Icons.REFRESH, "刷新封面"),
+                    new ActionMenu.Item(Icons.DELETE, "删除游戏").danger(),
+                },
+                new ActionMenu.OnPick() {
+                    @Override
+                    public void onPick(int i) {
+                        switch (i) {
+                            case 0:
+                                launch(pos);
+                                break;
+                            case 1:
+                                Library.openDetail(HallActivity.this, g);
+                                break;
+                            case 2:
+                                rename(g);
+                                break;
+                            case 3:
+                                refreshCover(g);
+                                break;
+                            case 4:
+                                delete(g);
+                                break;
+                        }
+                    }
+                });
     }
 
     private void rename(final GameEntry g) {
-        ActionMenu.input(this, "重命名", g.displayName(), new ActionMenu.OnText() {
-            @Override public void onText(String text) {
-                Library.rename(g, text);
-                posterGrid.notifyChanged();
-                showDetail(posterGrid.getSelectedItemPosition());
-                if (g.customName.length() > 0) Notify.success("已重命名为 " + g.customName);
-            }
-        });
+        ActionMenu.input(
+                this,
+                "重命名",
+                g.displayName(),
+                new ActionMenu.OnText() {
+                    @Override
+                    public void onText(String text) {
+                        Library.rename(g, text);
+                        posterGrid.notifyChanged();
+                        showDetail(posterGrid.getSelectedItemPosition());
+                        if (g.customName.length() > 0) Notify.success("已重命名为 " + g.customName);
+                    }
+                });
     }
 
     /** 刷封面：三种结局由 coverState 区分，提示语留在界面层。 */
     private void refreshCover(final GameEntry g) {
-        Library.refreshCover(g, new Runnable() { @Override public void run() {
-            posterGrid.notifyChanged();
-            if ("ok".equals(g.coverState)) Notify.success("封面已更新");
-            else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
-            else Notify.error("封面获取失败，请稍后重试");
-        }});
+        Library.refreshCover(
+                g,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        posterGrid.notifyChanged();
+                        if ("ok".equals(g.coverState)) Notify.success("封面已更新");
+                        else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
+                        else Notify.error("封面获取失败，请稍后重试");
+                    }
+                });
     }
 
     private void delete(final GameEntry g) {
-        ActionMenu.confirm(this, "删除 " + g.displayName() + "？此操作不可恢复", "删除游戏", new Runnable() {
-            @Override public void run() {
-                if (Library.delete(g)) {
-                    Notify.success("已删除 " + g.displayName());
-                    loadGames();
-                } else {
-                    Notify.error("删除失败");
-                }
-            }
-        });
+        ActionMenu.confirm(
+                this,
+                "删除 " + g.displayName() + "？此操作不可恢复",
+                "删除游戏",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (Library.delete(g)) {
+                            Notify.success("已删除 " + g.displayName());
+                            loadGames();
+                        } else {
+                            Notify.error("删除失败");
+                        }
+                    }
+                });
     }
 
     @Override
@@ -356,20 +475,52 @@ public class HallActivity extends BaseActivity {
         if (ev.getAction() == KeyEvent.ACTION_DOWN) {
             initialFocusDone = true;
             int code = ev.getKeyCode();
-            if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) { showGameMenu(); return true; }
-            if (code == KeyEvent.KEYCODE_BUTTON_X) { openDownloads(); return true; }
-            if (code == KeyEvent.KEYCODE_BUTTON_B) { finish(); return true; }
-            if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) {
-                View f = getCurrentFocus();
-                if (f == posterGrid || posterGrid.hasFocus()) { launch(posterGrid.getSelectedItemPosition()); return true; }
-                if (f != null) { f.performClick(); return true; }
+            if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) {
+                showGameMenu();
+                return true;
             }
-            if (code == KeyEvent.KEYCODE_BUTTON_L1) { setPlatform((platform + PLATFORMS.length - 1) % PLATFORMS.length); return true; }
-            if (code == KeyEvent.KEYCODE_BUTTON_R1) { setPlatform((platform + 1) % PLATFORMS.length); return true; }
+            if (code == KeyEvent.KEYCODE_BUTTON_X) {
+                openDownloads();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_B) {
+                finish();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_A
+                    || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_DPAD_CENTER) {
+                View f = getCurrentFocus();
+                if (f == posterGrid || posterGrid.hasFocus()) {
+                    launch(posterGrid.getSelectedItemPosition());
+                    return true;
+                }
+                if (f != null) {
+                    f.performClick();
+                    return true;
+                }
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_L1) {
+                setPlatform((platform + PLATFORMS.length - 1) % PLATFORMS.length);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_R1) {
+                setPlatform((platform + 1) % PLATFORMS.length);
+                return true;
+            }
             if (tabFocused()) {
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT && tabFocus > 0) { focusTab(tabFocus - 1); return true; }
-                if (code == KeyEvent.KEYCODE_DPAD_RIGHT && tabFocus < tabs.size() - 1) { focusTab(tabFocus + 1); return true; }
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN) { posterGrid.focusFirst(); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT && tabFocus > 0) {
+                    focusTab(tabFocus - 1);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT && tabFocus < tabs.size() - 1) {
+                    focusTab(tabFocus + 1);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    posterGrid.focusFirst();
+                    return true;
+                }
             }
         }
         return super.dispatchKeyEvent(ev);
@@ -384,9 +535,11 @@ public class HallActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         Theme t = Theme.load(this);
-        if (t.index != theme.index) { recreate(); return; }
+        if (t.index != theme.index) {
+            recreate();
+            return;
+        }
         loadGames();
         refreshTabs();
     }
-
 }

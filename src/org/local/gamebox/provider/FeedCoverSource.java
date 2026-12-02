@@ -11,17 +11,19 @@ import java.io.File;
 /**
  * 封面源：feed 里给了地址，这里只负责下和缓存。
  *
- * 以前这个类叫 LibretroThumbnailsProvider，里面有三样它不该知道的东西：
- * 平台 → libretro 仓库名（4 行硬编码）、两个镜像的 URL 模板、以及「用 romBase 拼文件名」
- * 的规则 —— 而街机拼不出来（驱动名 ≠ 封面文件名），于是街机一张封面都没有。
+ * <p>以前这个类叫 LibretroThumbnailsProvider，里面有三样它不该知道的东西： 平台 → libretro 仓库名（4 行硬编码）、两个镜像的 URL 模板、以及「用
+ * romBase 拼文件名」 的规则 —— 而街机拼不出来（驱动名 ≠ 封面文件名），于是街机一张封面都没有。
  *
- * 现在这些全在生成期算好（docs/feed.md §4 `cover`），运行时不猜：
- *   有 cover → 照地址下
- *   没有     → 这是「上游确认没有」，直接返回 null，不重试、不浪费请求
+ * <p>现在这些全在生成期算好（docs/feed.md §4 `cover`），运行时不猜： 有 cover → 照地址下 没有 → 这是「上游确认没有」，直接返回 null，不重试、不浪费请求
  */
 public class FeedCoverSource implements CoverSource {
-    public String id() { return "gamebox-feed"; }
-    public String label() { return "封面源 · feed 里给的地址"; }
+    public String id() {
+        return "gamebox-feed";
+    }
+
+    public String label() {
+        return "封面源 · feed 里给的地址";
+    }
 
     @Override
     public File cached(Platform platform, String romBase) {
@@ -44,9 +46,9 @@ public class FeedCoverSource implements CoverSource {
             got = fetch(platform, romBase, fresh);
         } catch (Exception e) {
             fresh.delete();
-            throw e;          // 旧封面留着：刷不出来不该把已有的一张弄没
+            throw e; // 旧封面留着：刷不出来不该把已有的一张弄没
         }
-        if (got == null) {     // feed 说没有这张图
+        if (got == null) { // feed 说没有这张图
             fresh.delete();
             if (keep.exists()) keep.delete();
             return null;
@@ -95,9 +97,9 @@ public class FeedCoverSource implements CoverSource {
             got = Net.getFile(g.cover, f, 0, null, 15000, null);
         } catch (Exception e) {
             android.util.Log.w("gamebox", "封面 " + romBase + " -> " + e);
-            throw e;                        // 这次不行，下次再试
+            throw e; // 这次不行，下次再试
         }
-        if (got == null) {                  // 404：生成期算的地址已经不在了
+        if (got == null) { // 404：生成期算的地址已经不在了
             android.util.Log.w("gamebox", "封面 404：" + g.cover);
             return null;
         }

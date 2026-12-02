@@ -15,25 +15,23 @@ import java.io.InputStream;
 /**
  * 内容源：一份**源列表** + 当前选中项（ADR-0010 的「同时只有一份生效」不变）。
  *
- * <p>列表存在 {@code SharedPreferences("feed")}：{@code sources} 是 JSON 数组
- * （{@code [{id,name,url}]}），{@code current} 是当前项的 id。出厂只有一条 default 条目
- * （{@link #DEFAULT_URL}，名字留空），它就是列表里的普通一员，可改、可删、可再加。
+ * <p>列表存在 {@code SharedPreferences("feed")}：{@code sources} 是 JSON 数组 （{@code
+ * [{id,name,url}]}），{@code current} 是当前项的 id。出厂只有一条 default 条目 （{@link
+ * #DEFAULT_URL}，名字留空），它就是列表里的普通一员，可改、可删、可再加。
  *
- * <p>名字是**本地属性**：用户想叫什么叫什么；留空时依次回退到清单自报的
- * {@code feed.name}、URL 的 host+path。改名字不触发下载。
+ * <p>名字是**本地属性**：用户想叫什么叫什么；留空时依次回退到清单自报的 {@code feed.name}、URL 的 host+path。改名字不触发下载。
  *
- * <p>一条源的地址就是它**清单文件的 URL**（{@code …/manifest.json.gz}）。清单里各分片
- * 写的也是绝对地址，所以程序拿到什么下什么，不做任何路径拼接。
+ * <p>一条源的地址就是它**清单文件的 URL**（{@code …/manifest.json.gz}）。清单里各分片 写的也是绝对地址，所以程序拿到什么下什么，不做任何路径拼接。
  *
- * <p>目录文件不随 APK 打包，统一从当前源下载到 {@code filesDir/feeddata/} 后按需读取。
- * 切换或更新时先整份下到 {@code feeddata.new/}，全部成功才原子替换，失败则丢弃临时目录，
- * 旧的缓存保持可用。
+ * <p>目录文件不随 APK 打包，统一从当前源下载到 {@code filesDir/feeddata/} 后按需读取。 切换或更新时先整份下到 {@code
+ * feeddata.new/}，全部成功才原子替换，失败则丢弃临时目录， 旧的缓存保持可用。
  */
 public final class Source {
     private static final String TAG = "gamebox";
     private static final String PREFS = "feed";
     private static final String KEY_SOURCES = "sources";
     private static final String KEY_CURRENT = "current";
+
     /** 旧版本只存一个字符串，读到就迁移成列表的一项。 */
     private static final String KEY_ROOT = "root";
 
@@ -47,19 +45,21 @@ public final class Source {
     public static final class Entry {
         /** 本地自增 id，稳定标识（url 可改，id 不改）。 */
         public int id;
+
         /** 用户起的名字；空 = 用清单 / 主机名。 */
         public String name = "";
+
         /** 清单文件的绝对地址（{@code …/manifest.json.gz}）。 */
         public String url;
     }
 
-    private Source() { }
+    private Source() {}
 
     // ---------------------------------------------------------------- 列表
 
     /**
-     * 全部内容源，按添加顺序。**可以是空的**：用户删光了就是空的，不再自动补回默认条目。
-     * 只有 {@code sources} 这个键根本不存在时（首次启动 / 从老版本升级）才种下默认那条。
+     * 全部内容源，按添加顺序。**可以是空的**：用户删光了就是空的，不再自动补回默认条目。 只有 {@code sources} 这个键根本不存在时（首次启动 /
+     * 从老版本升级）才种下默认那条。
      */
     public static synchronized java.util.List<Entry> all() {
         SharedPreferences p = prefs();
@@ -83,8 +83,11 @@ public final class Source {
         if (old == null || old.trim().length() == 0) {
             e.url = DEFAULT_URL;
         } else {
-            try { e.url = normalize(old); }
-            catch (IOException ex) { e.url = DEFAULT_URL; }
+            try {
+                e.url = normalize(old);
+            } catch (IOException ex) {
+                e.url = DEFAULT_URL;
+            }
         }
         list.add(e);
         save(list);
@@ -116,7 +119,11 @@ public final class Source {
         for (Entry e : list) {
             if (e.id != id) continue;
             if (url != null && url.trim().length() > 0) {
-                try { e.url = normalize(url); } catch (IOException ex) { return false; }
+                try {
+                    e.url = normalize(url);
+                } catch (IOException ex) {
+                    return false;
+                }
             }
             e.name = name == null ? "" : name.trim();
             save(list);
@@ -208,7 +215,8 @@ public final class Source {
                 if (e.id <= 0 || e.url.length() == 0) continue;
                 out.add(e);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+        }
         return out;
     }
 
@@ -222,7 +230,8 @@ public final class Source {
                 o.put("id", e.id);
                 o.put("name", e.name == null ? "" : e.name);
                 o.put("url", e.url);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) {
+            }
             a.put(o);
         }
         p.edit().putString(KEY_SOURCES, a.toString()).commit();
@@ -244,11 +253,11 @@ public final class Source {
         }
     }
 
-    public interface Progress { void onStep(int done, int total, String name); }
+    public interface Progress {
+        void onStep(int done, int total, String name);
+    }
 
-    /**
-     * 若本地尚无目录缓存，则下载当前内容源；已有缓存时直接返回 false。
-     */
+    /** 若本地尚无目录缓存，则下载当前内容源；已有缓存时直接返回 false。 */
     public static boolean ensureInstalled(Progress cb) throws Exception {
         if (url() == null) return false;
         if (hasCache()) return false;
@@ -259,12 +268,7 @@ public final class Source {
         }
     }
 
-    /**
-     * 后台同步当前内容源：
-     * - 本地尚无缓存：整份下载；
-     * - 本地已有缓存：先拉一次清单比对 updatedAt，变了才整份更新。
-     * 返回 true 表示本地目录已更新。
-     */
+    /** 后台同步当前内容源： - 本地尚无缓存：整份下载； - 本地已有缓存：先拉一次清单比对 updatedAt，变了才整份更新。 返回 true 表示本地目录已更新。 */
     public static boolean sync() throws Exception {
         String base = url();
         if (base == null) return false;
@@ -288,9 +292,10 @@ public final class Source {
                 in.close();
             }
             if (remote.error != null || remote.gameFiles.isEmpty()) return false;
-            boolean same = cur.error == null
-                    && cur.updatedAt != null
-                    && cur.updatedAt.equals(remote.updatedAt);
+            boolean same =
+                    cur.error == null
+                            && cur.updatedAt != null
+                            && cur.updatedAt.equals(remote.updatedAt);
             if (same) return false;
         } finally {
             tmpManifest.delete();
@@ -300,9 +305,7 @@ public final class Source {
         return true;
     }
 
-    /**
-     * 整份下载并切换到这个源。成功返回目录条数，失败抛异常（旧的源不受影响）。
-     */
+    /** 整份下载并切换到这个源。成功返回目录条数，失败抛异常（旧的源不受影响）。 */
     public static int install(String url, Progress cb) throws Exception {
         String base = normalize(url);
         Context ctx = App.ctx();
@@ -327,8 +330,14 @@ public final class Source {
             } finally {
                 in.close();
             }
-            if (m.error != null) { delete(tmp); throw new IOException(m.error); }
-            if (m.gameFiles.isEmpty()) { delete(tmp); throw new IOException("清单里一个平台都没有"); }
+            if (m.error != null) {
+                delete(tmp);
+                throw new IOException(m.error);
+            }
+            if (m.gameFiles.isEmpty()) {
+                delete(tmp);
+                throw new IOException("清单里一个平台都没有");
+            }
 
             // 2. 各分片（i18n / 条目）。清单里是绝对地址，落地目录按平台 id 定（本地布局是软件的事）。
             int files = m.i18nFiles.size() + m.gameFiles.size() + 1;
@@ -370,7 +379,11 @@ public final class Source {
     /** 按 url 找条目并选为当前；没有就追加一条。 */
     private static synchronized Entry ensureEntry(String url) {
         Entry found = null;
-        for (Entry e : all()) if (url.equals(e.url)) { found = e; break; }
+        for (Entry e : all())
+            if (url.equals(e.url)) {
+                found = e;
+                break;
+            }
         if (found == null) {
             Entry e = new Entry();
             e.id = nextId(all());
@@ -410,7 +423,7 @@ public final class Source {
             u = u + Feed.MANIFEST;
         } else {
             String last = u.substring(u.lastIndexOf('/') + 1);
-            if (last.indexOf('.') < 0) u = u + "/" + Feed.MANIFEST;   // 只给了目录
+            if (last.indexOf('.') < 0) u = u + "/" + Feed.MANIFEST; // 只给了目录
         }
         return u;
     }

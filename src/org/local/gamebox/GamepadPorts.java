@@ -15,17 +15,18 @@ import java.util.Collections;
  * 统一的手柄热插拔与玩家槽位管理（与 Flash 运行时 {@code com.gamebox.runtime.GamepadPorts} 同构）。
  *
  * <p>规则：
+ *
  * <ul>
- *   <li>只把真实手柄（摇杆 / 非字母键盘型手柄）放进槽位，遥控器、键盘与虚拟设备不占坑、默认归 1P；</li>
- *   <li>启动时按当前已连接手柄的 deviceId 升序排入 1P、2P…；</li>
- *   <li>拔出时立刻释放对应槽位；新插入时填入编号最小的空位（例如 1P 拔掉重插仍回 1P，2P 不被顶乱；
- *       全部拔掉再依次插入则严格按插入顺序成为 1P、2P）。</li>
+ *   <li>只把真实手柄（摇杆 / 非字母键盘型手柄）放进槽位，遥控器、键盘与虚拟设备不占坑、默认归 1P；
+ *   <li>启动时按当前已连接手柄的 deviceId 升序排入 1P、2P…；
+ *   <li>拔出时立刻释放对应槽位；新插入时填入编号最小的空位（例如 1P 拔掉重插仍回 1P，2P 不被顶乱； 全部拔掉再依次插入则严格按插入顺序成为 1P、2P）。
  * </ul>
  */
 public final class GamepadPorts implements InputManager.InputDeviceListener {
 
     public interface Listener {
         void onConnected(int player, int deviceId, String name);
+
         void onDisconnected(int player, int deviceId);
     }
 
@@ -45,8 +46,9 @@ public final class GamepadPorts implements InputManager.InputDeviceListener {
         this.listener = l;
         if (ctx == null) return;
         if (!registered) {
-            inputManager = (InputManager) ctx.getApplicationContext()
-                    .getSystemService(Context.INPUT_SERVICE);
+            inputManager =
+                    (InputManager)
+                            ctx.getApplicationContext().getSystemService(Context.INPUT_SERVICE);
             syncInitial();
             if (inputManager != null) {
                 inputManager.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
@@ -80,7 +82,9 @@ public final class GamepadPorts implements InputManager.InputDeviceListener {
         pruneDead();
         int slot = assignLowestFree(deviceId);
         if (slot >= 0) {
-            Log.i(TAG, "gamepad bound: P" + (slot + 1) + " id=" + deviceId + " name=" + d.getName());
+            Log.i(
+                    TAG,
+                    "gamepad bound: P" + (slot + 1) + " id=" + deviceId + " name=" + d.getName());
             if (listener != null) listener.onConnected(slot, deviceId, d.getName());
             return slot;
         }
@@ -139,8 +143,9 @@ public final class GamepadPorts implements InputManager.InputDeviceListener {
         if (d == null || d.getId() <= 0 || d.isVirtual()) return false;
         int src = d.getSources();
         boolean hasStick = (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
-        boolean isPad = (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-                && d.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+        boolean isPad =
+                (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                        && d.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
         return hasStick || isPad;
     }
 
@@ -158,8 +163,13 @@ public final class GamepadPorts implements InputManager.InputDeviceListener {
             slots[i] = id;
             InputDevice d = InputDevice.getDevice(id);
             if (sb.length() > 0) sb.append(", ");
-            sb.append("P").append(i + 1).append("=").append(id)
-                    .append("(").append(d == null ? "?" : d.getName()).append(")");
+            sb.append("P")
+                    .append(i + 1)
+                    .append("=")
+                    .append(id)
+                    .append("(")
+                    .append(d == null ? "?" : d.getName())
+                    .append(")");
         }
         Log.i(TAG, "init gamepads: " + (sb.length() == 0 ? "none" : sb.toString()));
     }

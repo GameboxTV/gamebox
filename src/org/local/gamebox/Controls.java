@@ -9,11 +9,10 @@ import java.util.Map;
 /**
  * Flash 游戏的按键映射：**键码对键码**，没有名字，没有词表。
  *
- * <p>feed 里是一组一组的数组：{@code "1P": [[游戏键, 设备键], …]}。
- * 左边是游戏自己认的键码（它监听的那个键盘键），右边是我们设备发出来的键码。
+ * <p>feed 里是一组一组的数组：{@code "1P": [[游戏键, 设备键], …]}。 左边是游戏自己认的键码（它监听的那个键盘键），右边是我们设备发出来的键码。
  *
- * <p>玩家号（0=1P, 1=2P）由运行时按**手柄设备的枚举下标**算出（第 0 个手柄=1P），
- * 与 RetroArch（`[设备索引].cfg`）/ Dolphin 一致；两个同型号手柄靠下标区分。
+ * <p>玩家号（0=1P, 1=2P）由运行时按**手柄设备的枚举下标**算出（第 0 个手柄=1P）， 与 RetroArch（`[设备索引].cfg`）/ Dolphin
+ * 一致；两个同型号手柄靠下标区分。
  *
  * <p>输出给运行时的是三元组 {@code [player, src, dst, …]}。
  */
@@ -21,25 +20,21 @@ public final class Controls {
 
     public static final String[] PLAYERS = {"1P", "2P"};
 
-    /**
-     * feed 没写 {@code controls} 时的兜底 1P 模板：常用动作键默认绑到手柄按钮，
-     * WASD 留 0（未绑定，不抢方向键透传；玩家打开键位弹窗可随时绑定）。
-     */
+    /** feed 没写 {@code controls} 时的兜底 1P 模板：常用动作键默认绑到手柄按钮， WASD 留 0（未绑定，不抢方向键透传；玩家打开键位弹窗可随时绑定）。 */
     private static final int[][] DEFAULT_1P = {
-            {62, 96},   // SPACE -> BUTTON_A
-            {54, 97},   // Z -> BUTTON_B
-            {52, 99},   // X -> BUTTON_X
-            {31, 100},  // C -> BUTTON_Y
-            {66, 102},  // ENTER -> BUTTON_L1
-            {59, 103},  // SHIFT_LEFT -> BUTTON_R1
-            {51, 0},    // W -> unbound
-            {47, 0},    // S -> unbound
-            {29, 0},    // A -> unbound
-            {32, 0},    // D -> unbound
+        {62, 96}, // SPACE -> BUTTON_A
+        {54, 97}, // Z -> BUTTON_B
+        {52, 99}, // X -> BUTTON_X
+        {31, 100}, // C -> BUTTON_Y
+        {66, 102}, // ENTER -> BUTTON_L1
+        {59, 103}, // SHIFT_LEFT -> BUTTON_R1
+        {51, 0}, // W -> unbound
+        {47, 0}, // S -> unbound
+        {29, 0}, // A -> unbound
+        {32, 0}, // D -> unbound
     };
 
-    private Controls() {
-    }
+    private Controls() {}
 
     /** feed 的映射 + 玩家改过的映射（玩家优先，按游戏键覆盖）。 */
     public static Map<String, int[][]> remap(FeedGame feed, GameEntry g) {
@@ -54,7 +49,7 @@ public final class Controls {
         if (g != null && g.remap != null) {
             for (Map.Entry<String, int[][]> e : g.remap.entrySet()) {
                 int[][] base = out.get(e.getKey());
-                if (base == null) continue;      // feed 没有这个玩家分区：玩家加不出来
+                if (base == null) continue; // feed 没有这个玩家分区：玩家加不出来
                 out.put(e.getKey(), merge(base, e.getValue()));
             }
         }
@@ -68,7 +63,7 @@ public final class Controls {
             if (pair == null || pair.length < 2) continue;
             for (int[] row : out) {
                 if (row[0] == pair[0]) {
-                    row[1] = pair[1];            // 同一个游戏键出现多组时只改第一组
+                    row[1] = pair[1]; // 同一个游戏键出现多组时只改第一组
                     break;
                 }
             }
@@ -93,13 +88,13 @@ public final class Controls {
         boolean replaced = false;
         for (int[] pair : cur) {
             if (pair[0] == gameKey) {
-                tmp[n++] = new int[]{gameKey, devKey};
+                tmp[n++] = new int[] {gameKey, devKey};
                 replaced = true;
             } else {
                 tmp[n++] = pair;
             }
         }
-        if (!replaced) tmp[n++] = new int[]{gameKey, devKey};
+        if (!replaced) tmp[n++] = new int[] {gameKey, devKey};
         int[][] out = new int[n][];
         System.arraycopy(tmp, 0, out, 0, n);
         g.remap.put(player, out);
@@ -124,8 +119,8 @@ public final class Controls {
             for (int[] pair : table) {
                 if (pair[0] <= 0 || pair[1] <= 0) continue;
                 out[n++] = player;
-                out[n++] = pair[1];              // src: 设备键
-                out[n++] = pair[0];              // dst: 游戏键
+                out[n++] = pair[1]; // src: 设备键
+                out[n++] = pair[0]; // dst: 游戏键
             }
         }
         if (n == 0) return null;

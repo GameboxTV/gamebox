@@ -23,10 +23,9 @@ import org.local.gamebox.ui.Ui;
 /**
  * 内容源：电视上只看不填。
  *
- * 盒子只有遥控器，输 URL 是折磨，所以这屏只做两件事：列出内容源、可切换；
- * 增删改（尤其是名字）在手机上（{@link SourceServer}）。
+ * <p>盒子只有遥控器，输 URL 是折磨，所以这屏只做两件事：列出内容源、可切换； 增删改（尤其是名字）在手机上（{@link SourceServer}）。
  *
- * 网页服务只在这屏显示期间开着，退出就关。
+ * <p>网页服务只在这屏显示期间开着，退出就关。
  */
 public class SourceActivity extends BaseActivity {
     private Theme theme;
@@ -36,14 +35,16 @@ public class SourceActivity extends BaseActivity {
     private ImageView qr;
     private LinearLayout list;
 
-    @Override protected void onCreate(Bundle savedInstanceState) {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         theme = Theme.load(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
-        root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 内容源"),
+        root.addView(
+                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 内容源"),
                 new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout body = new LinearLayout(this);
@@ -105,24 +106,30 @@ public class SourceActivity extends BaseActivity {
         body.addView(qr, qlp);
 
         root.addView(body, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(HintBar.build(this, new String[][]{{"B", "返回"}}));
+        root.addView(HintBar.build(this, new String[][] {{"B", "返回"}}));
         setContentView(root);
 
         where.setText(Source.label());
     }
 
-    @Override protected void onResume() {
+    @Override
+    protected void onResume() {
         super.onResume();
-        server = new SourceServer(new SourceServer.Status() {
-            @Override public void onChange(final String text) {
-                ui.post(new Runnable() {
-                    @Override public void run() {
-                        status.setText(text);
-                        refresh();
-                    }
-                });
-            }
-        });
+        server =
+                new SourceServer(
+                        new SourceServer.Status() {
+                            @Override
+                            public void onChange(final String text) {
+                                ui.post(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                status.setText(text);
+                                                refresh();
+                                            }
+                                        });
+                            }
+                        });
         boolean ok = server.start();
         String url = ok ? server.url() : null;
         refresh();
@@ -136,8 +143,7 @@ public class SourceActivity extends BaseActivity {
         qr.setVisibility(View.VISIBLE);
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
-        status.setText(m.error != null ? m.error
-                : ("目录 " + m.gameFiles.size() + " 个平台"));
+        status.setText(m.error != null ? m.error : ("目录 " + m.gameFiles.size() + " 个平台"));
     }
 
     /** 重画「当前源 + 源列表」。 */
@@ -158,16 +164,23 @@ public class SourceActivity extends BaseActivity {
         for (final Source.Entry e : entries) {
             final boolean active = e.id == Source.current().id;
             TextView row = new TextView(this);
-            row.setText((active ? "● " : "○ ") + Source.displayName(e)
-                    + "    " + Source.shortUrl(e.url));
+            row.setText(
+                    (active ? "● " : "○ ")
+                            + Source.displayName(e)
+                            + "    "
+                            + Source.shortUrl(e.url));
             row.setTextSize(15);
             row.setTextColor(active ? theme.primary : Theme.TEXT2);
             row.setPadding(Ui.dp(4), Ui.dp(7), Ui.dp(4), Ui.dp(7));
             row.setFocusable(true);
             row.setBackgroundColor(active ? Theme.BG2 : Color.TRANSPARENT);
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { switchTo(e); }
-            });
+            row.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            switchTo(e);
+                        }
+                    });
             list.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
     }
@@ -175,45 +188,66 @@ public class SourceActivity extends BaseActivity {
     /** 切到这条源：先整份下载，成功了才算切换（旧的目录继续可用）。 */
     private void switchTo(final Source.Entry e) {
         status.setText("正在切换到 " + Source.displayName(e) + "…");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    Source.install(e.url, new Source.Progress() {
-                        @Override public void onStep(final int done, final int total, String name) {
-                            ui.post(new Runnable() {
-                                @Override public void run() {
-                                    status.setText("下载中 " + done + "/" + total);
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    Source.install(
+                                            e.url,
+                                            new Source.Progress() {
+                                                @Override
+                                                public void onStep(
+                                                        final int done,
+                                                        final int total,
+                                                        String name) {
+                                                    ui.post(
+                                                            new Runnable() {
+                                                                @Override
+                                                                public void run() {
+                                                                    status.setText(
+                                                                            "下载中 " + done + "/"
+                                                                                    + total);
+                                                                }
+                                                            });
+                                                }
+                                            });
+                                    ui.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    refresh();
+                                                    status.setText("已切到 " + Source.label());
+                                                }
+                                            });
+                                } catch (final Exception ex) {
+                                    ui.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    status.setText("切换失败：" + ex.getMessage());
+                                                }
+                                            });
                                 }
-                            });
-                        }
-                    });
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            refresh();
-                            status.setText("已切到 " + Source.label());
-                        }
-                    });
-                } catch (final Exception ex) {
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            status.setText("切换失败：" + ex.getMessage());
-                        }
-                    });
-                }
-            }
-        }).start();
+                            }
+                        })
+                .start();
     }
 
-    @Override protected void onPause() {
+    @Override
+    protected void onPause() {
         super.onPause();
-        if (server != null) { server.stop(); server = null; }
+        if (server != null) {
+            server.stop();
+            server = null;
+        }
     }
 
     /** 白底黑模块，四周留 4 个模块的静区。 */
     private Bitmap qrBitmap(String text) {
         Qr q = Qr.encode(text);
         if (q == null) return null;
-        int quiet = 2;                     // ImageView 自带白边，这里再留一点
+        int quiet = 2; // ImageView 自带白边，这里再留一点
         int modules = q.size() + quiet * 2;
         int px = 512 / modules;
         if (px < 2) px = 2;
@@ -224,7 +258,8 @@ public class SourceActivity extends BaseActivity {
             int my = y / px - quiet;
             for (int x = 0; x < side; x++) {
                 int mx = x / px - quiet;
-                boolean dark = my >= 0 && mx >= 0 && my < q.size() && mx < q.size() && q.isDark(mx, my);
+                boolean dark =
+                        my >= 0 && mx >= 0 && my < q.size() && mx < q.size() && q.isDark(mx, my);
                 row[x] = dark ? 0xFF000000 : 0xFFFFFFFF;
             }
             bm.setPixels(row, 0, side, 0, y, side, 1);
@@ -232,7 +267,8 @@ public class SourceActivity extends BaseActivity {
         return bm;
     }
 
-    @Override public boolean dispatchKeyEvent(KeyEvent ev) {
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent ev) {
         if (ev.getAction() == KeyEvent.ACTION_DOWN) {
             int code = ev.getKeyCode();
             if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) {

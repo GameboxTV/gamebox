@@ -3,16 +3,14 @@ package org.local.gamebox.ui;
 /**
  * 二维码编码器：字节模式、纠错级 L、版本 1–4（最多 78 字节）。
  *
- * 只为屏幕上那个「手机打开这个地址」服务，地址长度 20–30 字节，版本 2 就够；
- * 留到版本 4 是防长 IP + 端口 + 路径。不做汉字/混合模式，不做版本 7 以上的版本信息区。
+ * <p>只为屏幕上那个「手机打开这个地址」服务，地址长度 20–30 字节，版本 2 就够； 留到版本 4 是防长 IP + 端口 + 路径。不做汉字/混合模式，不做版本 7 以上的版本信息区。
  *
- * 掩码固定用 0：规范允许任意掩码（读端从格式信息里读它），固定下来省掉罚分计算，
- * 也省掉「为什么这张图和别人不一样」的解释成本。已和 qrencode（-l L -m 0）对拍过。
+ * <p>掩码固定用 0：规范允许任意掩码（读端从格式信息里读它），固定下来省掉罚分计算， 也省掉「为什么这张图和别人不一样」的解释成本。已和 qrencode（-l L -m 0）对拍过。
  */
 public final class Qr {
-    private static final int[] CAPACITY = {17, 32, 53, 78};      // 各版本 L 级的数据字节数
-    private static final int[] ECC = {7, 10, 15, 20};            // 各版本 L 级的纠错码字数
-    private static final int[] ALIGN = {0, 18, 22, 26};          // 版本 1 没有对齐图案
+    private static final int[] CAPACITY = {17, 32, 53, 78}; // 各版本 L 级的数据字节数
+    private static final int[] ECC = {7, 10, 15, 20}; // 各版本 L 级的纠错码字数
+    private static final int[] ALIGN = {0, 18, 22, 26}; // 版本 1 没有对齐图案
 
     private final int version;
     private final int size;
@@ -29,7 +27,10 @@ public final class Qr {
         byte[] data = utf8(text);
         int ver = -1;
         for (int i = 0; i < CAPACITY.length; i++) {
-            if (data.length <= CAPACITY[i]) { ver = i + 1; break; }
+            if (data.length <= CAPACITY[i]) {
+                ver = i + 1;
+                break;
+            }
         }
         if (ver < 0) return null;
         Qr q = new Qr(ver);
@@ -37,8 +38,13 @@ public final class Qr {
         return q;
     }
 
-    public int size() { return size; }
-    public boolean isDark(int x, int y) { return dark[y][x]; }
+    public int size() {
+        return size;
+    }
+
+    public boolean isDark(int x, int y) {
+        return dark[y][x];
+    }
 
     // ---------------------------------------------------------------- 组装
 
@@ -58,7 +64,7 @@ public final class Qr {
         // 模式指示符 0100（字节模式）
         int bit = 0;
         bit = putBits(d, bit, 0x4, 4);
-        bit = putBits(d, bit, data.length, 8);               // 版本 1–9：字符计数 8 位
+        bit = putBits(d, bit, data.length, 8); // 版本 1–9：字符计数 8 位
         for (byte b : data) bit = putBits(d, bit, b & 0xff, 8);
 
         // 结束符最多 4 位；不足一字节的补 0
@@ -122,8 +128,8 @@ public final class Qr {
 
     private void drawFunctionPatterns() {
         for (int i = 0; i < size; i++) {
-            set(i, 6, i % 2 == 0);                 // 定时图案（横）
-            set(6, i, i % 2 == 0);                 // 定时图案（竖）
+            set(i, 6, i % 2 == 0); // 定时图案（横）
+            set(6, i, i % 2 == 0); // 定时图案（竖）
         }
         finder(3, 3);
         finder(size - 4, 3);
@@ -136,8 +142,14 @@ public final class Qr {
         set(8, size - 8, true);
 
         // 先占位格式信息区，避免数据写进去
-        for (int i = 0; i < 9; i++) { set(8, i, false); set(i, 8, false); }
-        for (int i = 0; i < 8; i++) { set(8, size - 1 - i, false); set(size - 1 - i, 8, false); }
+        for (int i = 0; i < 9; i++) {
+            set(8, i, false);
+            set(i, 8, false);
+        }
+        for (int i = 0; i < 8; i++) {
+            set(8, size - 1 - i, false);
+            set(size - 1 - i, 8, false);
+        }
     }
 
     private void finder(int cx, int cy) {
@@ -187,18 +199,18 @@ public final class Qr {
 
     /** 已经画过功能图案的位置不写数据。 */
     private boolean reserved(int x, int y) {
-        if (x < 9 && y < 9) return true;                                  // 左上角（含格式信息）
-        if (x >= size - 8 && y < 9) return true;                           // 右上角
-        if (x < 9 && y >= size - 8) return true;                           // 左下角
-        if (x == 6 || y == 6) return true;                                 // 定时图案
+        if (x < 9 && y < 9) return true; // 左上角（含格式信息）
+        if (x >= size - 8 && y < 9) return true; // 右上角
+        if (x < 9 && y >= size - 8) return true; // 左下角
+        if (x == 6 || y == 6) return true; // 定时图案
         int a = ALIGN[version - 1];
-        if (a > 0 && Math.abs(x - a) <= 2 && Math.abs(y - a) <= 2) return true;  // 对齐图案
+        if (a > 0 && Math.abs(x - a) <= 2 && Math.abs(y - a) <= 2) return true; // 对齐图案
         return false;
     }
 
     /** 格式信息：纠错级 L(01) + 掩码 0(000)，BCH(15,5) + 固定异或。 */
     private void drawFormat() {
-        int data = (0x01 << 3) | 0;          // L 级 + 掩码 0
+        int data = (0x01 << 3) | 0; // L 级 + 掩码 0
         int bits = data << 10;
         for (int i = 14; i >= 10; i--) {
             if (((bits >> i) & 1) != 0) bits ^= 0x537 << (i - 10);
@@ -215,7 +227,9 @@ public final class Qr {
         for (int i = 8; i < 15; i++) set(8, size - 15 + i, bit(value, i));
     }
 
-    private static boolean bit(int value, int i) { return ((value >> i) & 1) != 0; }
+    private static boolean bit(int value, int i) {
+        return ((value >> i) & 1) != 0;
+    }
 
     private void set(int x, int y, boolean on) {
         if (x >= 0 && y >= 0 && x < size && y < size) dark[y][x] = on;

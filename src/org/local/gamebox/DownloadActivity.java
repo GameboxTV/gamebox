@@ -1,18 +1,16 @@
 package org.local.gamebox;
 
-import org.local.gamebox.ui.Icons;
-
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import org.local.gamebox.feed.Feed;
@@ -22,6 +20,7 @@ import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
 import org.local.gamebox.ui.HintBar;
+import org.local.gamebox.ui.Icons;
 import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
@@ -43,7 +42,6 @@ public class DownloadActivity extends BaseActivity {
     private final List<RomSource.RomEntry> results = new ArrayList<>();
     private List<RomSource.RomEntry> catalog = new ArrayList<>();
 
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -56,14 +54,22 @@ public class DownloadActivity extends BaseActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
-        root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 下载 / " + platform),
+        root.addView(
+                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 下载 / " + platform),
                 new LinearLayout.LayoutParams(-1, -2));
 
-        input = new org.local.gamebox.ui.SearchField(this, theme,
-                "输入中文或英文名，如 魂斗罗 / contra",
-                400, new org.local.gamebox.ui.SearchField.OnQuery() {
-                    @Override public void onQuery(String q) { doFilter(); }
-                });
+        input =
+                new org.local.gamebox.ui.SearchField(
+                        this,
+                        theme,
+                        "输入中文或英文名，如 魂斗罗 / contra",
+                        400,
+                        new org.local.gamebox.ui.SearchField.OnQuery() {
+                            @Override
+                            public void onQuery(String q) {
+                                doFilter();
+                            }
+                        });
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
         ilp.setMargins(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(4));
         root.addView(input, ilp);
@@ -80,23 +86,30 @@ public class DownloadActivity extends BaseActivity {
         list.setPadding(Ui.dp(24), 0, Ui.dp(24), 0);
         // theme-tinted selection instead of the platform's default orange highlight
         android.graphics.drawable.ColorDrawable selector =
-                new android.graphics.drawable.ColorDrawable((theme.primary & 0x00FFFFFF) | 0x33000000);
+                new android.graphics.drawable.ColorDrawable(
+                        (theme.primary & 0x00FFFFFF) | 0x33000000);
         list.setSelector(selector);
         list.setDrawSelectorOnTop(false);
-        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) { download(pos); }
-        });
-        list.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int keyCode, KeyEvent ev) {
-                if (ev.getAction() == KeyEvent.ACTION_DOWN
-                        && keyCode == KeyEvent.KEYCODE_DPAD_UP
-                        && list.getSelectedItemPosition() <= 0) {
-                    input.requestFocus();
-                    return true;
-                }
-                return false;
-            }
-        });
+        list.setOnItemClickListener(
+                new AdapterView.OnItemClickListener() {
+                    @Override
+                    public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                        download(pos);
+                    }
+                });
+        list.setOnKeyListener(
+                new View.OnKeyListener() {
+                    @Override
+                    public boolean onKey(View v, int keyCode, KeyEvent ev) {
+                        if (ev.getAction() == KeyEvent.ACTION_DOWN
+                                && keyCode == KeyEvent.KEYCODE_DPAD_UP
+                                && list.getSelectedItemPosition() <= 0) {
+                            input.requestFocus();
+                            return true;
+                        }
+                        return false;
+                    }
+                });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
         statusView = new TextView(this);
@@ -105,14 +118,21 @@ public class DownloadActivity extends BaseActivity {
         statusView.setPadding(Ui.dp(28), Ui.dp(4), Ui.dp(24), Ui.dp(4));
         root.addView(statusView);
 
-        root.addView(HintBar.build(this, new String[][]{
-                {"A", "下载"}, {"Y", "操作菜单"}, {"B", "返回"},
-        }));
+        root.addView(
+                HintBar.build(
+                        this,
+                        new String[][] {
+                            {"A", "下载"}, {"Y", "操作菜单"}, {"B", "返回"},
+                        }));
         setContentView(root);
 
-        input.setDownTarget(new org.local.gamebox.ui.SearchField.DownTarget() {
-            @Override public void focus() { list.requestFocus(); }
-        });
+        input.setDownTarget(
+                new org.local.gamebox.ui.SearchField.DownTarget() {
+                    @Override
+                    public void focus() {
+                        list.requestFocus();
+                    }
+                });
         input.focusForInput();
 
         loadCatalog();
@@ -120,36 +140,54 @@ public class DownloadActivity extends BaseActivity {
 
     private void loadCatalog() {
         status("正在读取游戏目录…");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    org.local.gamebox.feed.Source.ensureInstalled(new org.local.gamebox.feed.Source.Progress() {
-                        @Override public void onStep(int done, int total, String name) {
-                            status("正在下载游戏目录 " + done + "/" + total + "  " + name);
-                        }
-                    });
-                    final List<RomSource.RomEntry> cat = ProviderRegistry.rom().catalog(platform);
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            catalog = cat;
-                            String prefill = getIntent().getStringExtra("q");
-                            if (prefill != null) {
-                                input.setText(prefill);
-                                input.setSelection(prefill.length());
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    org.local.gamebox.feed.Source.ensureInstalled(
+                                            new org.local.gamebox.feed.Source.Progress() {
+                                                @Override
+                                                public void onStep(
+                                                        int done, int total, String name) {
+                                                    status(
+                                                            "正在下载游戏目录 "
+                                                                    + done
+                                                                    + "/"
+                                                                    + total
+                                                                    + "  "
+                                                                    + name);
+                                                }
+                                            });
+                                    final List<RomSource.RomEntry> cat =
+                                            ProviderRegistry.rom().catalog(platform);
+                                    ui.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    catalog = cat;
+                                                    String prefill =
+                                                            getIntent().getStringExtra("q");
+                                                    if (prefill != null) {
+                                                        input.setText(prefill);
+                                                        input.setSelection(prefill.length());
+                                                    }
+                                                    doFilter();
+                                                    status(ProviderRegistry.rom().label());
+                                                }
+                                            });
+                                } catch (final Exception e) {
+                                    ui.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    status("目录读取失败：" + e.getMessage());
+                                                }
+                                            });
+                                }
                             }
-                            doFilter();
-                            status(ProviderRegistry.rom().label());
-                        }
-                    });
-                } catch (final Exception e) {
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            status("目录读取失败：" + e.getMessage());
-                        }
-                    });
-                }
-            }
-        }).start();
+                        })
+                .start();
     }
 
     private void doFilter() {
@@ -171,9 +209,15 @@ public class DownloadActivity extends BaseActivity {
         } else if (results.isEmpty()) {
             countView.setText("没有匹配结果");
         } else {
-            countView.setText(q.length() == 0
-                    ? "街机目录前 " + results.size() + " 个"
-                    : "搜索「" + q + "」：" + results.size() + " 个" + (results.size() >= 200 ? "+" : ""));
+            countView.setText(
+                    q.length() == 0
+                            ? "街机目录前 " + results.size() + " 个"
+                            : "搜索「"
+                                    + q
+                                    + "」："
+                                    + results.size()
+                                    + " 个"
+                                    + (results.size() >= 200 ? "+" : ""));
         }
     }
 
@@ -186,45 +230,81 @@ public class DownloadActivity extends BaseActivity {
             return;
         }
         status("开始下载 " + e.name);
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    ProviderRegistry.rom().download(e, dest, new RomSource.Progress() {
-                        long last = 0;
-                        @Override public void onProgress(final long got, final long total) {
-                            long now = System.currentTimeMillis();
-                            if (now - last < 400) return;
-                            last = now;
-                            ui.post(new Runnable() {
-                                @Override public void run() {
-                                    status(total > 0
-                                            ? "下载中 " + (got * 100 / total) + "%   " + got / 1024 + " / " + total / 1024 + " KB"
-                                            : "下载中 " + got / 1024 + " KB");
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    ProviderRegistry.rom()
+                                            .download(
+                                                    e,
+                                                    dest,
+                                                    new RomSource.Progress() {
+                                                        long last = 0;
+
+                                                        @Override
+                                                        public void onProgress(
+                                                                final long got, final long total) {
+                                                            long now = System.currentTimeMillis();
+                                                            if (now - last < 400) return;
+                                                            last = now;
+                                                            ui.post(
+                                                                    new Runnable() {
+                                                                        @Override
+                                                                        public void run() {
+                                                                            status(
+                                                                                    total > 0
+                                                                                            ? "下载中 "
+                                                                                                    + (got
+                                                                                                            * 100
+                                                                                                            / total)
+                                                                                                    + "%   "
+                                                                                                    + got
+                                                                                                            / 1024
+                                                                                                    + " / "
+                                                                                                    + total
+                                                                                                            / 1024
+                                                                                                    + " KB"
+                                                                                            : "下载中 "
+                                                                                                    + got
+                                                                                                            / 1024
+                                                                                                    + " KB");
+                                                                        }
+                                                                    });
+                                                        }
+                                                    });
+                                    ui.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    status("完成：" + e.name);
+                                                    Notify.success("下载完成：" + e.name);
+                                                    adapter.notifyDataSetChanged();
+                                                }
+                                            });
+                                } catch (final Exception ex) {
+                                    ui.post(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    status("下载失败：" + ex.getMessage());
+                                                    Notify.error("下载失败：" + ex.getMessage());
+                                                }
+                                            });
                                 }
-                            });
-                        }
-                    });
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            status("完成：" + e.name);
-                            Notify.success("下载完成：" + e.name);
-                            adapter.notifyDataSetChanged();
-                        }
-                    });
-                } catch (final Exception ex) {
-                    ui.post(new Runnable() {
-                        @Override public void run() {
-                            status("下载失败：" + ex.getMessage());
-                            Notify.error("下载失败：" + ex.getMessage());
-                        }
-                    });
-                }
-            }
-        }).start();
+                            }
+                        })
+                .start();
     }
 
     private void status(final String s) {
-        ui.post(new Runnable() { @Override public void run() { statusView.setText(s); } });
+        ui.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        statusView.setText(s);
+                    }
+                });
     }
 
     private void showMenu() {
@@ -233,36 +313,49 @@ public class DownloadActivity extends BaseActivity {
         final RomSource.RomEntry e = results.get(pos);
         final File dest = Library.fileFor(platform, e.file);
         boolean exists = dest.exists();
-        ActionMenu.Item[] items = exists
-                ? new ActionMenu.Item[]{
-                    new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
-                    new ActionMenu.Item(Icons.DELETE, "删除本地文件").danger()}
-                : new ActionMenu.Item[]{
-                    new ActionMenu.Item(Icons.DOWNLOAD, "下载"),
-                    new ActionMenu.Item(Icons.INFO, "查看详情")};
-        ActionMenu.show(this, e.name, items, new ActionMenu.OnPick() {
-            @Override public void onPick(int i) {
-                if (exists) {
-                    if (i == 0) {
-                        Intent it = new Intent(DownloadActivity.this, EmuActivity.class);
-                        it.putExtra("emu", platform.id);
-                        it.putExtra("rom", dest.getAbsolutePath());
-                        startActivity(it);
-                    } else {
-                        ActionMenu.confirm(DownloadActivity.this, "删除本地文件？", "删除", new Runnable() {
-                            @Override public void run() {
-                                if (Library.delete(platform, e.file)) {
-                                    Notify.success("已删除");
-                                    adapter.notifyDataSetChanged();
-                                } else Notify.error("删除失败");
+        ActionMenu.Item[] items =
+                exists
+                        ? new ActionMenu.Item[] {
+                            new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
+                            new ActionMenu.Item(Icons.DELETE, "删除本地文件").danger()
+                        }
+                        : new ActionMenu.Item[] {
+                            new ActionMenu.Item(Icons.DOWNLOAD, "下载"),
+                            new ActionMenu.Item(Icons.INFO, "查看详情")
+                        };
+        ActionMenu.show(
+                this,
+                e.name,
+                items,
+                new ActionMenu.OnPick() {
+                    @Override
+                    public void onPick(int i) {
+                        if (exists) {
+                            if (i == 0) {
+                                Intent it = new Intent(DownloadActivity.this, EmuActivity.class);
+                                it.putExtra("emu", platform.id);
+                                it.putExtra("rom", dest.getAbsolutePath());
+                                startActivity(it);
+                            } else {
+                                ActionMenu.confirm(
+                                        DownloadActivity.this,
+                                        "删除本地文件？",
+                                        "删除",
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (Library.delete(platform, e.file)) {
+                                                    Notify.success("已删除");
+                                                    adapter.notifyDataSetChanged();
+                                                } else Notify.error("删除失败");
+                                            }
+                                        });
                             }
-                        });
+                        } else {
+                            if (i == 0) download(pos);
+                        }
                     }
-                } else {
-                    if (i == 0) download(pos);
-                }
-            }
-        });
+                });
     }
 
     @Override
@@ -270,9 +363,18 @@ public class DownloadActivity extends BaseActivity {
         if (org.local.gamebox.ui.ActionMenu.handleKeyEvent(ev)) return true;
         if (ev.getAction() == KeyEvent.ACTION_DOWN) {
             int code = ev.getKeyCode();
-            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) { finish(); return true; }
-            if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) { showMenu(); return true; }
-            if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) && list.hasFocus()) {
+            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) {
+                finish();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) {
+                showMenu();
+                return true;
+            }
+            if ((code == KeyEvent.KEYCODE_BUTTON_A
+                            || code == KeyEvent.KEYCODE_ENTER
+                            || code == KeyEvent.KEYCODE_DPAD_CENTER)
+                    && list.hasFocus()) {
                 download(list.getSelectedItemPosition());
                 return true;
             }
@@ -281,11 +383,23 @@ public class DownloadActivity extends BaseActivity {
     }
 
     private class ResultAdapter extends BaseAdapter {
-        @Override public int getCount() { return results.size(); }
-        @Override public Object getItem(int i) { return results.get(i); }
-        @Override public long getItemId(int i) { return i; }
+        @Override
+        public int getCount() {
+            return results.size();
+        }
 
-        @Override public View getView(int position, View convert, ViewGroup parent) {
+        @Override
+        public Object getItem(int i) {
+            return results.get(i);
+        }
+
+        @Override
+        public long getItemId(int i) {
+            return i;
+        }
+
+        @Override
+        public View getView(int position, View convert, ViewGroup parent) {
             Holder h;
             if (convert == null) {
                 LinearLayout row = new LinearLayout(DownloadActivity.this);
@@ -320,7 +434,11 @@ public class DownloadActivity extends BaseActivity {
                 row.addView(st);
 
                 h = new Holder();
-                h.row = row; h.cover = cover; h.name = nm; h.sub = sub; h.state = st;
+                h.row = row;
+                h.cover = cover;
+                h.name = nm;
+                h.sub = sub;
+                h.state = st;
                 row.setTag(h);
                 convert = row;
             } else {
@@ -334,9 +452,10 @@ public class DownloadActivity extends BaseActivity {
             File dest = Library.fileFor(platform, e.file);
             boolean exists = dest.exists();
             long sz = exists ? dest.length() : 0;
-            h.sub.setText(exists
-                    ? (sz / 1024 + " KB · 已下载")
-                    : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
+            h.sub.setText(
+                    exists
+                            ? (sz / 1024 + " KB · 已下载")
+                            : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
             h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
             h.state.setTextColor(exists ? Theme.OK : theme.primary);
 
@@ -347,15 +466,25 @@ public class DownloadActivity extends BaseActivity {
                 h.cover.setImageBitmap(cov);
             } else {
                 // 排队去要（Library 里是单线程的，见那里的注释）
-                Library.ensureCoverAsync(platform, base, new Runnable() {
-                    @Override public void run() { adapter.notifyDataSetChanged(); }
-                });
+                Library.ensureCoverAsync(
+                        platform,
+                        base,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                adapter.notifyDataSetChanged();
+                            }
+                        });
             }
             return convert;
         }
     }
 
     private static class Holder {
-        LinearLayout row; ImageView cover; TextView name; TextView sub; TextView state;
+        LinearLayout row;
+        ImageView cover;
+        TextView name;
+        TextView sub;
+        TextView state;
     }
 }

@@ -30,7 +30,8 @@ public class TopBar {
         cloud.setTypeface(Ui.icons(a));
         cloud.setTextSize(18);
         cloud.setPadding(Ui.dp(10), 0, 0, 0);
-        // top-right corner belongs to the box's system status bar; keep our indicator adjacent to the title
+        // top-right corner belongs to the box's system status bar; keep our indicator adjacent to
+        // the title
         bar.addView(cloud, new LinearLayout.LayoutParams(0, -2, 1));
         applyState(t);
         return bar;
@@ -39,9 +40,13 @@ public class TopBar {
     public static void setNetState(Activity a, int s) {
         state = s;
         final Activity act = a;
-        act.runOnUiThread(new Runnable() {
-            @Override public void run() { applyState(Theme.load(act)); }
-        });
+        act.runOnUiThread(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        applyState(Theme.load(act));
+                    }
+                });
     }
 
     private static void applyState(Theme t) {

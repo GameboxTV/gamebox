@@ -32,11 +32,12 @@ import java.util.Map;
  * 「键位」Dialog：居中暗色弹窗，支持滚动与 ←/→ (L1/R1) 切换 1P/2P。
  *
  * <p>照开源模拟器的做法（RetroArch 的 bind dialog / PPSSPP 的 "Map Key"）：
+ *
  * <ol>
- *   <li>每行只显示「原始游戏键 → 手柄映射键」；选中某行按 A 进入录制态；</li>
- *   <li>录制态下<b>下一个 key-down</b>（{@code repeatCount == 0}）直接写入绑定；</li>
- *   <li>录制态 5 秒无输入或按返回取消；</li>
- *   <li>支持 D-Pad / 摇杆上下滚动，←/→ 或 L1/R1 切换 1P / 2P。</li>
+ *   <li>每行只显示「原始游戏键 → 手柄映射键」；选中某行按 A 进入录制态；
+ *   <li>录制态下<b>下一个 key-down</b>（{@code repeatCount == 0}）直接写入绑定；
+ *   <li>录制态 5 秒无输入或按返回取消；
+ *   <li>支持 D-Pad / 摇杆上下滚动，←/→ 或 L1/R1 切换 1P / 2P。
  * </ol>
  */
 public class KeymapDialog extends Dialog {
@@ -60,24 +61,30 @@ public class KeymapDialog extends Dialog {
 
     private Map<String, int[][]> remap;
     private int player = 0;
+
     /** 正在录制的行（在 pairs 里的下标）；-1 = 普通态。 */
     private int recording = -1;
+
     /** 当前玩家的映射表：一组一个 [游戏键, 设备键]。 */
     private int[][] pairs = new int[0][];
 
     private final Map<Integer, TextView> valueViews = new LinkedHashMap<>();
     private final List<View> rowViews = new ArrayList<>();
+
     /** 行下标 -> pairs 下标；-1 = 恢复默认，-2 = 完成。 */
     private final List<Integer> rowTarget = new ArrayList<>();
+
     private int sel = 0;
     private int stickDirY = 0;
     private int stickDirX = 0;
 
-    private final Runnable timeout = new Runnable() {
-        @Override public void run() {
-            cancelCapture();
-        }
-    };
+    private final Runnable timeout =
+            new Runnable() {
+                @Override
+                public void run() {
+                    cancelCapture();
+                }
+            };
 
     public KeymapDialog(Context c, GameEntry game, OnSaved onSaved) {
         super(c, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
@@ -95,11 +102,13 @@ public class KeymapDialog extends Dialog {
 
         FrameLayout backdrop = new FrameLayout(c);
         backdrop.setBackgroundColor(0xCC0D1014);
-        backdrop.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (recording < 0) saveAndClose();
-            }
-        });
+        backdrop.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (recording < 0) saveAndClose();
+                    }
+                });
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -124,8 +133,9 @@ public class KeymapDialog extends Dialog {
         card.addView(hairline(0x14FFFFFF, 0));
         card.addView(buildFooterHints(c));
 
-        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-                modalW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        FrameLayout.LayoutParams cardLp =
+                new FrameLayout.LayoutParams(
+                        modalW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         backdrop.addView(card, cardLp);
         setContentView(backdrop);
 
@@ -182,11 +192,13 @@ public class KeymapDialog extends Dialog {
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(Ui.dp(14), Ui.dp(5), Ui.dp(14), Ui.dp(5));
             tab.setClickable(true);
-            tab.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    switchPlayer(idx);
-                }
-            });
+            tab.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            switchPlayer(idx);
+                        }
+                    });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             if (i > 0) lp.leftMargin = Ui.dp(8);
             tabs.addView(tab, lp);
@@ -257,7 +269,7 @@ public class KeymapDialog extends Dialog {
         float r = Ui.dp(radiusDp);
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadii(new float[]{0, 0, 0, 0, r, r, r, r});
+        d.setCornerRadii(new float[] {0, 0, 0, 0, r, r, r, r});
         return d;
     }
 
@@ -276,34 +288,38 @@ public class KeymapDialog extends Dialog {
     /** 标定框：选中行 BG3 底 + 主题色描边（与 ActionMenu / SettingsActivity 一致）。 */
     private void highlight() {
         for (int i = 0; i < rowViews.size(); i++) {
-            rowViews.get(i).setBackgroundDrawable(i == sel
-                    ? Ui.card(Theme.BG3, 8, theme.primary)
-                    : Ui.round(0x00000000, 8));
+            rowViews.get(i)
+                    .setBackgroundDrawable(
+                            i == sel
+                                    ? Ui.card(Theme.BG3, 8, theme.primary)
+                                    : Ui.round(0x00000000, 8));
         }
     }
 
     private void ensureVisible(final View row) {
         if (row == null) return;
-        scrollView.post(new Runnable() {
-            @Override public void run() {
-                int top = 0;
-                View cur = row;
-                while (cur != null && cur != scrollContent) {
-                    top += cur.getTop();
-                    Object p = cur.getParent();
-                    cur = p instanceof View ? (View) p : null;
-                }
-                int bottom = top + row.getHeight();
-                int scrollY = scrollView.getScrollY();
-                int height = scrollView.getHeight();
-                int pad = Ui.dp(10);
-                if (top - pad < scrollY) {
-                    scrollView.smoothScrollTo(0, Math.max(0, top - pad));
-                } else if (bottom + pad > scrollY + height) {
-                    scrollView.smoothScrollTo(0, bottom + pad - height);
-                }
-            }
-        });
+        scrollView.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        int top = 0;
+                        View cur = row;
+                        while (cur != null && cur != scrollContent) {
+                            top += cur.getTop();
+                            Object p = cur.getParent();
+                            cur = p instanceof View ? (View) p : null;
+                        }
+                        int bottom = top + row.getHeight();
+                        int scrollY = scrollView.getScrollY();
+                        int height = scrollView.getHeight();
+                        int pad = Ui.dp(10);
+                        if (top - pad < scrollY) {
+                            scrollView.smoothScrollTo(0, Math.max(0, top - pad));
+                        } else if (bottom + pad > scrollY + height) {
+                            scrollView.smoothScrollTo(0, bottom + pad - height);
+                        }
+                    }
+                });
     }
 
     /** 建一次：按键行组 + 底部操作组（恢复默认 / 完成）。之后录键只改右侧胶囊文本。 */
@@ -331,14 +347,16 @@ public class KeymapDialog extends Dialog {
             rowTarget.add(i);
             rowViews.add(row);
             bindingsBox.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    sel = rowViews.indexOf(v);
-                    highlight();
-                    ensureVisible(v);
-                    startCapture(idx);
-                }
-            });
+            row.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            sel = rowViews.indexOf(v);
+                            highlight();
+                            ensureVisible(v);
+                            startCapture(idx);
+                        }
+                    });
         }
 
         LinearLayout actionsBox = new LinearLayout(c);
@@ -349,37 +367,42 @@ public class KeymapDialog extends Dialog {
         actLp.topMargin = Ui.dp(10);
         scrollContent.addView(actionsBox, actLp);
 
-        LinearLayout reset = actionRowView(c, Icons.RESTORE, "恢复默认",
-                "重置 " + currentPlayer() + " 键位", false);
-        reset.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                resetCurrentPlayer();
-            }
-        });
+        LinearLayout reset =
+                actionRowView(c, Icons.RESTORE, "恢复默认", "重置 " + currentPlayer() + " 键位", false);
+        reset.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        resetCurrentPlayer();
+                    }
+                });
         actionsBox.addView(reset, new LinearLayout.LayoutParams(-1, -2));
         rowTarget.add(-1);
         rowViews.add(reset);
 
         actionsBox.addView(hairline(0x0DFFFFFF, 10));
 
-        LinearLayout done = actionRowView(c, Icons.CHECK_CIRCLE, "完成并保存",
-                "返回游戏", true);
-        done.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                saveAndClose();
-            }
-        });
+        LinearLayout done = actionRowView(c, Icons.CHECK_CIRCLE, "完成并保存", "返回游戏", true);
+        done.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        saveAndClose();
+                    }
+                });
         actionsBox.addView(done, new LinearLayout.LayoutParams(-1, -2));
         rowTarget.add(-2);
         rowViews.add(done);
 
         refreshValues();
         highlight();
-        scrollView.post(new Runnable() {
-            @Override public void run() {
-                scrollView.scrollTo(0, 0);
-            }
-        });
+        scrollView.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        scrollView.scrollTo(0, 0);
+                    }
+                });
     }
 
     private LinearLayout bindingRowView(Context c, int key, String srcKeyName) {
@@ -419,8 +442,8 @@ public class KeymapDialog extends Dialog {
         return row;
     }
 
-    private LinearLayout actionRowView(Context c, String iconGlyph, String label, String sub,
-                                       boolean accent) {
+    private LinearLayout actionRowView(
+            Context c, String iconGlyph, String label, String sub, boolean accent) {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -522,11 +545,11 @@ public class KeymapDialog extends Dialog {
             // 录制态：下一个 key-down 就是绑定值（只认 down/repeat0，避开"确认键"的 up）
             if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0) {
                 int code = ev.getKeyCode();
-                if (code == KeyEvent.KEYCODE_BACK) {      // 取消本次录制
+                if (code == KeyEvent.KEYCODE_BACK) { // 取消本次录制
                     cancelCapture();
                     return true;
                 }
-                if (code != KeyEvent.KEYCODE_BUTTON_MODE      // 菜单键/模式键不参与绑定
+                if (code != KeyEvent.KEYCODE_BUTTON_MODE // 菜单键/模式键不参与绑定
                         && code != KeyEvent.KEYCODE_MENU
                         && code != KeyEvent.KEYCODE_BUTTON_SELECT) {
                     bind(recording, code);
@@ -537,12 +560,17 @@ public class KeymapDialog extends Dialog {
         }
         if (ev.getAction() == KeyEvent.ACTION_UP) {
             int code = ev.getKeyCode();
-            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_B
-                    || code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
-                    || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
-                    || code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1
+            if (code == KeyEvent.KEYCODE_BACK
+                    || code == KeyEvent.KEYCODE_BUTTON_B
+                    || code == KeyEvent.KEYCODE_DPAD_UP
+                    || code == KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == KeyEvent.KEYCODE_DPAD_LEFT
+                    || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                    || code == KeyEvent.KEYCODE_BUTTON_L1
+                    || code == KeyEvent.KEYCODE_BUTTON_R1
                     || code == KeyEvent.KEYCODE_BUTTON_X
-                    || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_DPAD_CENTER
+                    || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_BUTTON_A) {
                 return true;
             }
@@ -570,7 +598,8 @@ public class KeymapDialog extends Dialog {
                 if (ev.getRepeatCount() == 0) resetCurrentPlayer();
                 return true;
             }
-            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER
+                    || code == KeyEvent.KEYCODE_ENTER
                     || code == KeyEvent.KEYCODE_BUTTON_A) {
                 if (ev.getRepeatCount() == 0) activateSel();
                 return true;
@@ -596,7 +625,7 @@ public class KeymapDialog extends Dialog {
         this.remap = Controls.remap(feed, game);
         int[][] table = remap.get(currentPlayer());
         pairs = table != null ? table : new int[0][];
-        refreshValues();                                   // 就地更新，不重建
+        refreshValues(); // 就地更新，不重建
     }
 
     private void activateSel() {
@@ -632,7 +661,8 @@ public class KeymapDialog extends Dialog {
             int hMode = MeasureSpec.getMode(heightMeasureSpec);
             int hSize = MeasureSpec.getSize(heightMeasureSpec);
             int capped = hMode == MeasureSpec.UNSPECIFIED ? maxH : Math.min(hSize, maxH);
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(capped, MeasureSpec.AT_MOST));
+            super.onMeasure(
+                    widthMeasureSpec, MeasureSpec.makeMeasureSpec(capped, MeasureSpec.AT_MOST));
         }
     }
 }

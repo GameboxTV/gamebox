@@ -3,13 +3,10 @@ package org.local.gamebox;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/**
- * 全 App 的颜色词表：主题预设（可选）+ 固定中性色 + 语义色 + 手柄键色。
- * 界面上不要写色号，从这里取名字。
- */
+/** 全 App 的颜色词表：主题预设（可选）+ 固定中性色 + 语义色 + 手柄键色。 界面上不要写色号，从这里取名字。 */
 public class Theme {
-    public static final String[] NAMES  = {"amber",  "cyan",   "violet", "green",  "red"};
-    public static final String[] LABELS = {"琥珀橙", "青",     "紫罗兰", "松绿",   "珊瑚红"};
+    public static final String[] NAMES = {"amber", "cyan", "violet", "green", "red"};
+    public static final String[] LABELS = {"琥珀橙", "青", "紫罗兰", "松绿", "珊瑚红"};
     private static final int[][] PRESETS = {
         // primary,      onPrimary
         {0xFFF5A623, 0xFF14161A},
@@ -25,25 +22,30 @@ public class Theme {
     public static final int OK = 0xFF7BA889;
 
     /**
-     * 语义色。固定，不从任何预设派生 —— 预设的 primary 是装饰，DANGER 必须一直是「危险」的意思。
-     * 特意比「珊瑚红」预设的 primary (0xFFE57373) 更饱和：以前两者是同一个色号，
-     * 用户选了珊瑚红，「删除」这一行就和「当前选中」长得一模一样。
+     * 语义色。固定，不从任何预设派生 —— 预设的 primary 是装饰，DANGER 必须一直是「危险」的意思。 特意比「珊瑚红」预设的 primary (0xFFE57373)
+     * 更饱和：以前两者是同一个色号， 用户选了珊瑚红，「删除」这一行就和「当前选中」长得一模一样。
      */
     public static final int DANGER = 0xFFFF5A5F;
 
     /** 底栏提示上的手柄键色（A/B/X/Y）。 */
-    public static final int KEY_A = 0xFF3F7F4F, KEY_B = 0xFF8F4438, KEY_X = 0xFF33527A,
-            KEY_Y = 0xFF8A7A2E, KEY_NEUTRAL = 0xFF232A33;
+    public static final int KEY_A = 0xFF3F7F4F,
+            KEY_B = 0xFF8F4438,
+            KEY_X = 0xFF33527A,
+            KEY_Y = 0xFF8A7A2E,
+            KEY_NEUTRAL = 0xFF232A33;
 
     public int primary, onPrimary, index;
 
     private Theme(int i) {
         index = i;
         int[] p = PRESETS[i];
-        primary = p[0]; onPrimary = p[1];
+        primary = p[0];
+        onPrimary = p[1];
     }
 
-    public static Theme at(int index) { return new Theme(index); }
+    public static Theme at(int index) {
+        return new Theme(index);
+    }
 
     public static Theme load(Context c) {
         String name = prefs(c).getString("theme", "amber");

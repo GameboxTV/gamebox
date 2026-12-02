@@ -25,18 +25,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * 手机上的设置页：这台盒子开一个极小的 HTTP 服务，同一个 WiFi 下的手机打开就能填内容源地址。
  *
- * 为什么要网页：盒子只有遥控器，输入一个 URL 是折磨（这台机器上的输入法还会把 ASCII
- * 当拼音吃掉）。TV Box 们的通行做法就是这个 —— 电视上显示一个地址（和二维码），
+ * <p>为什么要网页：盒子只有遥控器，输入一个 URL 是折磨（这台机器上的输入法还会把 ASCII 当拼音吃掉）。TV Box 们的通行做法就是这个 —— 电视上显示一个地址（和二维码），
  * 手机上输入。
  *
- * 只在「内容源」这一屏显示的时候跑，退出就关（不常驻开端口）。
- * 手写 HTTP 够用：源列表的增删改查加切换，就这几个入口。
+ * <p>只在「内容源」这一屏显示的时候跑，退出就关（不常驻开端口）。 手写 HTTP 够用：源列表的增删改查加切换，就这几个入口。
  */
 public final class SourceServer {
     private static final String TAG = "gamebox";
     private static final int[] PORTS = {8020, 8021, 8022, 8023};
 
-    public interface Status { void onChange(String text); }
+    public interface Status {
+        void onChange(String text);
+    }
 
     private final Status status;
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -44,7 +44,9 @@ public final class SourceServer {
     private Thread thread;
     private int port;
 
-    public SourceServer(Status status) { this.status = status; }
+    public SourceServer(Status status) {
+        this.status = status;
+    }
 
     /** 这几个字一定要有：给电视屏幕显示用。null = 没起来。 */
     public String url() {
@@ -72,7 +74,15 @@ public final class SourceServer {
             port = 0;
             return false;
         }
-        thread = new Thread(new Runnable() { @Override public void run() { loop(); } }, "source-server");
+        thread =
+                new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                loop();
+                            }
+                        },
+                        "source-server");
         thread.setDaemon(true);
         thread.start();
         Log.i(TAG, "设置页已开在 " + url());
@@ -88,7 +98,11 @@ public final class SourceServer {
     }
 
     private void closeQuietly() {
-        if (socket != null) try { socket.close(); } catch (IOException ignored) { }
+        if (socket != null)
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+            }
         socket = null;
     }
 
@@ -101,7 +115,11 @@ public final class SourceServer {
             } catch (Exception e) {
                 if (running.get()) Log.w(TAG, "设置页请求出错：" + e);
             } finally {
-                if (client != null) try { client.close(); } catch (IOException ignored) { }
+                if (client != null)
+                    try {
+                        client.close();
+                    } catch (IOException ignored) {
+                    }
             }
         }
     }
@@ -110,7 +128,8 @@ public final class SourceServer {
 
     private void handle(Socket s) throws IOException {
         s.setSoTimeout(15000);
-        BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"), 4096);
+        BufferedReader in =
+                new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"), 4096);
 
         String request = in.readLine();
         if (request == null) return;
@@ -124,7 +143,10 @@ public final class SourceServer {
         while ((line = in.readLine()) != null && line.length() > 0) {
             int colon = line.indexOf(':');
             if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("Content-Length")) {
-                try { length = Integer.parseInt(line.substring(colon + 1).trim()); } catch (Exception ignored) { }
+                try {
+                    length = Integer.parseInt(line.substring(colon + 1).trim());
+                } catch (Exception ignored) {
+                }
             }
         }
         String body = "";
@@ -156,6 +178,7 @@ public final class SourceServer {
 
     /**
      * 新增（无 id）或保存修改（有 id）。
+     *
      * <p>只有「多了一条源」或「地址变了」才下载；纯改名不碰目录。
      */
     private void renderSave(Socket s, String body) throws IOException {
@@ -180,8 +203,8 @@ public final class SourceServer {
             if (id <= 0 || (urlChanged && wasCurrent)) {
                 Source.install(e.url, new StreamProgress());
             }
-            String ok = id <= 0 ? "已新增 " + Source.displayName(e)
-                    : (urlChanged ? "已保存，地址已更新" : "已保存");
+            String ok =
+                    id <= 0 ? "已新增 " + Source.displayName(e) : (urlChanged ? "已保存，地址已更新" : "已保存");
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
@@ -208,7 +231,10 @@ public final class SourceServer {
     private void renderUse(Socket s, String path) throws IOException {
         int id = number(query(path, "id"));
         Source.Entry e = findById(id);
-        if (e == null) { renderHome(s, "没有这条内容源"); return; }
+        if (e == null) {
+            renderHome(s, "没有这条内容源");
+            return;
+        }
         try {
             Source.install(e.url, new StreamProgress());
             String ok = "已切到 " + Source.displayName(e);
@@ -228,7 +254,11 @@ public final class SourceServer {
     }
 
     private static int number(String s) {
-        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; }
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     /** 取查询串里的一个参数（/use?id=3）。 */
@@ -277,47 +307,92 @@ public final class SourceServer {
 
         StringBuilder h = new StringBuilder();
         h.append("<!doctype html><meta charset=utf-8>")
-         .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
-         .append("<title>内容源 · 游戏盒</title><style>")
-         .append("*{box-sizing:border-box}")
-         .append("body{margin:0;padding:22px 20px 40px;background:").append(bg1)
-         .append(";color:").append(fg).append(";-webkit-text-size-adjust:100%;")
-         .append("font:16px/1.45 system-ui,-apple-system,'Noto Sans SC',sans-serif}")
-         .append("h1{font-size:22px;margin:0 0 2px;font-weight:650}")
-         .append(".sub{color:").append(dim).append(";font-size:13px;margin-bottom:16px}")
-         .append(".card{background:").append(bg2).append(";border:1px solid transparent;border-radius:14px;")
-         .append("padding:14px 16px;margin-bottom:12px}")
-         .append(".card.on{border-color:").append(accentBorder).append("}")
-         .append(".head{display:flex;align-items:center;gap:8px}")
-         .append("h3{margin:0;font-size:17px;font-weight:600;flex:1;min-width:0;")
-         .append("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
-         .append(".card.on h3{color:").append(accent).append("}")
-         .append(".badge{font-size:12px;color:").append(accent).append(";background:").append(accentDim)
-         .append(";border-radius:999px;padding:2px 9px;flex:0 0 auto}")
-         .append(".url{color:").append(dim).append(";font-size:12.5px;margin-top:3px;")
-         .append("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
-         .append("a{color:inherit;text-decoration:none}")
-         .append(".tap{display:block}")
-         .append(".foot{display:flex;gap:8px;margin-top:12px;align-items:center}")
-         .append(".spacer{flex:1}")
-         .append("button,a.btn{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:9px;")
-         .append("padding:9px 14px;display:inline-block;cursor:pointer}")
-         .append(".ghost{background:").append(bg3).append(";color:").append(fg)
-         .append(";border:1px solid ").append(line).append("}")
-         .append(".primary{background:").append(accent).append(";color:").append(onAccent).append(";flex:1}")
-         .append(".danger{background:none;color:").append(danger).append(";font-weight:500;padding:9px 4px}")
-         .append(".add{display:block;text-align:center;color:").append(accent)
-         .append(";font-size:15px;font-weight:600;padding:18px 0 2px}")
-         .append("label{display:block;color:").append(dim).append(";font-size:12px;margin:14px 0 6px}")
-         .append("input{width:100%;font:inherit;color:").append(fg).append(";background:").append(bg3)
-         .append(";border:1px solid ").append(line).append(";border-radius:10px;padding:11px 12px}")
-         .append("input:focus{outline:none;border-color:").append(accent).append("}")
-         .append(".err{color:").append(danger).append(";font-size:14px;margin:0 0 12px}")
-         .append(".empty{color:").append(dim).append(";font-size:15px;padding:6px 0 2px}")
-         .append(".note{color:").append(dim).append(";font-size:12px;margin-top:12px}")
-         .append("</style>")
-         .append("<h1>内容源</h1><div class=sub>")
-         .append(m.gameFiles.size()).append(" 个平台</div>");
+                .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
+                .append("<title>内容源 · 游戏盒</title><style>")
+                .append("*{box-sizing:border-box}")
+                .append("body{margin:0;padding:22px 20px 40px;background:")
+                .append(bg1)
+                .append(";color:")
+                .append(fg)
+                .append(";-webkit-text-size-adjust:100%;")
+                .append("font:16px/1.45 system-ui,-apple-system,'Noto Sans SC',sans-serif}")
+                .append("h1{font-size:22px;margin:0 0 2px;font-weight:650}")
+                .append(".sub{color:")
+                .append(dim)
+                .append(";font-size:13px;margin-bottom:16px}")
+                .append(".card{background:")
+                .append(bg2)
+                .append(";border:1px solid transparent;border-radius:14px;")
+                .append("padding:14px 16px;margin-bottom:12px}")
+                .append(".card.on{border-color:")
+                .append(accentBorder)
+                .append("}")
+                .append(".head{display:flex;align-items:center;gap:8px}")
+                .append("h3{margin:0;font-size:17px;font-weight:600;flex:1;min-width:0;")
+                .append("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
+                .append(".card.on h3{color:")
+                .append(accent)
+                .append("}")
+                .append(".badge{font-size:12px;color:")
+                .append(accent)
+                .append(";background:")
+                .append(accentDim)
+                .append(";border-radius:999px;padding:2px 9px;flex:0 0 auto}")
+                .append(".url{color:")
+                .append(dim)
+                .append(";font-size:12.5px;margin-top:3px;")
+                .append("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
+                .append("a{color:inherit;text-decoration:none}")
+                .append(".tap{display:block}")
+                .append(".foot{display:flex;gap:8px;margin-top:12px;align-items:center}")
+                .append(".spacer{flex:1}")
+                .append(
+                        "button,a.btn{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:9px;")
+                .append("padding:9px 14px;display:inline-block;cursor:pointer}")
+                .append(".ghost{background:")
+                .append(bg3)
+                .append(";color:")
+                .append(fg)
+                .append(";border:1px solid ")
+                .append(line)
+                .append("}")
+                .append(".primary{background:")
+                .append(accent)
+                .append(";color:")
+                .append(onAccent)
+                .append(";flex:1}")
+                .append(".danger{background:none;color:")
+                .append(danger)
+                .append(";font-weight:500;padding:9px 4px}")
+                .append(".add{display:block;text-align:center;color:")
+                .append(accent)
+                .append(";font-size:15px;font-weight:600;padding:18px 0 2px}")
+                .append("label{display:block;color:")
+                .append(dim)
+                .append(";font-size:12px;margin:14px 0 6px}")
+                .append("input{width:100%;font:inherit;color:")
+                .append(fg)
+                .append(";background:")
+                .append(bg3)
+                .append(";border:1px solid ")
+                .append(line)
+                .append(";border-radius:10px;padding:11px 12px}")
+                .append("input:focus{outline:none;border-color:")
+                .append(accent)
+                .append("}")
+                .append(".err{color:")
+                .append(danger)
+                .append(";font-size:14px;margin:0 0 12px}")
+                .append(".empty{color:")
+                .append(dim)
+                .append(";font-size:15px;padding:6px 0 2px}")
+                .append(".note{color:")
+                .append(dim)
+                .append(";font-size:12px;margin-top:12px}")
+                .append("</style>")
+                .append("<h1>内容源</h1><div class=sub>")
+                .append(m.gameFiles.size())
+                .append(" 个平台</div>");
 
         if (error != null) h.append("<div class=err>").append(escape(error)).append("</div>");
 
@@ -331,34 +406,47 @@ public final class SourceServer {
                 continue;
             }
             h.append("<div class='card").append(active ? " on" : "").append("'>");
-            String head = "<div class=head><h3>" + escape(Source.displayName(e)) + "</h3>"
-                    + (active ? "<span class=badge>当前</span>" : "") + "</div>";
+            String head =
+                    "<div class=head><h3>"
+                            + escape(Source.displayName(e))
+                            + "</h3>"
+                            + (active ? "<span class=badge>当前</span>" : "")
+                            + "</div>";
             String url = "<div class=url>" + escape(Source.shortUrl(e.url)) + "</div>";
             if (active) {
                 h.append(head).append(url);
             } else {
-                h.append("<a class=tap href='/use?id=").append(e.id).append("'>")
-                 .append(head).append(url).append("</a>");
+                h.append("<a class=tap href='/use?id=")
+                        .append(e.id)
+                        .append("'>")
+                        .append(head)
+                        .append(url)
+                        .append("</a>");
             }
-            h.append("<div class=foot><a class='btn ghost' href='/?edit=").append(e.id)
-             .append("'>编辑</a><div class=spacer></div>");
+            h.append("<div class=foot><a class='btn ghost' href='/?edit=")
+                    .append(e.id)
+                    .append("'>编辑</a><div class=spacer></div>");
             h.append("<form method=post action=/delete style='margin:0'>")
-             .append("<input type=hidden name=id value=").append(e.id).append(">")
-             .append("<button class=danger>删除</button></form>");
+                    .append("<input type=hidden name=id value=")
+                    .append(e.id)
+                    .append(">")
+                    .append("<button class=danger>删除</button></form>");
             h.append("</div></div>");
         }
 
         if (adding) {
             h.append("<div class=card style='border-color:rgba(167,192,128,.32)'>")
-             .append("<div class=head><h3>新增内容源</h3></div>")
-             .append("<form method=post action=/save>")
-             .append("<label>名称</label>")
-             .append("<input name=name placeholder='留空则用目录自带的名字'>")
-             .append("<label>地址</label>")
-             .append("<input name=url placeholder='").append(escape(Source.DEFAULT_URL)).append("'>")
-             .append("<div class=foot><button class=primary>保存</button>")
-             .append("<a class='btn ghost' href='/'>取消</a></div>")
-             .append("</form></div>");
+                    .append("<div class=head><h3>新增内容源</h3></div>")
+                    .append("<form method=post action=/save>")
+                    .append("<label>名称</label>")
+                    .append("<input name=name placeholder='留空则用目录自带的名字'>")
+                    .append("<label>地址</label>")
+                    .append("<input name=url placeholder='")
+                    .append(escape(Source.DEFAULT_URL))
+                    .append("'>")
+                    .append("<div class=foot><button class=primary>保存</button>")
+                    .append("<a class='btn ghost' href='/'>取消</a></div>")
+                    .append("</form></div>");
         } else {
             h.append("<a class=add href='/?new=1'>+ 新增内容源</a>");
         }
@@ -368,47 +456,75 @@ public final class SourceServer {
     /** 一条进入编辑态的卡片。 */
     private static String editCard(Source.Entry e, boolean active) {
         StringBuilder h = new StringBuilder();
-        h.append("<div class=card").append(active ? " on" : "").append(">")
-         .append("<div class=head><h3>编辑内容源</h3>")
-         .append(active ? "<span class=badge>当前</span>" : "").append("</div>")
-         .append("<form method=post action=/save>")
-         .append("<input type=hidden name=id value=").append(e.id).append(">")
-         .append("<label>名称</label>")
-         .append("<input name=name value='").append(escape(e.name)).append("' placeholder='留空则用目录自带的名字'>")
-         .append("<label>地址</label>")
-         .append("<input name=url value='").append(escape(e.url)).append("'>")
-         .append("<div class=foot><button class=primary>保存</button>")
-         .append("<a class='btn ghost' href='/'>取消</a></div>")
-         .append("<div class=note>改名不重新下载，改地址才会。</div>")
-         .append("</form></div>");
+        h.append("<div class=card")
+                .append(active ? " on" : "")
+                .append(">")
+                .append("<div class=head><h3>编辑内容源</h3>")
+                .append(active ? "<span class=badge>当前</span>" : "")
+                .append("</div>")
+                .append("<form method=post action=/save>")
+                .append("<input type=hidden name=id value=")
+                .append(e.id)
+                .append(">")
+                .append("<label>名称</label>")
+                .append("<input name=name value='")
+                .append(escape(e.name))
+                .append("' placeholder='留空则用目录自带的名字'>")
+                .append("<label>地址</label>")
+                .append("<input name=url value='")
+                .append(escape(e.url))
+                .append("'>")
+                .append("<div class=foot><button class=primary>保存</button>")
+                .append("<a class='btn ghost' href='/'>取消</a></div>")
+                .append("<div class=note>改名不重新下载，改地址才会。</div>")
+                .append("</form></div>");
         return h.toString();
     }
 
-    private static String hex(int c) { return String.format("#%06X", 0xFFFFFF & c); }
+    private static String hex(int c) {
+        return String.format("#%06X", 0xFFFFFF & c);
+    }
 
     /** #RRGGBB + alpha 百分比，给半透明强调色用。 */
     private static String argb(int c, float alpha) {
         int a = Math.round(Math.max(0f, Math.min(1f, alpha)) * 255);
-        return "rgba(" + ((c >> 16) & 0xFF) + "," + ((c >> 8) & 0xFF) + ","
-                + (c & 0xFF) + "," + String.format("%.2f", a / 255f) + ")";
+        return "rgba("
+                + ((c >> 16) & 0xFF)
+                + ","
+                + ((c >> 8) & 0xFF)
+                + ","
+                + (c & 0xFF)
+                + ","
+                + String.format("%.2f", a / 255f)
+                + ")";
     }
 
     private static String escape(String s) {
         if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;").replace("'", "&#39;");
+        return s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     private static void redirect(Socket s, String location) throws IOException {
-        String head = "HTTP/1.1 303 See Other\r\nLocation: " + location
-                + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        String head =
+                "HTTP/1.1 303 See Other\r\nLocation: "
+                        + location
+                        + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         write(s, head.getBytes("UTF-8"));
     }
 
     private static void respond(Socket s, int code, String html) throws IOException {
         byte[] body = html.getBytes("UTF-8");
-        String head = "HTTP/1.1 " + code + " OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-                + "Content-Length: " + body.length + "\r\nConnection: close\r\n\r\n";
+        String head =
+                "HTTP/1.1 "
+                        + code
+                        + " OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+                        + "Content-Length: "
+                        + body.length
+                        + "\r\nConnection: close\r\n\r\n";
         OutputStream out = s.getOutputStream();
         out.write(head.getBytes("UTF-8"));
         out.write(body);
@@ -422,7 +538,8 @@ public final class SourceServer {
     }
 
     private final class StreamProgress implements Source.Progress {
-        @Override public void onStep(int done, int total, String name) {
+        @Override
+        public void onStep(int done, int total, String name) {
             status.onChange("下载中 " + done + "/" + total + "  " + name);
         }
     }

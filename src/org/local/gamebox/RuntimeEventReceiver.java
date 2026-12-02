@@ -10,8 +10,7 @@ import org.local.gamebox.ui.Hud;
 /**
  * 外部运行时发来的事件（见 docs/runtime-protocol.md §3）。
  *
- * <p>运行时前台时大厅不可见，所以提示走 {@link Hud}（同一个样式的悬浮窗），
- * 文案在这里决定 —— 运行时不再自己弹 Toast。
+ * <p>运行时前台时大厅不可见，所以提示走 {@link Hud}（同一个样式的悬浮窗）， 文案在这里决定 —— 运行时不再自己弹 Toast。
  */
 public class RuntimeEventReceiver extends BroadcastReceiver {
 

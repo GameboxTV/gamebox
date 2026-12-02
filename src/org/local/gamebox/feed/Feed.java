@@ -19,21 +19,17 @@ import java.util.zip.GZIPInputStream;
 /**
  * 本地缓存目录：`filesDir/feeddata/manifest.json.gz` + `feed/<平台>.{i18n,games}.json.gz`。规范见 docs/feed.md。
  *
- * ---- 为什么是「清单 + 每平台一份」而不是一个大文件 ----
- * 单文件 4.4 MB，gzip 不能随机访问 —— 想读 ARCADE 也得解压并扫过前面所有平台的数据。
- * 拆开之后：切平台只读那一份（1.1 MB），内存里也只留当前平台；清单只有 260 字节，
- * 设置页报「目录共几条」不用解析任何游戏。
+ * <p>---- 为什么是「清单 + 每平台一份」而不是一个大文件 ---- 单文件 4.4 MB，gzip 不能随机访问 —— 想读 ARCADE 也得解压并扫过前面所有平台的数据。
+ * 拆开之后：切平台只读那一份（1.1 MB），内存里也只留当前平台；清单只有 260 字节， 设置页报「目录共几条」不用解析任何游戏。
  *
- * ---- 为什么手写解析器 ----
- * 见 {@link Json} 的类注释：官方 JsonReader 在这台盒子上走一遍 token 要 2.5 秒。
+ * <p>---- 为什么手写解析器 ---- 见 {@link Json} 的类注释：官方 JsonReader 在这台盒子上走一遍 token 要 2.5 秒。
  *
- * ---- 失败的样子 ----
- * 只有一种情况整份拒绝：`schema` 不认识。其余错误（文件缺失、读不出来）
- * 都只记日志 + 把 error 摆出来，能读到多少算多少。
+ * <p>---- 失败的样子 ---- 只有一种情况整份拒绝：`schema` 不认识。其余错误（文件缺失、读不出来） 都只记日志 + 把 error 摆出来，能读到多少算多少。
  */
 public final class Feed {
     private static final String TAG = "gamebox";
     private static final String SCHEMA = "gamebox.feed/v1";
+
     /** 清单文件名；也是每条内容源地址的最后一段。 */
     public static final String MANIFEST = "manifest.json.gz";
 
@@ -41,15 +37,21 @@ public final class Feed {
     public static final class Manifest {
         /** 外部运行时组件（可选）；没有这一节 = 这个源不提供组件。 */
         public final java.util.List<Plugin> plugins = new java.util.ArrayList<>();
+
         public String id;
+
         /** 源自报的名字，仅在用户没给内容源起名时用作默认显示名（见 Source.displayName）。 */
         public String name;
+
         public String updatedAt;
+
         /** 平台 id → 分片的**绝对地址**（清单里写全，程序不拼接）。 */
         public final Map<String, String> i18nFiles = new HashMap<>();
+
         public final Map<String, String> gameFiles = new HashMap<>();
         public String romOrigin;
         public String coverOrigin;
+
         /** null = 正常。 */
         public String error;
     }
@@ -62,15 +64,17 @@ public final class Feed {
     private String error;
 
     /**
-     * platform.id → 语言 tag → 规范名 → {@link I18n}。人类可读的东西只有这一个来源
-     * （当前为显示名，以后加简介等字段也只往 {@link I18n} 里加，不再新增分片）。
+     * platform.id → 语言 tag → 规范名 → {@link I18n}。人类可读的东西只有这一个来源 （当前为显示名，以后加简介等字段也只往 {@link I18n}
+     * 里加，不再新增分片）。
      */
     private static final Map<String, Map<String, Map<String, I18n>>> I18N = new HashMap<>();
 
     /** 显示名的回退顺序：当前界面语言 → en → 规范名。 */
     private static final String[] LANG_ORDER = {"zh-Hans", "en"};
 
-    private Feed(Platform p) { this.platform = p; }
+    private Feed(Platform p) {
+        this.platform = p;
+    }
 
     /** 分片落地到本地缓存时的相对路径（清单里给的是绝对地址，本地布局归软件）。 */
     public static String localPath(String platformId, boolean i18n) {
@@ -87,9 +91,8 @@ public final class Feed {
     /**
      * 某平台的目录，第一次调用时解析并把结果留着。
      *
-     * 同一平台只解析一次：大厅扫描、封面补图、后台预热可能同时要它，
-     * 各解析一遍既费时又互相抢 GC（实测会从 0.4 s 涨到 1.3 s）。
-     * 等的是「正在解析这份」的线程 —— 它本来就是要这份数据，等是对的。
+     * <p>同一平台只解析一次：大厅扫描、封面补图、后台预热可能同时要它， 各解析一遍既费时又互相抢 GC（实测会从 0.4 s 涨到 1.3 s）。 等的是「正在解析这份」的线程 ——
+     * 它本来就是要这份数据，等是对的。
      */
     public static Feed of(Platform platform) {
         if (platform == null) {
@@ -107,7 +110,9 @@ public final class Feed {
                 if (f != null) return f;
             }
             Feed f = load(platform);
-            synchronized (Feed.class) { cache.put(platform.id, f); }
+            synchronized (Feed.class) {
+                cache.put(platform.id, f);
+            }
             return f;
         }
     }
@@ -123,7 +128,10 @@ public final class Feed {
     private static Object lockFor(String id) {
         synchronized (Feed.class) {
             Object o = LOCKS.get(id);
-            if (o == null) { o = new Object(); LOCKS.put(id, o); }
+            if (o == null) {
+                o = new Object();
+                LOCKS.put(id, o);
+            }
             return o;
         }
     }
@@ -136,13 +144,20 @@ public final class Feed {
         return manifest();
     }
 
-    public Platform platform() { return platform; }
-    public String error() { return error; }
-    public int size() { return games.size(); }
+    public Platform platform() {
+        return platform;
+    }
+
+    public String error() {
+        return error;
+    }
+
+    public int size() {
+        return games.size();
+    }
 
     /**
-     * 某平台的 i18n 表：语言 tag → 规范名 → {@link I18n}。第一次调用时才读（一份几十 KB 的 gz）。
-     * 大厅只靠它显示中文名 —— 不需要解析任何游戏条目。
+     * 某平台的 i18n 表：语言 tag → 规范名 → {@link I18n}。第一次调用时才读（一份几十 KB 的 gz）。 大厅只靠它显示中文名 —— 不需要解析任何游戏条目。
      */
     public static Map<String, Map<String, I18n>> i18n(Platform platform) {
         if (platform == null) return Collections.emptyMap();
@@ -156,7 +171,9 @@ public final class Feed {
                 if (m != null) return m;
             }
             Map<String, Map<String, I18n>> m = loadI18n(platform);
-            synchronized (Feed.class) { I18N.put(platform.id, m); }
+            synchronized (Feed.class) {
+                I18N.put(platform.id, m);
+            }
             return m;
         }
     }
@@ -180,7 +197,9 @@ public final class Feed {
     }
 
     /** 这个平台的全部条目（按名字排序）。没有就是空表。 */
-    public List<FeedGame> games() { return games; }
+    public List<FeedGame> games() {
+        return games;
+    }
 
     public FeedGame find(String gameName) {
         if (gameName == null) return null;
@@ -219,21 +238,44 @@ public final class Feed {
         return out;
     }
 
-    private static final Comparator<FeedGame> BY_SCORE = new Comparator<FeedGame>() {
-        @Override public int compare(FeedGame a, FeedGame b) {
-            int d = a.score - b.score;
-            return d != 0 ? d : a.name.compareToIgnoreCase(b.name);
-        }
-    };
+    private static final Comparator<FeedGame> BY_SCORE =
+            new Comparator<FeedGame>() {
+                @Override
+                public int compare(FeedGame a, FeedGame b) {
+                    int d = a.score - b.score;
+                    return d != 0 ? d : a.name.compareToIgnoreCase(b.name);
+                }
+            };
 
     // ---------------------------------------------------------------- 快捷方式（大多数调用点只用这些）
 
     // ---------------------------------------------------------------- 读
 
-    private static final String[] MANIFEST_KEYS =
-            {"feed", "schema", "id", "name", "updatedAt", "generator", "filter",
-             "count", "platforms", "i18n", "games", "origins", "rom", "cover", "file",
-             "plugins", "urls", "version", "package", "abi", "minSdk", "crc32", "size"};
+    private static final String[] MANIFEST_KEYS = {
+        "feed",
+        "schema",
+        "id",
+        "name",
+        "updatedAt",
+        "generator",
+        "filter",
+        "count",
+        "platforms",
+        "i18n",
+        "games",
+        "origins",
+        "rom",
+        "cover",
+        "file",
+        "plugins",
+        "urls",
+        "version",
+        "package",
+        "abi",
+        "minSdk",
+        "crc32",
+        "size"
+    };
 
     private static Manifest loadManifest() {
         long t0 = System.currentTimeMillis();
@@ -256,21 +298,31 @@ public final class Feed {
             Log.w(TAG, m.error);
             return m;
         }
-        Log.i(TAG, "feed 清单 " + m.id + ": " + m.gameFiles.size() + " 个平台，"
-                + (System.currentTimeMillis() - t0) + " ms");
+        Log.i(
+                TAG,
+                "feed 清单 "
+                        + m.id
+                        + ": "
+                        + m.gameFiles.size()
+                        + " 个平台，"
+                        + (System.currentTimeMillis() - t0)
+                        + " ms");
         return m;
     }
 
     /** 解析清单（从任意流）。安装新源时先用它校验，再决定要不要落盘。 */
     public static Manifest parseManifest(InputStream raw) {
         Manifest m = new Manifest();
-        if (App.ctx() == null) { m.error = "没有 context"; return m; }
+        if (App.ctx() == null) {
+            m.error = "没有 context";
+            return m;
+        }
         try {
             Json j = Json.read(gunzip(raw));
             j.expect('{');
             while (!j.closed('}')) {
                 int k = j.keyOf(MANIFEST_KEYS);
-                if (k == 0) {                       // feed
+                if (k == 0) { // feed
                     j.expect('{');
                     while (!j.closed('}')) {
                         int f = j.keyOf(MANIFEST_KEYS);
@@ -374,24 +426,44 @@ public final class Feed {
         j.expect('{');
         while (!j.closed('}')) {
             int k = j.keyOf(MANIFEST_KEYS);
-            if (k == 12) m.romOrigin = j.string();       // "rom"
+            if (k == 12) m.romOrigin = j.string(); // "rom"
             else if (k == 13) m.coverOrigin = j.string();
             else j.skip();
             j.commaUnlessEnd();
         }
     }
 
-    private static final String[] PART_KEYS =
-            {"feed", "schema", "id", "platform", "count", "i18n", "games",
-             "name", "files", "crc32", "size", "urls", "rom", "cover", "file",
-             "controls"};
+    private static final String[] PART_KEYS = {
+        "feed",
+        "schema",
+        "id",
+        "platform",
+        "count",
+        "i18n",
+        "games",
+        "name",
+        "files",
+        "crc32",
+        "size",
+        "urls",
+        "rom",
+        "cover",
+        "file",
+        "controls"
+    };
 
     /** 条目（url / crc / 封面 / 内层 rom）。下载页要它，大厅不要。 */
     private static Feed load(Platform p) {
         Feed f = new Feed(p);
         Manifest m = manifest();
-        if (m.error != null) { f.error = m.error; return f; }
-        if (!m.gameFiles.containsKey(p.id)) { f.error = "清单里没有平台 " + p.id; return f; }
+        if (m.error != null) {
+            f.error = m.error;
+            return f;
+        }
+        if (!m.gameFiles.containsKey(p.id)) {
+            f.error = "清单里没有平台 " + p.id;
+            return f;
+        }
         String file = localPath(p.id, false);
         long t0 = System.currentTimeMillis();
         try {
@@ -404,13 +476,23 @@ public final class Feed {
                 else j.skip();
                 j.commaUnlessEnd();
             }
-            Collections.sort(f.games, new Comparator<FeedGame>() {
-                @Override public int compare(FeedGame a, FeedGame b) {
-                    return a.name.compareToIgnoreCase(b.name);
-                }
-            });
-            Log.i(TAG, "feed " + p.id + " 条目: " + f.games.size() + " 条，"
-                    + (System.currentTimeMillis() - t0) + " ms");
+            Collections.sort(
+                    f.games,
+                    new Comparator<FeedGame>() {
+                        @Override
+                        public int compare(FeedGame a, FeedGame b) {
+                            return a.name.compareToIgnoreCase(b.name);
+                        }
+                    });
+            Log.i(
+                    TAG,
+                    "feed "
+                            + p.id
+                            + " 条目: "
+                            + f.games.size()
+                            + " 条，"
+                            + (System.currentTimeMillis() - t0)
+                            + " ms");
         } catch (Exception e) {
             f.error = "平台 " + p.id + " 读取失败：" + e;
             Log.w(TAG, f.error);
@@ -422,7 +504,10 @@ public final class Feed {
     private static Map<String, Map<String, I18n>> loadI18n(Platform p) {
         Map<String, Map<String, I18n>> out = new HashMap<>();
         Manifest m = manifest();
-        if (m.error != null) { Log.w(TAG, "i18n 跳过：" + m.error); return out; }
+        if (m.error != null) {
+            Log.w(TAG, "i18n 跳过：" + m.error);
+            return out;
+        }
         if (!m.i18nFiles.containsKey(p.id)) return out;
         String file = localPath(p.id, true);
         long t0 = System.currentTimeMillis();
@@ -431,14 +516,21 @@ public final class Feed {
             j.expect('{');
             while (!j.closed('}')) {
                 int k = j.keyOf(PART_KEYS);
-                if (k == 5) readI18n(j, out);          // "i18n"
+                if (k == 5) readI18n(j, out); // "i18n"
                 else j.skip();
                 j.commaUnlessEnd();
             }
             int n = 0;
             for (Map<String, I18n> t : out.values()) n += t.size();
-            Log.i(TAG, "feed " + p.id + " i18n: " + n + " 条，"
-                    + (System.currentTimeMillis() - t0) + " ms");
+            Log.i(
+                    TAG,
+                    "feed "
+                            + p.id
+                            + " i18n: "
+                            + n
+                            + " 条，"
+                            + (System.currentTimeMillis() - t0)
+                            + " ms");
         } catch (Exception e) {
             Log.w(TAG, "平台 " + p.id + " i18n 读取失败：" + e);
         }
@@ -474,14 +566,14 @@ public final class Feed {
         j.expect('{');
         while (!j.closed('}')) {
             int k = j.keyOf(PART_KEYS);
-            if (k == 1) {                       // schema
+            if (k == 1) { // schema
                 String s = j.string();
                 if (!SCHEMA.equals(s)) throw new IOException("不认识的 schema：" + s);
-            } else if (k == 3) {                // platform
+            } else if (k == 3) { // platform
                 String s = j.string();
                 if (!p.id.equals(s)) throw new IOException("平台对不上：" + s);
             } else {
-                j.skip();                       // count / updatedAt / id：清单里已经有了
+                j.skip(); // count / updatedAt / id：清单里已经有了
             }
             j.commaUnlessEnd();
         }
@@ -543,10 +635,7 @@ public final class Feed {
         g.size = size;
     }
 
-    /**
-     * controls{}：{"1P": [[游戏键, 设备键], …], "2P": […]}
-     * 纯键码对键码，没有名字；不提供就是"这个游戏不改键"。
-     */
+    /** controls{}：{"1P": [[游戏键, 设备键], …], "2P": […]} 纯键码对键码，没有名字；不提供就是"这个游戏不改键"。 */
     private static java.util.Map<String, int[][]> readControls(Json j) throws IOException {
         java.util.Map<String, int[][]> out = new java.util.LinkedHashMap<>();
         j.expect('{');
@@ -573,7 +662,7 @@ public final class Feed {
                 n++;
                 j.commaUnlessEnd();
             }
-            if (n == 2 && a > 0 && b > 0) list.add(new int[]{a, b});
+            if (n == 2 && a > 0 && b > 0) list.add(new int[] {a, b});
             j.commaUnlessEnd();
         }
         return list.toArray(new int[list.size()][]);

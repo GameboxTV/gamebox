@@ -3,11 +3,10 @@ package org.local.gamebox.core;
 /**
  * 一个内核会话。
  *
- * 界面只认这条接口：启动、跑一帧、拿纹理、吃按键、存档。至于这个内核是
- * 小鸡的主机核还是 FBA 的 bridge、它要 dlopen 什么、它认什么按键、它的帧缓冲
- * 长什么形状，都关在 adapter 里。
+ * <p>界面只认这条接口：启动、跑一帧、拿纹理、吃按键、存档。至于这个内核是 小鸡的主机核还是 FBA 的 bridge、它要 dlopen 什么、它认什么按键、它的帧缓冲 长什么形状，都关在
+ * adapter 里。
  *
- * 以前这些都写在 EmuActivity 里，用 `if (arcade)` 分叉，一共 12 处。
+ * <p>以前这些都写在 EmuActivity 里，用 `if (arcade)` 分叉，一共 12 处。
  */
 public interface CoreSession {
 
@@ -26,11 +25,9 @@ public interface CoreSession {
     int displayHeight();
 
     /**
-     * 4 个顶点的纹理坐标，顺序和渲染器的顶点顺序一致：
-     * 0=(x1,y0) 1=(x1,y1) 2=(x0,y0) 3=(x0,y1)。
+     * 4 个顶点的纹理坐标，顺序和渲染器的顶点顺序一致： 0=(x1,y0) 1=(x1,y1) 2=(x0,y0) 3=(x0,y1)。
      *
-     * 每个内核的帧缓冲形状不一样（主机核是正方形一块，FBA 是固定 1024x512
-     * 里用左上角一块，竖屏板还要转），所以坐标由 adapter 给。
+     * <p>每个内核的帧缓冲形状不一样（主机核是正方形一块，FBA 是固定 1024x512 里用左上角一块，竖屏板还要转），所以坐标由 adapter 给。
      */
     void textureCoords(float[] out8);
 

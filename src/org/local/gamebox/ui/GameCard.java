@@ -26,11 +26,12 @@ public class GameCard extends FrameLayout {
         super(a);
 
         CardDrawable off = new CardDrawable(Theme.BG2, 0, RADIUS_DP, 0, GLOW_DP);
-        CardDrawable on = new CardDrawable(Theme.BG2, theme.primary, RADIUS_DP, RING_DP, GLOW_DP)
-                .withGlow(theme.primary);
+        CardDrawable on =
+                new CardDrawable(Theme.BG2, theme.primary, RADIUS_DP, RING_DP, GLOW_DP)
+                        .withGlow(theme.primary);
         StateListDrawable bg = new StateListDrawable();
-        bg.addState(new int[]{android.R.attr.state_selected}, on);
-        bg.addState(new int[]{}, off);
+        bg.addState(new int[] {android.R.attr.state_selected}, on);
+        bg.addState(new int[] {}, off);
         setBackgroundDrawable(bg);
         int pad = Ui.dp(GLOW_DP);
         setPadding(pad, pad, pad, pad);

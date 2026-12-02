@@ -27,16 +27,15 @@ import java.util.zip.ZipFile;
 /**
  * 本地游戏：读、改名、删、刷封面、启动，全在这里。
  *
- * 这个模块是「本地游戏」这件事的唯一入口。以前不是：
- * 改名要「改字段 + GameDb.store」两步，这一步在 6 个地方各写一遍；
- * 刷新封面有两份不同实现，第三份又是另一种；删除和启动各写 4 遍；
- * 详情页为了找一个游戏，把整个平台的目录重扫一遍。
+ * <p>这个模块是「本地游戏」这件事的唯一入口。以前不是： 改名要「改字段 + GameDb.store」两步，这一步在 6 个地方各写一遍；
+ * 刷新封面有两份不同实现，第三份又是另一种；删除和启动各写 4 遍； 详情页为了找一个游戏，把整个平台的目录重扫一遍。
  *
- * 凡是「改了就得存盘」的动作，存盘在这个模块内部完成，调用方不用知道 GameDb 的存在。
+ * <p>凡是「改了就得存盘」的动作，存盘在这个模块内部完成，调用方不用知道 GameDb 的存在。
  */
 public class Library {
     /** 启动模拟器 / 打开详情页要带的 extra。只在这里定义，两边都引用。 */
     public static final String EXTRA_PLATFORM = "emu";
+
     public static final String EXTRA_ROM = "rom";
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -44,8 +43,7 @@ public class Library {
     /**
      * 封面取图只有一个线程。
      *
-     * 不只是省线程：下载页以前给每一行各起一个线程去要封面，这台盒子的系统 OpenSSL
-     * 在并发握手时会 double free（见 Net 的类注释），一屏 8 行就能把进程带走。
+     * <p>不只是省线程：下载页以前给每一行各起一个线程去要封面，这台盒子的系统 OpenSSL 在并发握手时会 double free（见 Net 的类注释），一屏 8 行就能把进程带走。
      * 一张封面才几十 KB，串行完全够。
      */
     private static final java.util.concurrent.ExecutorService COVERS =
@@ -57,11 +55,14 @@ public class Library {
         List<GameEntry> out = new ArrayList<>();
         File[] files = Files.gamesDir(platform).listFiles();
         if (files == null) return out;
-        Arrays.sort(files, new Comparator<File>() {
-            @Override public int compare(File a, File b) {
-                return a.getName().compareToIgnoreCase(b.getName());
-            }
-        });
+        Arrays.sort(
+                files,
+                new Comparator<File>() {
+                    @Override
+                    public int compare(File a, File b) {
+                        return a.getName().compareToIgnoreCase(b.getName());
+                    }
+                });
         for (File f : files) {
             if (!f.isFile()) continue;
             if (!platform.acceptsRom(f.getName())) continue;
@@ -98,10 +99,7 @@ public class Library {
         return null;
     }
 
-    /**
-     * 一个 ROM 的身份：街机 zip 用文件名（驱动名），主机 zip 用包里的 ROM 名。
-     * 扫描、删除、封面缓存都认这一个 key。
-     */
+    /** 一个 ROM 的身份：街机 zip 用文件名（驱动名），主机 zip 用包里的 ROM 名。 扫描、删除、封面缓存都认这一个 key。 */
     static String romBaseOf(Platform platform, File f) {
         String lower = f.getName().toLowerCase();
         if (!platform.arcade && lower.endsWith(".zip")) {
@@ -122,7 +120,10 @@ public class Library {
             }
         } catch (Exception ignored) {
         } finally {
-            try { if (zf != null) zf.close(); } catch (Exception ignored) {}
+            try {
+                if (zf != null) zf.close();
+            } catch (Exception ignored) {
+            }
         }
         return null;
     }
@@ -142,7 +143,7 @@ public class Library {
     /** 删一个 ROM 文件，顺手把它的元数据和封面缓存也清掉。 */
     public static boolean delete(Platform platform, String fileName) {
         File f = fileFor(platform, fileName);
-        String romBase = romBaseOf(platform, f);   // 删之前取，主机 zip 要开包
+        String romBase = romBaseOf(platform, f); // 删之前取，主机 zip 要开包
         boolean gone = f.delete();
         if (gone) {
             GameDb.remove(platform, romBase);
@@ -157,25 +158,26 @@ public class Library {
         return Files.gamesDir(platform);
     }
 
-    /**
-     * 保证某个 romBase 的封面在本地（没有就去上游要一次）。
-     * 下载页给还没下载的条目配缩略图时用 —— 它要的是「本地有没有这张图」，
-     * 不是「封面源长什么样」。
-     */
+    /** 保证某个 romBase 的封面在本地（没有就去上游要一次）。 下载页给还没下载的条目配缩略图时用 —— 它要的是「本地有没有这张图」， 不是「封面源长什么样」。 */
     public static void ensureCover(Platform platform, String romBase) throws Exception {
         ProviderRegistry.cover().get(platform, romBase);
     }
 
     /** 后台要一张封面，拿到（或失败）后回 UI 线程。界面不用自己起线程。 */
-    public static void ensureCoverAsync(final Platform platform, final String romBase, final Runnable onDone) {
-        COVERS.execute(new Runnable() { @Override public void run() {
-            try {
-                ensureCover(platform, romBase);
-            } catch (Exception ignored) {
-                // 瞬时失败：下次再试
-            }
-            if (onDone != null) MAIN.post(onDone);
-        }});
+    public static void ensureCoverAsync(
+            final Platform platform, final String romBase, final Runnable onDone) {
+        COVERS.execute(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            ensureCover(platform, romBase);
+                        } catch (Exception ignored) {
+                            // 瞬时失败：下次再试
+                        }
+                        if (onDone != null) MAIN.post(onDone);
+                    }
+                });
     }
 
     /** 这个平台上某个文件名对应的本地文件（不创建）。 */
@@ -187,15 +189,17 @@ public class Library {
         return fileFor(platform, fileName).exists();
     }
 
-    /**
-     * 记一笔「玩过」。写盘在后台线程：调用方紧接着就要起模拟器，
-     * 不该为了写一个 JSON 卡在 UI 线程上。
-     */
+    /** 记一笔「玩过」。写盘在后台线程：调用方紧接着就要起模拟器， 不该为了写一个 JSON 卡在 UI 线程上。 */
     public static void markPlayed(final GameEntry g) {
         g.lastPlayed = System.currentTimeMillis();
-        new Thread(new Runnable() { @Override public void run() {
-            GameDb.store(g);
-        }}).start();
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                GameDb.store(g);
+                            }
+                        })
+                .start();
     }
 
     // ---------------------------------------------------------------- 封面
@@ -212,45 +216,50 @@ public class Library {
     /**
      * 丢掉缓存重新刮一张，然后落盘，最后回 UI 线程。
      *
-     * 三种结局分得清：
-     *   ok      → 拿到了
-     *   missing → 上游明确说没有（以后不再自动重试）
-     *   其它    → 这次网络不行，状态不动（下次还会试）
+     * <p>三种结局分得清： ok → 拿到了 missing → 上游明确说没有（以后不再自动重试） 其它 → 这次网络不行，状态不动（下次还会试）
      */
     public static void refreshCover(final GameEntry g, final Runnable onDone) {
-        COVERS.execute(new Runnable() { @Override public void run() {
-            try {
-                File f = ProviderRegistry.cover().refresh(g.platform, g.romBase);
-                g.coverState = f != null ? "ok" : "missing";
-                GameDb.store(g);
-            } catch (Exception ignored) {
-                // 瞬时失败：状态留着，下次再试
-            }
-            if (onDone != null) MAIN.post(onDone);
-        }});
+        COVERS.execute(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            File f = ProviderRegistry.cover().refresh(g.platform, g.romBase);
+                            g.coverState = f != null ? "ok" : "missing";
+                            GameDb.store(g);
+                        } catch (Exception ignored) {
+                            // 瞬时失败：状态留着，下次再试
+                        }
+                        if (onDone != null) MAIN.post(onDone);
+                    }
+                });
     }
 
-    /**
-     * 后台给缺封面的游戏补图，每刮到一张就通知一次。
-     * 落盘只在最后做一遍 —— 以前每刮一张就把整个平台的 JSON 重写一次。
-     */
+    /** 后台给缺封面的游戏补图，每刮到一张就通知一次。 落盘只在最后做一遍 —— 以前每刮一张就把整个平台的 JSON 重写一次。 */
     public static void scrapeAsync(final List<GameEntry> games, final Runnable onEach) {
-        new Thread(new Runnable() { @Override public void run() {
-            Set<Platform> touched = new HashSet<>();
-            for (GameEntry g : games) {
-                if ("ok".equals(g.coverState) || "missing".equals(g.coverState)) continue;
-                try {
-                    File f = ProviderRegistry.cover().get(g.platform, g.romBase);
-                    g.coverState = f != null ? "ok" : "missing";
-                    GameDb.put(g.platform, g.romBase, g);
-                    touched.add(g.platform);
-                    if (onEach != null) MAIN.post(onEach);
-                } catch (Exception ignored) {
-                    // 瞬时网络错误：留着 none（重试），别钉成 missing
-                }
-            }
-            for (Platform p : touched) GameDb.save(p);
-        }}).start();
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                Set<Platform> touched = new HashSet<>();
+                                for (GameEntry g : games) {
+                                    if ("ok".equals(g.coverState) || "missing".equals(g.coverState))
+                                        continue;
+                                    try {
+                                        File f =
+                                                ProviderRegistry.cover().get(g.platform, g.romBase);
+                                        g.coverState = f != null ? "ok" : "missing";
+                                        GameDb.put(g.platform, g.romBase, g);
+                                        touched.add(g.platform);
+                                        if (onEach != null) MAIN.post(onEach);
+                                    } catch (Exception ignored) {
+                                        // 瞬时网络错误：留着 none（重试），别钉成 missing
+                                    }
+                                }
+                                for (Platform p : touched) GameDb.save(p);
+                            }
+                        })
+                .start();
     }
 
     /** 把这条游戏的内存改动落盘（键位绑定等）。存盘只走这里，见类注释。 */
@@ -276,7 +285,7 @@ public class Library {
     public static void play(Activity from, GameEntry g) {
         markPlayed(g);
         if (FlashRuntime.handles(g.platform)) {
-            FlashRuntime.play(from, g);        // 组件够了就玩，不够先装（不建内核）
+            FlashRuntime.play(from, g); // 组件够了就玩，不够先装（不建内核）
             return;
         }
         from.startActivity(emulatorIntent(from, g));

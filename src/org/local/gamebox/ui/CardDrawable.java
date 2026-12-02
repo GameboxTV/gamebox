@@ -11,10 +11,9 @@ import android.graphics.drawable.Drawable;
 /**
  * Card surface: rounded fill + optional hairline ring + soft outer glow/shadow.
  *
- * The glow is painted inside the drawable's own padding band, so the content
- * area never shrinks when the card is focused. Used as the background of
- * {@link GameCard}; pair two instances in a StateListDrawable to react to
- * state_selected.
+ * <p>The glow is painted inside the drawable's own padding band, so the content area never shrinks
+ * when the card is focused. Used as the background of {@link GameCard}; pair two instances in a
+ * StateListDrawable to react to state_selected.
  */
 public class CardDrawable extends Drawable {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -81,7 +80,18 @@ public class CardDrawable extends Drawable {
         }
     }
 
-    @Override public void setAlpha(int alpha) { fill.setAlpha(alpha); }
-    @Override public void setColorFilter(ColorFilter cf) { fill.setColorFilter(cf); }
-    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    @Override
+    public void setAlpha(int alpha) {
+        fill.setAlpha(alpha);
+    }
+
+    @Override
+    public void setColorFilter(ColorFilter cf) {
+        fill.setColorFilter(cf);
+    }
+
+    @Override
+    public int getOpacity() {
+        return PixelFormat.TRANSLUCENT;
+    }
 }

@@ -1,21 +1,21 @@
 package org.local.gamebox;
 
-import java.io.Closeable;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
 
 /**
  * 基于 mbedTLS 3.6.8（jni/tls_jni.c + assets/cacert.pem）的 TLS 客户端包装。
  *
- * <p>盒子是 Android 4.4.2（API 19），系统自带 OpenSSL 既缺 AES-GCM / TLS 1.3 套件，
- * 系统信任库也缺 Let's Encrypt 的 ISRG Root X1/X2，还会在并发握手时 double-free。
- * DNS 解析、TCP 建连与超时控制继续交给 Java {@link Socket}，加密记录与证书校验全部走 mbedTLS。
+ * <p>盒子是 Android 4.4.2（API 19），系统自带 OpenSSL 既缺 AES-GCM / TLS 1.3 套件， 系统信任库也缺 Let's Encrypt 的 ISRG
+ * Root X1/X2，还会在并发握手时 double-free。 DNS 解析、TCP 建连与超时控制继续交给 Java {@link Socket}，加密记录与证书校验全部走 mbedTLS。
  */
 final class TlsSocket implements Closeable {
     static {
@@ -128,12 +128,19 @@ final class TlsSocket implements Closeable {
     }
 
     private static void closeQuietly(Socket s) {
-        try { s.close(); } catch (Exception ignored) { }
+        try {
+            s.close();
+        } catch (Exception ignored) {
+        }
     }
 
     private static native int nativeInit(byte[] caPem);
+
     private native long nativeOpen(String host);
+
     private native int nativeWrite(long handle, byte[] data, int off, int len);
+
     private native int nativeRead(long handle, byte[] out, int off, int len);
+
     private native void nativeClose(long handle);
 }

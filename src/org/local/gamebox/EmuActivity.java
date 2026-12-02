@@ -1,11 +1,5 @@
 package org.local.gamebox;
 
-import org.local.gamebox.core.CoreSession;
-import org.local.gamebox.core.Cores;
-import org.local.gamebox.scrape.GameEntry;
-import org.local.gamebox.scrape.Library;
-import org.local.gamebox.ui.Icons;
-
 import android.content.Intent;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
@@ -15,6 +9,12 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Window;
 import android.view.WindowManager;
+
+import org.local.gamebox.core.CoreSession;
+import org.local.gamebox.core.Cores;
+import org.local.gamebox.scrape.GameEntry;
+import org.local.gamebox.scrape.Library;
+import org.local.gamebox.ui.Icons;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -26,17 +26,14 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /**
- * 模拟器界面。跑在 :emu 进程（见 manifest）—— 所有小鸡核心导出同一批
- * Java_com_xiaoji_emu_BaseVrActivity_* 符号，一个进程只能载一个核，退出就杀进程。
+ * 模拟器界面。跑在 :emu 进程（见 manifest）—— 所有小鸡核心导出同一批 Java_com_xiaoji_emu_BaseVrActivity_*
+ * 符号，一个进程只能载一个核，退出就杀进程。
  *
- * 这里只做三件事：把按键翻译成「玩家 + 原始码」交给内核、管菜单、铺一块 GL 画布。
- * 内核之间的差异（载哪个 so、认什么键、帧缓冲什么形状、怎么存档）都在
- * {@link CoreSession} 的两个 adapter 里。
+ * <p>这里只做三件事：把按键翻译成「玩家 + 原始码」交给内核、管菜单、铺一块 GL 画布。 内核之间的差异（载哪个 so、认什么键、帧缓冲什么形状、怎么存档）都在 {@link
+ * CoreSession} 的两个 adapter 里。
  *
- * GL 约定：
- *  - GLSurfaceView + 默认 EGL 配置（RGB565），Java 侧用 GLES1 固定管线
- *  - 每帧：内核跑一帧 → 拿它渲染好的纹理 → 按比例居中画一个带纹理的四边形
- *  - 音频由内核自己出（OpenSL ES）
+ * <p>GL 约定： - GLSurfaceView + 默认 EGL 配置（RGB565），Java 侧用 GLES1 固定管线 - 每帧：内核跑一帧 → 拿它渲染好的纹理 →
+ * 按比例居中画一个带纹理的四边形 - 音频由内核自己出（OpenSL ES）
  */
 public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     private static final String TAG = "gamebox";
@@ -60,8 +57,10 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow()
+                .setFlags(
+                        WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                        WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         Intent intent = getIntent();
@@ -94,21 +93,26 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         }
 
         session = Cores.create(getApplicationContext(), Platform.of(emuType), romPath, intent);
-        gamepadPorts.attach(this, new GamepadPorts.Listener() {
-            @Override public void onConnected(int player, int deviceId, String name) {
-                org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已连接");
-            }
-
-            @Override public void onDisconnected(int player, int deviceId) {
-                Integer old = stickState.remove(deviceId);
-                if (old != null && old != 0 && coreReady) {
-                    for (int i = 0; i < 4; i++) {
-                        if ((old & (1 << i)) != 0) session.key(player, STICK_CODES[i], false);
+        gamepadPorts.attach(
+                this,
+                new GamepadPorts.Listener() {
+                    @Override
+                    public void onConnected(int player, int deviceId, String name) {
+                        org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已连接");
                     }
-                }
-                org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已断开");
-            }
-        });
+
+                    @Override
+                    public void onDisconnected(int player, int deviceId) {
+                        Integer old = stickState.remove(deviceId);
+                        if (old != null && old != 0 && coreReady) {
+                            for (int i = 0; i < 4; i++) {
+                                if ((old & (1 << i)) != 0)
+                                    session.key(player, STICK_CODES[i], false);
+                            }
+                        }
+                        org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已断开");
+                    }
+                });
 
         view = new GLSurfaceView(this);
         view.setKeepScreenOn(true);
@@ -131,7 +135,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         int code = ev.getKeyCode();
         boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
 
-        if (menuShowing) return true;   // 菜单开着就别喂内核，也别再开菜单
+        if (menuShowing) return true; // 菜单开着就别喂内核，也别再开菜单
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (!down) showMenu();
             return true;
@@ -140,7 +144,9 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
 
         // SELECT+START 开菜单。这套手柄发的是 196/197，标准手柄是 BUTTON_SELECT/START
         if (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == 196) selectDown = down;
-        if (code == KeyEvent.KEYCODE_BUTTON_START || code == 197 || code == KeyEvent.KEYCODE_ENTER) {
+        if (code == KeyEvent.KEYCODE_BUTTON_START
+                || code == 197
+                || code == KeyEvent.KEYCODE_ENTER) {
             startDown = down;
         }
         if (down && selectDown && startDown) {
@@ -151,10 +157,19 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         }
 
         if (logInput) {
-            Log.i(TAG, "rawkey code=" + code + " action=" + ev.getAction()
-                    + " dev=" + ev.getDeviceId() + " src=0x" + Integer.toHexString(ev.getSource()));
+            Log.i(
+                    TAG,
+                    "rawkey code="
+                            + code
+                            + " action="
+                            + ev.getAction()
+                            + " dev="
+                            + ev.getDeviceId()
+                            + " src=0x"
+                            + Integer.toHexString(ev.getSource()));
         }
-        if (!session.key(playerFor(ev.getDeviceId()), code, down)) return super.dispatchKeyEvent(ev);
+        if (!session.key(playerFor(ev.getDeviceId()), code, down))
+            return super.dispatchKeyEvent(ev);
         return true;
     }
 
@@ -164,7 +179,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
     // 斜方向比单阈值 0.5 更好按。
     private static final float STICK_PRESS = 0.45f;
     private static final float STICK_RELEASE = 0.30f;
-    private static final int[] STICK_CODES = {19, 20, 21, 22};   // UP DOWN LEFT RIGHT
+    private static final int[] STICK_CODES = {19, 20, 21, 22}; // UP DOWN LEFT RIGHT
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent ev) {
@@ -185,14 +200,27 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         int old = oldObj == null ? 0 : oldObj;
 
         int bits = 0;
-        bits |= axisToBit(y, -1, (old & 1) != 0) ? 1 : 0;   // UP
-        bits |= axisToBit(y, +1, (old & 2) != 0) ? 2 : 0;   // DOWN
-        bits |= axisToBit(x, -1, (old & 4) != 0) ? 4 : 0;   // LEFT
-        bits |= axisToBit(x, +1, (old & 8) != 0) ? 8 : 0;   // RIGHT
+        bits |= axisToBit(y, -1, (old & 1) != 0) ? 1 : 0; // UP
+        bits |= axisToBit(y, +1, (old & 2) != 0) ? 2 : 0; // DOWN
+        bits |= axisToBit(x, -1, (old & 4) != 0) ? 4 : 0; // LEFT
+        bits |= axisToBit(x, +1, (old & 8) != 0) ? 8 : 0; // RIGHT
         if (logInput && bits != old) {
-            Log.i(TAG, "stick bits " + old + " -> " + bits + "  X=" + x + " Y=" + y
-                    + " HAT=" + ev.getAxisValue(MotionEvent.AXIS_HAT_X)
-                    + "," + ev.getAxisValue(MotionEvent.AXIS_HAT_Y) + " dev=" + dev);
+            Log.i(
+                    TAG,
+                    "stick bits "
+                            + old
+                            + " -> "
+                            + bits
+                            + "  X="
+                            + x
+                            + " Y="
+                            + y
+                            + " HAT="
+                            + ev.getAxisValue(MotionEvent.AXIS_HAT_X)
+                            + ","
+                            + ev.getAxisValue(MotionEvent.AXIS_HAT_Y)
+                            + " dev="
+                            + dev);
         }
         if (bits != old) {
             stickState.put(dev, bits);
@@ -226,7 +254,8 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         renderer.paused = true;
         if (coreReady) session.pause(true);
 
-        java.util.ArrayList<org.local.gamebox.ui.ActionMenu.Item> items = new java.util.ArrayList<>();
+        java.util.ArrayList<org.local.gamebox.ui.ActionMenu.Item> items =
+                new java.util.ArrayList<>();
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.PLAY_ARROW, "继续游戏"));
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.SAVE, "保存进度"));
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.RESTORE, "读取进度"));
@@ -238,40 +267,47 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         final int exitIndex = items.size();
         items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.LOGOUT, "退出游戏").danger());
 
-        org.local.gamebox.ui.ActionMenu.show(this, "游戏菜单",
+        org.local.gamebox.ui.ActionMenu.show(
+                this,
+                "游戏菜单",
                 items.toArray(new org.local.gamebox.ui.ActionMenu.Item[0]),
                 new org.local.gamebox.ui.ActionMenu.OnPick() {
-            @Override public void onPick(int i) {
-                if (i == exitIndex) {
-                    exitGame();
-                    return;
-                }
-                if (dirLabel != null && i == DIR_INDEX) {
-                    org.local.gamebox.ui.Notify.info(session.cycleDirectionMode());
-                    resumeGame();
-                    return;
-                }
-                if (coreReady) {
-                    switch (i) {
-                        case 1:
-                            session.saveState();
-                            org.local.gamebox.ui.Notify.success("进度已保存");
-                            break;
-                        case 2:
-                            session.loadState();
-                            org.local.gamebox.ui.Notify.success("进度已读取");
-                            break;
-                        case 3:
-                            session.restart();
-                            org.local.gamebox.ui.Notify.info("游戏已重新开始");
-                            break;
+                    @Override
+                    public void onPick(int i) {
+                        if (i == exitIndex) {
+                            exitGame();
+                            return;
+                        }
+                        if (dirLabel != null && i == DIR_INDEX) {
+                            org.local.gamebox.ui.Notify.info(session.cycleDirectionMode());
+                            resumeGame();
+                            return;
+                        }
+                        if (coreReady) {
+                            switch (i) {
+                                case 1:
+                                    session.saveState();
+                                    org.local.gamebox.ui.Notify.success("进度已保存");
+                                    break;
+                                case 2:
+                                    session.loadState();
+                                    org.local.gamebox.ui.Notify.success("进度已读取");
+                                    break;
+                                case 3:
+                                    session.restart();
+                                    org.local.gamebox.ui.Notify.info("游戏已重新开始");
+                                    break;
+                            }
+                        }
+                        resumeGame();
                     }
-                }
-                resumeGame();
-            }
-        }, new Runnable() {
-            @Override public void run() { resumeGame(); }
-        });
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        resumeGame();
+                    }
+                });
     }
 
     private void resumeGame() {
@@ -287,7 +323,8 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         if (wasReady) {
             try {
                 session.unload();
-            } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {
+            }
         }
         finish();
         android.os.Process.killProcess(android.os.Process.myPid());
@@ -312,10 +349,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         showMenu();
     }
 
-    /**
-     * 一个进程只伺候一个内核：内核起来之后不能再换游戏（核心留着全局状态，
-     * 第二次 startGame 会 SIGSEGV）。所以离开界面就等于卸载。
-     */
+    /** 一个进程只伺候一个内核：内核起来之后不能再换游戏（核心留着全局状态， 第二次 startGame 会 SIGSEGV）。所以离开界面就等于卸载。 */
     @Override
     protected void onStop() {
         super.onStop();
@@ -375,7 +409,10 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
         private void initVertexes() {
             int gw = session.displayWidth();
             int gh = session.displayHeight();
-            if (gw <= 0 || gh <= 0) { gw = 4; gh = 3; }
+            if (gw <= 0 || gh <= 0) {
+                gw = 4;
+                gh = 3;
+            }
             Log.i(TAG, "core framebuffer " + gw + "x" + gh);
 
             vtx = ByteBuffer.allocateDirect(48).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -392,13 +429,13 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
             float x1 = x0 + fitW;
             float y0 = (surfaceH - fitH) / 2f;
             float y1 = y0 + fitH;
-            vtx.put(new float[]{x1, y0, 0, x1, y1, 0, x0, y0, 0, x0, y1, 0});
+            vtx.put(new float[] {x1, y0, 0, x1, y1, 0, x0, y0, 0, x0, y1, 0});
 
             float[] uv = new float[8];
             session.textureCoords(uv);
             tex.put(uv);
 
-            idx.put(new short[]{0, 1, 2, 3});
+            idx.put(new short[] {0, 1, 2, 3});
             vtx.position(0);
             tex.position(0);
             idx.position(0);
@@ -412,7 +449,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                 if (!coreReady) {
                     org.local.gamebox.ui.Notify.error("这个 ROM 跑不起来，换个源的游戏包试试");
                 }
-                vertexInit = false;   // 内核起来了，重新读一次帧缓冲尺寸
+                vertexInit = false; // 内核起来了，重新读一次帧缓冲尺寸
             }
             if (!vertexInit) {
                 vertexInit = true;
@@ -425,7 +462,9 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
             long now = System.currentTimeMillis();
             if (fpsT0 == 0) fpsT0 = now;
             else if (now - fpsT0 >= 3000) {
-                Log.i(TAG, "fps " + (fpsFrames * 1000L / (now - fpsT0)) + (paused ? " (paused)" : ""));
+                Log.i(
+                        TAG,
+                        "fps " + (fpsFrames * 1000L / (now - fpsT0)) + (paused ? " (paused)" : ""));
                 fpsT0 = now;
                 fpsFrames = 0;
             }

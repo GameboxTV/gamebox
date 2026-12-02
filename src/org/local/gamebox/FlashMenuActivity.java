@@ -12,11 +12,10 @@ import org.local.gamebox.ui.Icons;
 /**
  * 游戏内菜单：透明 Activity + 大厅同一个 {@link ActionMenu}。
  *
- * <p>为什么不画在运行时里：那样就是第二套 UI（样式、按键、焦点都要重写一遍）。
- * 这里用 GameBox 自己的菜单，选中后只发一条"命令广播"给运行时执行（见 docs/runtime-protocol.md §3b）。
+ * <p>为什么不画在运行时里：那样就是第二套 UI（样式、按键、焦点都要重写一遍）。 这里用 GameBox 自己的菜单，选中后只发一条"命令广播"给运行时执行（见
+ * docs/runtime-protocol.md §3b）。
  *
- * <p>打开方式：运行时按 GUIDE（西瓜键）→ 显式 startActivity 到本页。
- * 运行时因为切到后台会自然暂停，游戏也就暂停了。
+ * <p>打开方式：运行时按 GUIDE（西瓜键）→ 显式 startActivity 到本页。 运行时因为切到后台会自然暂停，游戏也就暂停了。
  */
 public class FlashMenuActivity extends Activity {
 
@@ -33,18 +32,22 @@ public class FlashMenuActivity extends Activity {
         session = getIntent() == null ? null : getIntent().getStringExtra("gb.session");
         rom = getIntent() == null ? null : getIntent().getStringExtra("gb.rom");
 
-        ActionMenu.show(this, "游戏菜单", new ActionMenu.Item[]{
-                        new ActionMenu.Item(Icons.SPORTS_ESPORTS, "切换输入模式"),
-                        new ActionMenu.Item(Icons.EDIT, "键位"),
-                                                new ActionMenu.Item(Icons.LOGOUT, "退出游戏").danger(),
+        ActionMenu.show(
+                this,
+                "游戏菜单",
+                new ActionMenu.Item[] {
+                    new ActionMenu.Item(Icons.SPORTS_ESPORTS, "切换输入模式"),
+                    new ActionMenu.Item(Icons.EDIT, "键位"),
+                    new ActionMenu.Item(Icons.LOGOUT, "退出游戏").danger(),
                 },
                 new ActionMenu.OnPick() {
-                    @Override public void onPick(int index) {
+                    @Override
+                    public void onPick(int index) {
                         if (index == 0) {
                             send("mode", null);
                             finish();
                         } else if (index == 1) {
-                            openKeymap();          // 自己开 Dialog，不发命令
+                            openKeymap(); // 自己开 Dialog，不发命令
                         } else {
                             send("exit", null);
                             finish();
@@ -52,7 +55,8 @@ public class FlashMenuActivity extends Activity {
                     }
                 },
                 new Runnable() {
-                    @Override public void run() {
+                    @Override
+                    public void run() {
                         // 菜单被 B/取消关掉：本次不再发命令
                         finish();
                     }
@@ -66,16 +70,23 @@ public class FlashMenuActivity extends Activity {
             finish();
             return;
         }
-        KeymapDialog d = new KeymapDialog(this, game, new KeymapDialog.OnSaved() {
-            @Override public void onSaved(GameEntry g) {
-                pushKeymap(g);
-            }
-        });
-        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-            @Override public void onDismiss(android.content.DialogInterface di) {
-                finish();                          // 学完/关掉都回游戏
-            }
-        });
+        KeymapDialog d =
+                new KeymapDialog(
+                        this,
+                        game,
+                        new KeymapDialog.OnSaved() {
+                            @Override
+                            public void onSaved(GameEntry g) {
+                                pushKeymap(g);
+                            }
+                        });
+        d.setOnDismissListener(
+                new android.content.DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(android.content.DialogInterface di) {
+                        finish(); // 学完/关掉都回游戏
+                    }
+                });
         d.show();
     }
 
@@ -89,7 +100,8 @@ public class FlashMenuActivity extends Activity {
 
     /** 把新键位推给正在跑的运行时（三元组），不用重开游戏。 */
     private void pushKeymap(GameEntry g) {
-        org.local.gamebox.feed.FeedGame fg = org.local.gamebox.feed.Feed.of(g.platform).find(g.romBase);
+        org.local.gamebox.feed.FeedGame fg =
+                org.local.gamebox.feed.Feed.of(g.platform).find(g.romBase);
         int[] keymap = Controls.keymap(fg, g);
         android.content.Intent i = new android.content.Intent(ACTION_COMMAND);
         i.setPackage(FlashRuntime.packageName());

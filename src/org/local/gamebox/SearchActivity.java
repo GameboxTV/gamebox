@@ -1,7 +1,5 @@
 package org.local.gamebox;
 
-import org.local.gamebox.ui.Icons;
-
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
@@ -13,6 +11,7 @@ import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
 import org.local.gamebox.ui.HintBar;
+import org.local.gamebox.ui.Icons;
 import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
@@ -39,13 +38,22 @@ public class SearchActivity extends BaseActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
-        root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 搜索本地游戏"),
+        root.addView(
+                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 搜索本地游戏"),
                 new LinearLayout.LayoutParams(-1, -2));
 
-        input = new org.local.gamebox.ui.SearchField(this, theme, "输入游戏名，支持中文与英文", 250,
-                new org.local.gamebox.ui.SearchField.OnQuery() {
-                    @Override public void onQuery(String q) { doFilter(); }
-                });
+        input =
+                new org.local.gamebox.ui.SearchField(
+                        this,
+                        theme,
+                        "输入游戏名，支持中文与英文",
+                        250,
+                        new org.local.gamebox.ui.SearchField.OnQuery() {
+                            @Override
+                            public void onQuery(String q) {
+                                doFilter();
+                            }
+                        });
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
         ilp.setMargins(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(6));
         root.addView(input, ilp);
@@ -57,22 +65,37 @@ public class SearchActivity extends BaseActivity {
         root.addView(count);
 
         posterGrid = new org.local.gamebox.ui.PosterGrid(this, theme, results);
-        posterGrid.setOnPick(new org.local.gamebox.ui.PosterGrid.OnPick() {
-            @Override public void onPick(int pos) { launch(pos); }
-        });
-        posterGrid.setUpFromTop(new org.local.gamebox.ui.PosterGrid.UpFromTop() {
-            @Override public void onUp() { input.requestFocus(); }
-        });
+        posterGrid.setOnPick(
+                new org.local.gamebox.ui.PosterGrid.OnPick() {
+                    @Override
+                    public void onPick(int pos) {
+                        launch(pos);
+                    }
+                });
+        posterGrid.setUpFromTop(
+                new org.local.gamebox.ui.PosterGrid.UpFromTop() {
+                    @Override
+                    public void onUp() {
+                        input.requestFocus();
+                    }
+                });
         root.addView(posterGrid, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(HintBar.build(this, new String[][]{
-                {"A", "开始游戏"}, {"Y", "操作菜单"}, {"B", "返回"},
-        }));
+        root.addView(
+                HintBar.build(
+                        this,
+                        new String[][] {
+                            {"A", "开始游戏"}, {"Y", "操作菜单"}, {"B", "返回"},
+                        }));
 
         setContentView(root);
 
-        input.setDownTarget(new org.local.gamebox.ui.SearchField.DownTarget() {
-            @Override public void focus() { posterGrid.focusFirst(); }
-        });
+        input.setDownTarget(
+                new org.local.gamebox.ui.SearchField.DownTarget() {
+                    @Override
+                    public void focus() {
+                        posterGrid.focusFirst();
+                    }
+                });
         // 带 q 起来就直接搜（和下载页同一个约定：这台盒子的输入法会吃掉 adb 注入的字符）
         String prefill = getIntent().getStringExtra("q");
         if (prefill != null) {
@@ -82,18 +105,23 @@ public class SearchActivity extends BaseActivity {
             input.focusForInput();
         }
 
-        new Thread(new Runnable() {
-            @Override public void run() {
-                final List<GameEntry> loaded = Library.scanAll();
-                ui.post(new Runnable() {
-                    @Override public void run() {
-                        all = loaded;
-                        // 目录是后台扫的：过滤可能跑得比它早（带 q 起来时），扫完再过滤一遍
-                        doFilter();
-                    }
-                });
-            }
-        }).start();
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                final List<GameEntry> loaded = Library.scanAll();
+                                ui.post(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                all = loaded;
+                                                // 目录是后台扫的：过滤可能跑得比它早（带 q 起来时），扫完再过滤一遍
+                                                doFilter();
+                                            }
+                                        });
+                            }
+                        })
+                .start();
     }
 
     private void doFilter() {
@@ -104,7 +132,11 @@ public class SearchActivity extends BaseActivity {
             for (GameEntry g : all) {
                 String hay = (g.displayName() + " " + g.romBase + " " + g.platform).toLowerCase();
                 boolean hit = true;
-                for (String t : terms) if (!hay.contains(t)) { hit = false; break; }
+                for (String t : terms)
+                    if (!hay.contains(t)) {
+                        hit = false;
+                        break;
+                    }
                 if (hit) results.add(g);
             }
         }
@@ -133,50 +165,76 @@ public class SearchActivity extends BaseActivity {
         final int pos = posterGrid.getSelectedItemPosition();
         if (pos < 0 || pos >= results.size()) return;
         final GameEntry g = results.get(pos);
-        ActionMenu.show(this, g.displayName(), new ActionMenu.Item[]{
-                new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
-                new ActionMenu.Item(Icons.INFO, "查看详情"),
-                new ActionMenu.Item(Icons.EDIT, "重命名"),
-                new ActionMenu.Item(Icons.REFRESH, "刷新封面"),
-                new ActionMenu.Item(Icons.DELETE, "删除游戏").danger(),
-        }, new ActionMenu.OnPick() {
-            @Override public void onPick(int i) {
-                switch (i) {
-                    case 0: launch(pos); break;
-                    case 1: Library.openDetail(SearchActivity.this, g); break;
-                    case 2:
-                        ActionMenu.input(SearchActivity.this, "重命名", g.displayName(), new ActionMenu.OnText() {
-                            @Override public void onText(String text) {
-                                Library.rename(g, text);
-                                posterGrid.notifyChanged();
-                                Notify.success("已重命名");
-                            }
-                        });
-                        break;
-                    case 3:
-                        Notify.info("正在刷新封面…");
-                        Library.refreshCover(g, new Runnable() { @Override public void run() {
-                            posterGrid.notifyChanged();
-                            if ("ok".equals(g.coverState)) Notify.success("封面已更新");
-                            else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
-                            else Notify.error("封面获取失败，请稍后重试");
-                        }});
-                        break;
-                    case 4:
-                        ActionMenu.confirm(SearchActivity.this, "删除 " + g.displayName() + "？", "删除游戏", new Runnable() {
-                            @Override public void run() {
-                                if (Library.delete(g)) {
-                                    results.remove(g);
-                                    all.remove(g);
-                                    posterGrid.notifyChanged();
-                                    Notify.success("已删除");
-                                } else Notify.error("删除失败");
-                            }
-                        });
-                        break;
-                }
-            }
-        });
+        ActionMenu.show(
+                this,
+                g.displayName(),
+                new ActionMenu.Item[] {
+                    new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
+                    new ActionMenu.Item(Icons.INFO, "查看详情"),
+                    new ActionMenu.Item(Icons.EDIT, "重命名"),
+                    new ActionMenu.Item(Icons.REFRESH, "刷新封面"),
+                    new ActionMenu.Item(Icons.DELETE, "删除游戏").danger(),
+                },
+                new ActionMenu.OnPick() {
+                    @Override
+                    public void onPick(int i) {
+                        switch (i) {
+                            case 0:
+                                launch(pos);
+                                break;
+                            case 1:
+                                Library.openDetail(SearchActivity.this, g);
+                                break;
+                            case 2:
+                                ActionMenu.input(
+                                        SearchActivity.this,
+                                        "重命名",
+                                        g.displayName(),
+                                        new ActionMenu.OnText() {
+                                            @Override
+                                            public void onText(String text) {
+                                                Library.rename(g, text);
+                                                posterGrid.notifyChanged();
+                                                Notify.success("已重命名");
+                                            }
+                                        });
+                                break;
+                            case 3:
+                                Notify.info("正在刷新封面…");
+                                Library.refreshCover(
+                                        g,
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                posterGrid.notifyChanged();
+                                                if ("ok".equals(g.coverState))
+                                                    Notify.success("封面已更新");
+                                                else if ("missing".equals(g.coverState))
+                                                    Notify.error("没有找到封面");
+                                                else Notify.error("封面获取失败，请稍后重试");
+                                            }
+                                        });
+                                break;
+                            case 4:
+                                ActionMenu.confirm(
+                                        SearchActivity.this,
+                                        "删除 " + g.displayName() + "？",
+                                        "删除游戏",
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (Library.delete(g)) {
+                                                    results.remove(g);
+                                                    all.remove(g);
+                                                    posterGrid.notifyChanged();
+                                                    Notify.success("已删除");
+                                                } else Notify.error("删除失败");
+                                            }
+                                        });
+                                break;
+                        }
+                    }
+                });
     }
 
     @Override
@@ -184,9 +242,18 @@ public class SearchActivity extends BaseActivity {
         if (org.local.gamebox.ui.ActionMenu.handleKeyEvent(ev)) return true;
         if (ev.getAction() == KeyEvent.ACTION_DOWN) {
             int code = ev.getKeyCode();
-            if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) { showMenu(); return true; }
-            if (code == KeyEvent.KEYCODE_BUTTON_B) { finish(); return true; }
-            if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) && posterGrid.hasFocus()) {
+            if (code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_MENU) {
+                showMenu();
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_B) {
+                finish();
+                return true;
+            }
+            if ((code == KeyEvent.KEYCODE_BUTTON_A
+                            || code == KeyEvent.KEYCODE_ENTER
+                            || code == KeyEvent.KEYCODE_DPAD_CENTER)
+                    && posterGrid.hasFocus()) {
                 launch(posterGrid.getSelectedItemPosition());
                 return true;
             }

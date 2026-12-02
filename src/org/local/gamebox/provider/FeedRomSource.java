@@ -19,21 +19,23 @@ import java.util.zip.ZipFile;
 /**
  * ROM 来源：当前内容源（feed）。
  *
- * 这个类是 feed（「网上有什么，怎么下」）和界面（「列、搜、下」）之间唯一的桥。
- * 它不懂 archive.org 的 item 布局 —— URL 是 feed 里写好的完整地址；
+ * <p>这个类是 feed（「网上有什么，怎么下」）和界面（「列、搜、下」）之间唯一的桥。 它不懂 archive.org 的 item 布局 —— URL 是 feed 里写好的完整地址；
  * 也不懂平台表 —— 平台 id 来自条目，能不能跑由 Platform / Cores 决定。
  *
- * 下载按三种校验走（docs/adr/0003）：
- *   容器 crc32    ← Net.getFile 边下边算，不符就换下一个 url
- *   容器字节数    ← 同上
- *   包内 ROM crc  ← 下完开包比对，不符只记日志（容器可能只是另一份好 dump）
+ * <p>下载按三种校验走（docs/adr/0003）： 容器 crc32 ← Net.getFile 边下边算，不符就换下一个 url 容器字节数 ← 同上 包内 ROM crc ←
+ * 下完开包比对，不符只记日志（容器可能只是另一份好 dump）
  */
 public class FeedRomSource implements RomSource {
     private static final String TAG = "gamebox";
 
-    public String id() { return "gamebox-feed"; }
+    public String id() {
+        return "gamebox-feed";
+    }
+
     /** 下载页底部那行：说清现在是哪个源（官方默认还是自定义订阅）。 */
-    public String label() { return "内容源 " + org.local.gamebox.feed.Source.label(); }
+    public String label() {
+        return "内容源 " + org.local.gamebox.feed.Source.label();
+    }
 
     @Override
     public List<RomEntry> catalog(Platform platform) throws Exception {
@@ -58,21 +60,27 @@ public class FeedRomSource implements RomSource {
     public void download(RomEntry e, File dest, Progress cb) throws Exception {
         if (e.urls == null || e.urls.length == 0) throw new Exception("这条没有下载地址");
         final Progress p = cb;
-        Net.Progress adapter = p == null ? null : new Net.Progress() {
-            @Override public void onProgress(long got, long total) { p.onProgress(got, total); }
-        };
+        Net.Progress adapter =
+                p == null
+                        ? null
+                        : new Net.Progress() {
+                            @Override
+                            public void onProgress(long got, long total) {
+                                p.onProgress(got, total);
+                            }
+                        };
         Exception last = null;
         for (String url : e.urls) {
             try {
                 File got = Net.getFile(url, dest, e.size, e.crc32, 60000, adapter);
-                if (got == null) {                      // 404：这个镜像没有，换下一个
+                if (got == null) { // 404：这个镜像没有，换下一个
                     last = new Exception("上游没有这个文件：" + e.file);
                     continue;
                 }
                 checkContainer(e, got);
                 return;
             } catch (Exception ex) {
-                last = ex;                              // 传输失败 / crc 不符：换下一个镜像
+                last = ex; // 传输失败 / crc 不符：换下一个镜像
             }
         }
         throw last != null ? last : new Exception("下载失败：" + e.file);
@@ -113,10 +121,7 @@ public class FeedRomSource implements RomSource {
 
     // ---------------------------------------------------------------- 下完验一下
 
-    /**
-     * 下来的确实是能打开的包，而且里面的 ROM 和目录说的一致。
-     * 字节数与容器 crc 在上一步已经比过，这里只花一次开包的代价。
-     */
+    /** 下来的确实是能打开的包，而且里面的 ROM 和目录说的一致。 字节数与容器 crc 在上一步已经比过，这里只花一次开包的代价。 */
     private static void checkContainer(RomEntry e, File dest) {
         boolean looksZip = dest.getName().toLowerCase().endsWith(".zip");
         ZipFile zf;
@@ -132,7 +137,10 @@ public class FeedRomSource implements RomSource {
             Enumeration<? extends ZipEntry> en = zf.entries();
             while (en.hasMoreElements()) {
                 ZipEntry ze = en.nextElement();
-                if (!ze.isDirectory()) { inner = ze; break; }
+                if (!ze.isDirectory()) {
+                    inner = ze;
+                    break;
+                }
             }
             if (inner == null) {
                 Log.w(TAG, "下载完成但包是空的：" + dest.getName());
@@ -144,16 +152,28 @@ public class FeedRomSource implements RomSource {
                 if (have.equalsIgnoreCase(g.romCrc32)) {
                     Log.i(TAG, "下载 ok：" + e.name + "（内层 rom crc " + have + " 对上了）");
                 } else {
-                    Log.w(TAG, "内层 rom crc 不符：" + e.name + " 下到 " + have
-                            + "，feed 说 " + g.romCrc32 + "（另一份 dump，照常可用）");
+                    Log.w(
+                            TAG,
+                            "内层 rom crc 不符："
+                                    + e.name
+                                    + " 下到 "
+                                    + have
+                                    + "，feed 说 "
+                                    + g.romCrc32
+                                    + "（另一份 dump，照常可用）");
                 }
             } else {
-                Log.i(TAG, "下载 ok：" + e.name + "（" + dest.length() + "B，内含 " + inner.getName() + "）");
+                Log.i(
+                        TAG,
+                        "下载 ok：" + e.name + "（" + dest.length() + "B，内含 " + inner.getName() + "）");
             }
         } catch (Exception ex) {
             Log.w(TAG, "校验 " + dest.getName() + " 时出错：" + ex);
         } finally {
-            try { zf.close(); } catch (Exception ignored) { }
+            try {
+                zf.close();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -169,7 +189,11 @@ public class FeedRomSource implements RomSource {
         } catch (Exception e) {
             return null;
         } finally {
-            if (in != null) try { in.close(); } catch (Exception ignored) { }
+            if (in != null)
+                try {
+                    in.close();
+                } catch (Exception ignored) {
+                }
         }
     }
 }

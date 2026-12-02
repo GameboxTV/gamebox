@@ -5,16 +5,17 @@ import android.widget.AdapterView;
 import android.widget.GridView;
 
 /**
- * Bridges an AdapterView's focus + selection onto its child views, so components
- * such as {@link GameCard} can react to state_selected themselves.
+ * Bridges an AdapterView's focus + selection onto its child views, so components such as {@link
+ * GameCard} can react to state_selected themselves.
  *
- * AdapterView does not forward `selected` to children, and starts in touch mode
- * (selected = -1) on cold launch. Call {@link #sync} on item selection / focus
- * changes, and {@link #focusFirst} when a TV grid should immediately take focus.
+ * <p>AdapterView does not forward `selected` to children, and starts in touch mode (selected = -1)
+ * on cold launch. Call {@link #sync} on item selection / focus changes, and {@link #focusFirst}
+ * when a TV grid should immediately take focus.
  */
 public class Selection {
     public static void sync(AdapterView<?> parent) {
-        int pos = parent.hasFocus() ? parent.getSelectedItemPosition() : AdapterView.INVALID_POSITION;
+        int pos =
+                parent.hasFocus() ? parent.getSelectedItemPosition() : AdapterView.INVALID_POSITION;
         sync(parent, pos);
     }
 
@@ -33,8 +34,12 @@ public class Selection {
         int cur = grid.getSelectedItemPosition();
         final int target = cur >= 0 && cur < grid.getCount() ? cur : 0;
         grid.setSelection(target);
-        grid.post(new Runnable() {
-            @Override public void run() { sync(grid, target); }
-        });
+        grid.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        sync(grid, target);
+                    }
+                });
     }
 }

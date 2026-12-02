@@ -16,10 +16,13 @@ public class Ui {
         density = c.getResources().getDisplayMetrics().density;
     }
 
-    public static int dp(int v) { return (int) (v * density + 0.5f); }
+    public static int dp(int v) {
+        return (int) (v * density + 0.5f);
+    }
 
     public static Typeface icons(Context c) {
-        if (icons == null) icons = Typeface.createFromAsset(c.getAssets(), "fonts/MaterialIcons-Regular.ttf");
+        if (icons == null)
+            icons = Typeface.createFromAsset(c.getAssets(), "fonts/MaterialIcons-Regular.ttf");
         return icons;
     }
 

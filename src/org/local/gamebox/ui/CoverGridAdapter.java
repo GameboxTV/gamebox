@@ -13,8 +13,8 @@ import org.local.gamebox.scrape.GameEntry;
 import java.util.List;
 
 /**
- * Poster grid adapter. Pure data plumbing: it builds {@link GameCard}s and
- * binds entries. All focus/ring painting lives inside the card.
+ * Poster grid adapter. Pure data plumbing: it builds {@link GameCard}s and binds entries. All
+ * focus/ring painting lives inside the card.
  */
 public class CoverGridAdapter extends BaseAdapter {
     private final Activity a;
@@ -24,7 +24,9 @@ public class CoverGridAdapter extends BaseAdapter {
     private AdapterView<?> grid;
 
     /** Lets the adapter mark the current item at bind time. */
-    public void attach(AdapterView<?> grid) { this.grid = grid; }
+    public void attach(AdapterView<?> grid) {
+        this.grid = grid;
+    }
 
     public CoverGridAdapter(Activity a, Theme theme, List<GameEntry> games, int cols) {
         this.a = a;
@@ -33,13 +35,27 @@ public class CoverGridAdapter extends BaseAdapter {
         this.cols = cols;
     }
 
-    public List<GameEntry> games() { return games; }
+    public List<GameEntry> games() {
+        return games;
+    }
 
-    @Override public int getCount() { return games.size(); }
-    @Override public Object getItem(int i) { return games.get(i); }
-    @Override public long getItemId(int i) { return i; }
+    @Override
+    public int getCount() {
+        return games.size();
+    }
 
-    @Override public View getView(int position, View convert, ViewGroup parent) {
+    @Override
+    public Object getItem(int i) {
+        return games.get(i);
+    }
+
+    @Override
+    public long getItemId(int i) {
+        return i;
+    }
+
+    @Override
+    public View getView(int position, View convert, ViewGroup parent) {
         GameCard card;
         int cw = (a.getResources().getDisplayMetrics().widthPixels - Ui.dp(48)) / cols - Ui.dp(14);
         if (convert instanceof GameCard) {

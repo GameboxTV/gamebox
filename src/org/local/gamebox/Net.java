@@ -18,15 +18,15 @@ import java.util.zip.CRC32;
 /**
  * HTTP/HTTPS：只做三件事 —— 看一眼通不通、取一段文字、取一个文件。
  *
- * <p>三个方法的约定一致：返回 null 表示上游明确说「没有这个东西」（404），
- * 抛异常表示「这次不行」，调用方可以留到下次再试。
+ * <p>三个方法的约定一致：返回 null 表示上游明确说「没有这个东西」（404）， 抛异常表示「这次不行」，调用方可以留到下次再试。
  *
- * <p>HTTPS 走内置的 {@link TlsSocket}（mbedTLS 3.6.8 + assets/cacert.pem），
- * 绕开 Android 4.4.2 系统 OpenSSL 缺 AES-GCM / ISRG Root、以及并发握手 double-free 的问题；
- * 并显式处理 301/302/303/307/308 跳转（含 http ↔ https 跨协议重定向）。
+ * <p>HTTPS 走内置的 {@link TlsSocket}（mbedTLS 3.6.8 + assets/cacert.pem）， 绕开 Android 4.4.2 系统 OpenSSL 缺
+ * AES-GCM / ISRG Root、以及并发握手 double-free 的问题； 并显式处理 301/302/303/307/308 跳转（含 http ↔ https 跨协议重定向）。
  */
 public class Net {
-    public interface Progress { void onProgress(long got, long total); }
+    public interface Progress {
+        void onProgress(long got, long total);
+    }
 
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int MAX_REDIRECTS = 8;
@@ -62,18 +62,23 @@ public class Net {
     }
 
     /**
-     * 下载到 dest。null = 404。
-     * expectedSize > 0 时校验字节数；expectedCrc32 非 null 时校验内容（边下边算）。
-     * 任一不符就删掉并抛异常 —— 截断、错误页、换了个同名文件都能挡住。
-     * 半截文件一律不留在 dest 上：先写 .part，成功才改名。
+     * 下载到 dest。null = 404。 expectedSize > 0 时校验字节数；expectedCrc32 非 null 时校验内容（边下边算）。 任一不符就删掉并抛异常 ——
+     * 截断、错误页、换了个同名文件都能挡住。 半截文件一律不留在 dest 上：先写 .part，成功才改名。
      */
-    public static File getFile(String url, File dest, long expectedSize, String expectedCrc32,
-                               int readTimeoutMs, Progress cb) throws IOException {
+    public static File getFile(
+            String url,
+            File dest,
+            long expectedSize,
+            String expectedCrc32,
+            int readTimeoutMs,
+            Progress cb)
+            throws IOException {
         File tmp = new File(dest.getPath() + ".part");
         Response r = openHttp("GET", url, readTimeoutMs);
         try {
             if (r.code == 404) return null;
-            if (r.code != 200) throw new IOException("HTTP " + r.code + "（" + host(r.finalUrl) + "）");
+            if (r.code != 200)
+                throw new IOException("HTTP " + r.code + "（" + host(r.finalUrl) + "）");
 
             long total = r.contentLength;
             CRC32 crc = expectedCrc32 == null ? null : new CRC32();
@@ -110,7 +115,7 @@ public class Net {
             }
             return dest;
         } catch (IOException e) {
-            tmp.delete();   // 出错不留半截文件
+            tmp.delete(); // 出错不留半截文件
             throw e;
         } finally {
             r.close();
@@ -128,14 +133,16 @@ public class Net {
 
     // ---------------------------------------------------------------- HTTP/1.1 + Redirects
 
-    private static Response openHttp(String method, String url, int readTimeoutMs) throws IOException {
+    private static Response openHttp(String method, String url, int readTimeoutMs)
+            throws IOException {
         String cur = url;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
             Response r = openOnce(method, cur, readTimeoutMs);
             if (r.code == 301 || r.code == 302 || r.code == 303 || r.code == 307 || r.code == 308) {
                 String loc = r.location;
                 r.close();
-                if (loc == null || loc.isEmpty()) throw new IOException("HTTP " + r.code + " 缺少 Location");
+                if (loc == null || loc.isEmpty())
+                    throw new IOException("HTTP " + r.code + " 缺少 Location");
                 cur = new URL(new URL(cur), loc).toString();
                 continue;
             }
@@ -144,7 +151,8 @@ public class Net {
         throw new IOException("重定向次数过多（" + host(cur) + "）");
     }
 
-    private static Response openOnce(String method, String url, int readTimeoutMs) throws IOException {
+    private static Response openOnce(String method, String url, int readTimeoutMs)
+            throws IOException {
         URL u = new URL(url);
         String scheme = u.getProtocol().toLowerCase(Locale.US);
         boolean isHttps;
@@ -157,9 +165,8 @@ public class Net {
         if (port <= 0) port = u.getDefaultPort();
         String path = u.getFile();
         if (path == null || path.isEmpty()) path = "/";
-        String hostHeader = (u.getPort() > 0 && u.getPort() != u.getDefaultPort())
-                ? host + ":" + port
-                : host;
+        String hostHeader =
+                (u.getPort() > 0 && u.getPort() != u.getDefaultPort()) ? host + ":" + port : host;
 
         Socket sock = new Socket();
         Closeable connResource = sock;
@@ -179,12 +186,19 @@ public class Net {
                 rawIn = sock.getInputStream();
             }
 
-            byte[] req = (method + " " + path + " HTTP/1.1\r\n"
-                    + "Host: " + hostHeader + "\r\n"
-                    + "User-Agent: GameBox/0.3\r\n"
-                    + "Accept: */*\r\n"
-                    + "Accept-Encoding: identity\r\n"
-                    + "Connection: close\r\n\r\n").getBytes("ISO-8859-1");
+            byte[] req =
+                    (method
+                                    + " "
+                                    + path
+                                    + " HTTP/1.1\r\n"
+                                    + "Host: "
+                                    + hostHeader
+                                    + "\r\n"
+                                    + "User-Agent: GameBox/0.3\r\n"
+                                    + "Accept: */*\r\n"
+                                    + "Accept-Encoding: identity\r\n"
+                                    + "Connection: close\r\n\r\n")
+                            .getBytes("ISO-8859-1");
 
             if (tls != null) {
                 tls.write(req, 0, req.length);
@@ -209,7 +223,10 @@ public class Net {
                 String v = line.substring(colon + 1).trim();
                 if ("location".equals(k)) location = v;
                 else if ("content-length".equals(k)) {
-                    try { contentLength = Long.parseLong(v); } catch (NumberFormatException ignored) { }
+                    try {
+                        contentLength = Long.parseLong(v);
+                    } catch (NumberFormatException ignored) {
+                    }
                 } else if ("transfer-encoding".equals(k)) {
                     if (v.toLowerCase(Locale.US).contains("chunked")) chunked = true;
                 }
@@ -220,7 +237,8 @@ public class Net {
             else if (contentLength >= 0) body = new FixedInputStream(bis, contentLength);
             else body = bis;
 
-            return new Response(code, url, location, chunked ? -1 : contentLength, body, connResource);
+            return new Response(
+                    code, url, location, chunked ? -1 : contentLength, body, connResource);
         } catch (IOException e) {
             closeQuietly(connResource);
             throw e;
@@ -262,7 +280,11 @@ public class Net {
     }
 
     private static void closeQuietly(Closeable c) {
-        if (c != null) try { c.close(); } catch (Exception ignored) { }
+        if (c != null)
+            try {
+                c.close();
+            } catch (Exception ignored) {
+            }
     }
 
     private static final class Response implements Closeable {
@@ -273,8 +295,13 @@ public class Net {
         final InputStream body;
         final Closeable conn;
 
-        Response(int code, String finalUrl, String location, long contentLength,
-                 InputStream body, Closeable conn) {
+        Response(
+                int code,
+                String finalUrl,
+                String location,
+                long contentLength,
+                InputStream body,
+                Closeable conn) {
             this.code = code;
             this.finalUrl = finalUrl;
             this.location = location;
@@ -283,7 +310,8 @@ public class Net {
             this.conn = conn;
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             closeQuietly(conn);
         }
     }
@@ -292,14 +320,18 @@ public class Net {
         private final TlsSocket tls;
         private final byte[] single = new byte[1];
 
-        TlsInputStream(TlsSocket tls) { this.tls = tls; }
+        TlsInputStream(TlsSocket tls) {
+            this.tls = tls;
+        }
 
-        @Override public int read() throws IOException {
+        @Override
+        public int read() throws IOException {
             int n = read(single, 0, 1);
             return n < 0 ? -1 : (single[0] & 0xFF);
         }
 
-        @Override public int read(byte[] b, int off, int len) throws IOException {
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
             return tls.read(b, off, len);
         }
     }
@@ -314,12 +346,14 @@ public class Net {
             this.remaining = length;
         }
 
-        @Override public int read() throws IOException {
+        @Override
+        public int read() throws IOException {
             int n = read(single, 0, 1);
             return n < 0 ? -1 : (single[0] & 0xFF);
         }
 
-        @Override public int read(byte[] b, int off, int len) throws IOException {
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
             if (remaining <= 0) return -1;
             int toRead = (int) Math.min(len, remaining);
             int n = in.read(b, off, toRead);
@@ -336,14 +370,18 @@ public class Net {
         private boolean eof = false;
         private final byte[] single = new byte[1];
 
-        ChunkedInputStream(InputStream in) { this.in = in; }
+        ChunkedInputStream(InputStream in) {
+            this.in = in;
+        }
 
-        @Override public int read() throws IOException {
+        @Override
+        public int read() throws IOException {
             int n = read(single, 0, 1);
             return n < 0 ? -1 : (single[0] & 0xFF);
         }
 
-        @Override public int read(byte[] b, int off, int len) throws IOException {
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
             if (eof || len <= 0) return -1;
             if (chunkRemaining == 0) {
                 if (!firstChunk) {
@@ -362,7 +400,7 @@ public class Net {
                 }
                 if (chunkRemaining == 0) {
                     String trailer;
-                    while ((trailer = readLine(in)) != null && trailer.length() > 0) { }
+                    while ((trailer = readLine(in)) != null && trailer.length() > 0) {}
                     eof = true;
                     return -1;
                 }

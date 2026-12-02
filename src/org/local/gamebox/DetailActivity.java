@@ -1,7 +1,5 @@
 package org.local.gamebox;
 
-import org.local.gamebox.ui.Icons;
-
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -14,10 +12,10 @@ import org.local.gamebox.scrape.Library;
 import org.local.gamebox.ui.ActionMenu;
 import org.local.gamebox.ui.BaseActivity;
 import org.local.gamebox.ui.HintBar;
+import org.local.gamebox.ui.Icons;
 import org.local.gamebox.ui.Notify;
 import org.local.gamebox.ui.TopBar;
 import org.local.gamebox.ui.Ui;
-
 
 /** Game detail: big cover, metadata, actions (play/rename/refresh/delete). */
 public class DetailActivity extends BaseActivity {
@@ -27,21 +25,30 @@ public class DetailActivity extends BaseActivity {
     private TextView nameView, badgeView, metaView;
     private final java.util.List<TextView> actions = new java.util.ArrayList<>();
 
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         theme = Theme.load(this);
         String rom = getIntent().getStringExtra(Library.EXTRA_ROM);
         Platform plat = Platform.of(getIntent().getStringExtra(Library.EXTRA_PLATFORM));
-        if (plat == null) { finish(); return; }
+        if (plat == null) {
+            finish();
+            return;
+        }
         g = Library.find(plat, rom);
-        if (g == null) { finish(); return; }
+        if (g == null) {
+            finish();
+            return;
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
-        root.addView(TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / " + plat + " / " + g.displayName()),
+        root.addView(
+                TopBar.build(
+                        this,
+                        theme,
+                        Icons.ARROW_BACK + "  游戏盒 / " + plat + " / " + g.displayName()),
                 new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout main = new LinearLayout(this);
@@ -82,10 +89,10 @@ public class DetailActivity extends BaseActivity {
         acts.setOrientation(LinearLayout.VERTICAL);
         acts.setPadding(0, Ui.dp(16), 0, 0);
         String[][] defs = {
-                {Icons.PLAY_ARROW, "开始游戏"},
-                {Icons.EDIT, "重命名"},
-                {Icons.REFRESH, "刷新封面"},
-                {Icons.DELETE, "删除游戏"},
+            {Icons.PLAY_ARROW, "开始游戏"},
+            {Icons.EDIT, "重命名"},
+            {Icons.REFRESH, "刷新封面"},
+            {Icons.DELETE, "删除游戏"},
         };
         for (int i = 0; i < defs.length; i++) {
             final int idx = i;
@@ -105,24 +112,45 @@ public class DetailActivity extends BaseActivity {
             lb.setTextSize(15);
             lb.setTextColor(i == 3 ? Theme.DANGER : Theme.TEXT);
             row.addView(lb);
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { doAction(idx); }
-            });
-            row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override public void onFocusChange(View v, boolean has) {
-                    v.setBackgroundDrawable(has ? Ui.card(Theme.BG3, 8, theme.primary) : Ui.round(0x00000000, 8));
-                }
-            });
+            row.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            doAction(idx);
+                        }
+                    });
+            row.setOnFocusChangeListener(
+                    new View.OnFocusChangeListener() {
+                        @Override
+                        public void onFocusChange(View v, boolean has) {
+                            v.setBackgroundDrawable(
+                                    has
+                                            ? Ui.card(Theme.BG3, 8, theme.primary)
+                                            : Ui.round(0x00000000, 8));
+                        }
+                    });
             acts.addView(row);
-            if (i == 0) { final LinearLayout r0 = row; row.post(new Runnable() { @Override public void run() { r0.requestFocus(); } }); }
+            if (i == 0) {
+                final LinearLayout r0 = row;
+                row.post(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                r0.requestFocus();
+                            }
+                        });
+            }
             actions.add(lb);
         }
         info.addView(acts);
 
         root.addView(main, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(HintBar.build(this, new String[][]{
-                {"A", "确认"}, {"Y", "操作菜单"}, {"B", "返回"},
-        }));
+        root.addView(
+                HintBar.build(
+                        this,
+                        new String[][] {
+                            {"A", "确认"}, {"Y", "操作菜单"}, {"B", "返回"},
+                        }));
         setContentView(root);
         render();
     }
@@ -134,8 +162,12 @@ public class DetailActivity extends BaseActivity {
         StringBuilder m = new StringBuilder();
         m.append("ROM    ").append(g.romBase).append(".zip\n");
         m.append("大小    ").append(g.size / 1024).append(" KB\n");
-        m.append("封面    ").append("ok".equals(g.coverState) ? "已刮削"
-                : ("missing".equals(g.coverState) ? "上游无封面" : "未刮削")).append("\n");
+        m.append("封面    ")
+                .append(
+                        "ok".equals(g.coverState)
+                                ? "已刮削"
+                                : ("missing".equals(g.coverState) ? "上游无封面" : "未刮削"))
+                .append("\n");
         m.append("上次游玩    ").append(g.lastPlayed > 0 ? ago(g.lastPlayed) : "从未");
         metaView.setText(m);
 
@@ -159,31 +191,46 @@ public class DetailActivity extends BaseActivity {
                 Library.play(this, g);
                 break;
             case 1:
-                ActionMenu.input(this, "重命名", g.displayName(), new ActionMenu.OnText() {
-                    @Override public void onText(String text) {
-                        Library.rename(g, text);
-                        render();
-                        Notify.success("已重命名");
-                    }
-                });
+                ActionMenu.input(
+                        this,
+                        "重命名",
+                        g.displayName(),
+                        new ActionMenu.OnText() {
+                            @Override
+                            public void onText(String text) {
+                                Library.rename(g, text);
+                                render();
+                                Notify.success("已重命名");
+                            }
+                        });
                 break;
             case 2:
-                Library.refreshCover(g, new Runnable() { @Override public void run() {
-                    render();
-                    if ("ok".equals(g.coverState)) Notify.success("封面已更新");
-                    else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
-                    else Notify.error("封面获取失败，请稍后重试");
-                }});
+                Library.refreshCover(
+                        g,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                render();
+                                if ("ok".equals(g.coverState)) Notify.success("封面已更新");
+                                else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
+                                else Notify.error("封面获取失败，请稍后重试");
+                            }
+                        });
                 break;
             case 3:
-                ActionMenu.confirm(this, "删除 " + g.displayName() + "？", "删除游戏", new Runnable() {
-                    @Override public void run() {
-                        if (Library.delete(g)) {
-                            Notify.success("已删除");
-                            finish();
-                        } else Notify.error("删除失败");
-                    }
-                });
+                ActionMenu.confirm(
+                        this,
+                        "删除 " + g.displayName() + "？",
+                        "删除游戏",
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                if (Library.delete(g)) {
+                                    Notify.success("已删除");
+                                    finish();
+                                } else Notify.error("删除失败");
+                            }
+                        });
                 break;
         }
     }
@@ -193,7 +240,10 @@ public class DetailActivity extends BaseActivity {
         if (org.local.gamebox.ui.ActionMenu.handleKeyEvent(ev)) return true;
         if (ev.getAction() == KeyEvent.ACTION_DOWN) {
             int code = ev.getKeyCode();
-            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) { finish(); return true; }
+            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) {
+                finish();
+                return true;
+            }
         }
         return super.dispatchKeyEvent(ev);
     }
