@@ -19,7 +19,7 @@ import java.util.zip.GZIPInputStream;
 /**
  * 本地缓存目录：`filesDir/feeddata/manifest.json.gz` + `feed/<平台>.{i18n,games}.json.gz`。规范见 docs/feed.md。
  *
- * <p>---- 为什么是「清单 + 每平台一份」而不是一个大文件 ---- 单文件 4.4 MB，gzip 不能随机访问 —— 想读 ARCADE 也得解压并扫过前面所有平台的数据。
+ * <p>---- 为什么拆成「清单 + 每平台一份」 ---- 单文件 4.4 MB，gzip 不能随机访问 —— 想读 ARCADE 也得解压并扫过前面所有平台的数据。
  * 拆开之后：切平台只读那一份（1.1 MB），内存里也只留当前平台；清单只有 260 字节， 设置页报「目录共几条」不用解析任何游戏。
  *
  * <p>---- 为什么手写解析器 ---- 见 {@link Json} 的类注释：官方 JsonReader 在这台盒子上走一遍 token 要 2.5 秒。

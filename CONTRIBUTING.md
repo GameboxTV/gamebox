@@ -20,7 +20,7 @@ DEV = "10.0.0.210:5555"
 
 ## 代码风格
 
-**排版不靠人背规则，靠格式化器。** 用的是
+**排版交给格式化器。** 用的是
 [Google Java Style](https://google.github.io/styleguide/javaguide.html) 的 AOSP 变体
 （4 空格缩进、100 列、import 分组排序、大括号 always）：
 

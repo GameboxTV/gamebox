@@ -16,7 +16,7 @@
 ## 理由
 
 1. crc 当 id 会**换容器就变**：同一个游戏从别的镜像重打包，crc 就变了，
-   身份跟着飘。crc 是校验值，不是身份。
+   身份跟着飘。crc 只是校验值。
 2. 规范名是社区通用键：Retool 的 DAT 用它、libretro-thumbnails 的封面文件用它
    （本机实测 `Snow Bros. (Japan)` 能取到封面）。
 3. 剥标签会把 `Snow Bros. (Japan)` 和 `Snow Bros. (USA)` 合成一个 —— 而它们不是同一个东西：

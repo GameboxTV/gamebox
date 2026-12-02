@@ -21,7 +21,7 @@ public class SearchField extends android.widget.EditText {
         void onQuery(String query);
     }
 
-    /** 按方向下键时把焦点交给谁。 是「动作」而不是「一个 View」：空列表要落到第一项，有的页面中间还夹着一排分类按钮。 */
+    /** 按方向下键时把焦点交给谁。 这里给的是一个动作，不是一个 View：空列表要落到第一项，有的页面中间还夹着一排分类按钮。 */
     public interface DownTarget {
         void focus();
     }

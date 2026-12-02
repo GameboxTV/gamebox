@@ -12,7 +12,7 @@
 
 **默认内容源（default source）** —— 源列表里出厂就有的那一条，指向官方 feed 仓库
 （`https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/`，id `gamebox-official`）。
-它不特殊：与其它条目一样可改名、可删、可再加。
+它和其它条目一样，可以改名、删除、再加一条。
 
 **内容源（source）** —— 本地列表里的一条：**名字 + 根 URL**，同时只有一条生效。
 列表存在机器上（`SharedPreferences "feed"/"sources"`），名字由用户起（ADR-0012）：

@@ -117,7 +117,7 @@ DEV = "10.0.0.210:5555"
 
 产物是已签名的 `gamebox.apk`（`$KEYSTORE`，默认 `~/.android/gamebox-debug.keystore`）。
 
-> 说明：Flash 运行时**不内嵌**在本 APK 里，而是按当前内容源的 `plugins[]` 按需下载并拉起系统安装框（地址为 [gamebox-runtime](https://github.com/GameboxTV/gamebox-runtime/releases) 的 Release 附件）。Adobe Flash Player 11.1（`com.adobe.flashplayer`）不由本项目分发，需设备自行安装。
+> 说明：Flash 运行时不在本 APK 里。首次点小游戏时会按当前内容源的 `plugins[]` 下载它，并拉起系统安装框（地址为 [gamebox-runtime](https://github.com/GameboxTV/gamebox-runtime/releases) 的 Release 附件）。Adobe Flash Player 11.1（`com.adobe.flashplayer`）不由本项目分发，需设备自行安装。
 
 ### 重编原生库（可选）
 
