@@ -50,14 +50,19 @@ public class DownloadActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
         root.addView(
-                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 下载 / " + platform),
+                TopBar.build(
+                        this,
+                        theme,
+                        Icons.ARROW_BACK
+                                + "  "
+                                + getString(R.string.download_title, platform.label)),
                 new LinearLayout.LayoutParams(-1, -2));
 
         input =
                 new org.local.gamebox.ui.SearchField(
                         this,
                         theme,
-                        "输入中文或英文名，如 魂斗罗 / contra",
+                        getString(R.string.download_hint),
                         400,
                         new org.local.gamebox.ui.SearchField.OnQuery() {
                             @Override
@@ -122,7 +127,9 @@ public class DownloadActivity extends BaseActivity {
                 HintBar.build(
                         this,
                         new String[][] {
-                            {"A", "下载"}, {"Y", "操作菜单"}, {"B", "返回"},
+                            {"A", getString(R.string.hint_download)},
+                            {"Y", getString(R.string.hint_menu)},
+                            {"B", getString(R.string.hint_back)},
                         }));
         setContentView(root);
 
@@ -137,7 +144,7 @@ public class DownloadActivity extends BaseActivity {
     }
 
     private void loadCatalog() {
-        status("正在读取游戏目录…");
+        status(getString(R.string.download_reading));
         new Thread(
                         new Runnable() {
                             @Override
@@ -149,12 +156,11 @@ public class DownloadActivity extends BaseActivity {
                                                 public void onStep(
                                                         int done, int total, String name) {
                                                     status(
-                                                            "正在下载游戏目录 "
-                                                                    + done
-                                                                    + "/"
-                                                                    + total
-                                                                    + "  "
-                                                                    + name);
+                                                            getString(
+                                                                    R.string.download_fetching,
+                                                                    done,
+                                                                    total,
+                                                                    name));
                                                 }
                                             });
                                     final List<RomSource.RomEntry> cat =
@@ -181,7 +187,10 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status("目录读取失败：" + e.getMessage());
+                                                    status(
+                                                            getString(
+                                                                    R.string.download_read_fail,
+                                                                    e.getMessage()));
                                                 }
                                             });
                                 }
@@ -199,10 +208,13 @@ public class DownloadActivity extends BaseActivity {
             results.clear();
             results.addAll(catalog);
             list.notifyChanged();
-            countView.setText(results.isEmpty() ? "目录是空的" : "目录共 " + results.size() + " 个游戏");
+            countView.setText(
+                    results.isEmpty()
+                            ? getString(R.string.download_empty)
+                            : getString(R.string.download_count, results.size()));
             return;
         }
-        countView.setText("搜索「" + q + "」…");
+        countView.setText(getString(R.string.download_searching, q));
         new Thread(
                         new Runnable() {
                             @Override
@@ -221,15 +233,16 @@ public class DownloadActivity extends BaseActivity {
                                                 list.notifyChanged();
                                                 countView.setText(
                                                         found.isEmpty()
-                                                                ? "没有匹配结果"
-                                                                : ("搜索「"
-                                                                        + q
-                                                                        + "」："
-                                                                        + found.size()
-                                                                        + " 个"
+                                                                ? getString(
+                                                                        R.string.download_no_match)
+                                                                : getString(
+                                                                                R.string
+                                                                                        .download_results,
+                                                                                q,
+                                                                                found.size())
                                                                         + (found.size() >= 200
                                                                                 ? "+"
-                                                                                : "")));
+                                                                                : ""));
                                             }
                                         });
                             }
@@ -260,8 +273,9 @@ public class DownloadActivity extends BaseActivity {
         long sz = exists ? dest.length() : 0;
         String state =
                 exists
-                        ? (sz / 1024 + " KB · 已下载")
-                        : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : ""));
+                        ? getString(R.string.download_row_downloaded, sz / 1024)
+                        : getString(R.string.download_row_pending)
+                                + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "");
         // 标题永远是显示名；规范名退到副标题，和显示名相同时不重复
         h.sub.setText(cn.equals(e.name) ? state : (e.name + " · " + state));
         h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
@@ -274,10 +288,10 @@ public class DownloadActivity extends BaseActivity {
         final RomSource.RomEntry e = results.get(pos);
         final File dest = Library.fileFor(platform, e.file);
         if (dest.exists()) {
-            Notify.info("已存在：" + e.file);
+            Notify.info(getString(R.string.download_exists, e.file));
             return;
         }
-        status("开始下载 " + e.name);
+        status(getString(R.string.download_start, e.name));
         new Thread(
                         new Runnable() {
                             @Override
@@ -302,21 +316,23 @@ public class DownloadActivity extends BaseActivity {
                                                                         public void run() {
                                                                             status(
                                                                                     total > 0
-                                                                                            ? "下载中 "
-                                                                                                    + (got
+                                                                                            ? getString(
+                                                                                                    R
+                                                                                                            .string
+                                                                                                            .download_progress_pct,
+                                                                                                    got
                                                                                                             * 100
-                                                                                                            / total)
-                                                                                                    + "%   "
-                                                                                                    + got
-                                                                                                            / 1024
-                                                                                                    + " / "
-                                                                                                    + total
-                                                                                                            / 1024
-                                                                                                    + " KB"
-                                                                                            : "下载中 "
-                                                                                                    + got
-                                                                                                            / 1024
-                                                                                                    + " KB");
+                                                                                                            / total,
+                                                                                                    got
+                                                                                                            / 1024,
+                                                                                                    total
+                                                                                                            / 1024)
+                                                                                            : getString(
+                                                                                                    R
+                                                                                                            .string
+                                                                                                            .download_progress_kb,
+                                                                                                    got
+                                                                                                            / 1024));
                                                                         }
                                                                     });
                                                         }
@@ -325,8 +341,14 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status("完成：" + e.name);
-                                                    Notify.success("下载完成：" + e.name);
+                                                    status(
+                                                            getString(
+                                                                    R.string.download_done,
+                                                                    e.name));
+                                                    Notify.success(
+                                                            getString(
+                                                                    R.string.download_done_full,
+                                                                    e.name));
                                                     list.invalidateViews();
                                                 }
                                             });
@@ -335,8 +357,14 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status("下载失败：" + ex.getMessage());
-                                                    Notify.error("下载失败：" + ex.getMessage());
+                                                    status(
+                                                            getString(
+                                                                    R.string.download_fail,
+                                                                    ex.getMessage()));
+                                                    Notify.error(
+                                                            getString(
+                                                                    R.string.download_fail,
+                                                                    ex.getMessage()));
                                                 }
                                             });
                                 }
@@ -364,12 +392,13 @@ public class DownloadActivity extends BaseActivity {
         ActionMenu.Item[] items =
                 exists
                         ? new ActionMenu.Item[] {
-                            new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
-                            new ActionMenu.Item(Icons.DELETE, "删除本地文件").danger()
+                            new ActionMenu.Item(Icons.PLAY_ARROW, getString(R.string.menu_play)),
+                            new ActionMenu.Item(Icons.DELETE, getString(R.string.menu_uninstall))
+                                    .danger()
                         }
                         : new ActionMenu.Item[] {
-                            new ActionMenu.Item(Icons.DOWNLOAD, "下载"),
-                            new ActionMenu.Item(Icons.INFO, "查看详情")
+                            new ActionMenu.Item(Icons.DOWNLOAD, getString(R.string.hint_download)),
+                            new ActionMenu.Item(Icons.INFO, getString(R.string.menu_detail))
                         };
         ActionMenu.show(
                 this,
@@ -387,15 +416,16 @@ public class DownloadActivity extends BaseActivity {
                             } else {
                                 ActionMenu.confirm(
                                         DownloadActivity.this,
-                                        "删除本地文件？",
-                                        "删除",
+                                        getString(R.string.download_delete_confirm),
+                                        getString(R.string.action_delete),
                                         new Runnable() {
                                             @Override
                                             public void run() {
                                                 if (Library.delete(platform, e.file)) {
-                                                    Notify.success("已删除");
+                                                    Notify.success(getString(R.string.deleted));
                                                     list.invalidateViews();
-                                                } else Notify.error("删除失败");
+                                                } else
+                                                    Notify.error(getString(R.string.delete_fail));
                                             }
                                         });
                             }

@@ -40,14 +40,15 @@ public class SearchActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
         root.addView(
-                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 搜索本地游戏"),
+                TopBar.build(
+                        this, theme, Icons.ARROW_BACK + "  " + getString(R.string.search_title)),
                 new LinearLayout.LayoutParams(-1, -2));
 
         input =
                 new org.local.gamebox.ui.SearchField(
                         this,
                         theme,
-                        "输入游戏名，支持中文与英文",
+                        getString(R.string.search_hint),
                         250,
                         new org.local.gamebox.ui.SearchField.OnQuery() {
                             @Override
@@ -106,7 +107,9 @@ public class SearchActivity extends BaseActivity {
                 HintBar.build(
                         this,
                         new String[][] {
-                            {"A", "开始游戏"}, {"Y", "操作菜单"}, {"B", "返回"},
+                            {"A", getString(R.string.menu_play)},
+                            {"Y", getString(R.string.hint_menu)},
+                            {"B", getString(R.string.hint_back)},
                         }));
 
         setContentView(root);
@@ -175,8 +178,9 @@ public class SearchActivity extends BaseActivity {
         }
         list.notifyChanged();
         if (q.length() == 0) count.setText(scopeText());
-        else if (results.isEmpty()) count.setText("没有匹配「" + input.getText() + "」的游戏");
-        else count.setText("匹配 " + results.size() + " 个");
+        else if (results.isEmpty())
+            count.setText(getString(R.string.search_no_match, input.getText()));
+        else count.setText(getString(R.string.search_matches, results.size()));
     }
 
     /** 「本地共 12 个游戏（红白机 / 超任 / 世嘉 / 街机）」。平台清单从 Platform 来，不写死。 */
@@ -186,7 +190,7 @@ public class SearchActivity extends BaseActivity {
             if (names.length() > 0) names.append(" / ");
             names.append(p.label);
         }
-        return "本地共 " + all.size() + " 个游戏（" + names + "）";
+        return getString(R.string.search_scope, all.size(), names.toString());
     }
 
     /** 只算当前要显示的这一行。 */
@@ -215,11 +219,12 @@ public class SearchActivity extends BaseActivity {
                 this,
                 g.displayName(),
                 new ActionMenu.Item[] {
-                    new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
-                    new ActionMenu.Item(Icons.INFO, "查看详情"),
-                    new ActionMenu.Item(Icons.EDIT, "重命名"),
-                    new ActionMenu.Item(Icons.REFRESH, "刷新封面"),
-                    new ActionMenu.Item(Icons.DELETE, "删除游戏").danger(),
+                    new ActionMenu.Item(Icons.PLAY_ARROW, getString(R.string.menu_play)),
+                    new ActionMenu.Item(Icons.INFO, getString(R.string.menu_detail)),
+                    new ActionMenu.Item(Icons.EDIT, getString(R.string.menu_rename)),
+                    new ActionMenu.Item(Icons.REFRESH, getString(R.string.menu_refresh_cover)),
+                    new ActionMenu.Item(Icons.DELETE, getString(R.string.menu_delete_game))
+                            .danger(),
                 },
                 new ActionMenu.OnPick() {
                     @Override
@@ -234,19 +239,19 @@ public class SearchActivity extends BaseActivity {
                             case 2:
                                 ActionMenu.input(
                                         SearchActivity.this,
-                                        "重命名",
+                                        getString(R.string.menu_rename),
                                         g.displayName(),
                                         new ActionMenu.OnText() {
                                             @Override
                                             public void onText(String text) {
                                                 Library.rename(g, text);
                                                 list.notifyChanged();
-                                                Notify.success("已重命名");
+                                                Notify.success(getString(R.string.renamed));
                                             }
                                         });
                                 break;
                             case 3:
-                                Notify.info("正在刷新封面…");
+                                Notify.info(getString(R.string.cover_refreshing));
                                 Library.refreshCover(
                                         g,
                                         new Runnable() {
@@ -254,18 +259,19 @@ public class SearchActivity extends BaseActivity {
                                             public void run() {
                                                 list.notifyChanged();
                                                 if ("ok".equals(g.coverState))
-                                                    Notify.success("封面已更新");
+                                                    Notify.success(
+                                                            getString(R.string.cover_updated));
                                                 else if ("missing".equals(g.coverState))
-                                                    Notify.error("没有找到封面");
-                                                else Notify.error("封面获取失败，请稍后重试");
+                                                    Notify.error(getString(R.string.cover_missing));
+                                                else Notify.error(getString(R.string.cover_fail));
                                             }
                                         });
                                 break;
                             case 4:
                                 ActionMenu.confirm(
                                         SearchActivity.this,
-                                        "删除 " + g.displayName() + "？",
-                                        "删除游戏",
+                                        getString(R.string.delete_ask, g.displayName()),
+                                        getString(R.string.menu_delete_game),
                                         new Runnable() {
                                             @Override
                                             public void run() {
@@ -273,8 +279,9 @@ public class SearchActivity extends BaseActivity {
                                                     results.remove(g);
                                                     all.remove(g);
                                                     list.notifyChanged();
-                                                    Notify.success("已删除");
-                                                } else Notify.error("删除失败");
+                                                    Notify.success(getString(R.string.deleted));
+                                                } else
+                                                    Notify.error(getString(R.string.delete_fail));
                                             }
                                         });
                                 break;

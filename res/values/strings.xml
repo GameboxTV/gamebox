@@ -81,4 +81,49 @@
     <string name="source_downloading">Downloading %1$d/%2$d</string>
 
     <string name="brand_github" translatable="false">GitHub</string>
+
+    <!-- 下载页 / 本地搜索页 -->
+    <string name="download_title">GameBox / Download / %1$s</string>
+    <string name="download_hint">Search by name, e.g. contra</string>
+    <string name="hint_download">Download</string>
+    <string name="hint_menu">Menu</string>
+    <string name="download_reading">Reading catalog…</string>
+    <string name="download_fetching">Downloading catalog %1$d/%2$d  %3$s</string>
+    <string name="download_read_fail">Catalog read failed: %1$s</string>
+    <string name="download_empty">Catalog is empty</string>
+    <string name="download_count">%1$d games</string>
+    <string name="download_searching">Searching "%1$s"…</string>
+    <string name="download_no_match">No matches</string>
+    <string name="download_results">Search "%1$s": %1$d</string>
+    <string name="download_row_downloaded">%1$d KB · downloaded</string>
+    <string name="download_row_pending">Not downloaded</string>
+    <string name="download_exists">Already downloaded: %1$s</string>
+    <string name="download_start">Downloading %1$s</string>
+    <string name="download_progress">Downloading %1$d/%2$d</string>
+    <string name="download_done">Done: %1$s</string>
+    <string name="download_done_full">Downloaded: %1$s</string>
+    <string name="download_fail">Download failed: %1$s</string>
+    <string name="menu_play">Play</string>
+    <string name="menu_uninstall">Delete local file</string>
+    <string name="menu_detail">Details</string>
+    <string name="download_delete_confirm">Delete local file?</string>
+    <string name="action_delete">Delete</string>
+    <string name="deleted">Deleted</string>
+    <string name="delete_fail">Delete failed</string>
+    <string name="search_title">GameBox / Search local</string>
+    <string name="search_hint">Search by name (Chinese or English)</string>
+    <string name="search_no_match">No match for "%1$s"</string>
+    <string name="search_matches">%1$d matches</string>
+    <string name="search_scope">%1$d local games (%2$s)</string>
+    <string name="menu_rename">Rename</string>
+    <string name="renamed">Renamed</string>
+    <string name="cover_refreshing">Refreshing cover…</string>
+    <string name="cover_updated">Cover updated</string>
+    <string name="cover_missing">No cover found</string>
+    <string name="cover_fail">Could not fetch the cover, try again later</string>
+    <string name="delete_ask">Delete %1$s?</string>
+    <string name="menu_refresh_cover">Refresh cover</string>
+    <string name="menu_delete_game">Delete game</string>
+    <string name="download_progress_pct">Downloading %1$d%%  %2$d / %3$d KB</string>
+    <string name="download_progress_kb">Downloading %1$d KB</string>
 </resources>
