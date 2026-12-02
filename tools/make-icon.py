@@ -5,7 +5,7 @@
 
 图标本身是手写的 SVG：`tools/icon/icon.svg`
 （图形取自 Material Design Icons 的 `gamepad-variant`，Apache-2.0；
-底色和圆角是我们自己定的，配色沿用 everforest）。
+底色和圆角是我们自己定的）。
 
 输出（尺寸按 Android TV 官方规范，不是手机 App 那套）：
 
