@@ -40,8 +40,6 @@ public final class FlashRuntime {
     public static final String PLUGIN_PKG = "com.adobe.flashplayer";
     /** 插件最低版本（versionCode）。低了这个版本连 4399 的老 SWF 都跑不利索。 */
     private static final int PLUGIN_MIN_VERSION = 111115081;
-    /** 运行时对外暴露的 activity-alias（隐身的浏览器壳）。 */
-    private static final String COMPONENT = PKG + "/" + PKG + ".App";
 
     private FlashRuntime() {
     }
@@ -53,9 +51,15 @@ public final class FlashRuntime {
         return versionCode(c) > 0;
     }
 
+    /** 运行时包名：清单里有就用清单的，否则用常量。 */
+    public static String packageName() {
+        org.local.gamebox.feed.Plugin p = org.local.gamebox.feed.Feed.plugin("flash");
+        return p != null && p.pkg != null && p.pkg.length() > 0 ? p.pkg : PKG;
+    }
+
     /** 已装版本号；没装返回 0。 */
     public static int versionCode(Context c) {
-        return packageVersion(c, PKG);
+        return packageVersion(c, packageName());
     }
 
     /** 任意包的已装 versionCode；没装返回 0。 */
@@ -175,7 +179,7 @@ public final class FlashRuntime {
             return false;
         }
         Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setClassName(PKG, PKG + ".App");
+        i.setClassName(packageName(), packageName() + ".App");
         i.setData(Uri.fromFile(g.file));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
@@ -208,10 +212,5 @@ public final class FlashRuntime {
         return v > 0
                 ? "Flash 运行时已安装（versionCode " + v + "）"
                 : "Flash 运行时未安装";
-    }
-
-    /** 组件在清单里的名字，写日志用。 */
-    public static String component() {
-        return COMPONENT;
     }
 }

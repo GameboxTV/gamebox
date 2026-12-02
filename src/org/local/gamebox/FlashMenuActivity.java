@@ -92,7 +92,7 @@ public class FlashMenuActivity extends Activity {
         org.local.gamebox.feed.FeedGame fg = org.local.gamebox.feed.Feed.of(g.platform).find(g.romBase);
         int[] keymap = Controls.keymap(fg, g);
         android.content.Intent i = new android.content.Intent(ACTION_COMMAND);
-        i.setPackage(FlashRuntime.PKG);
+        i.setPackage(FlashRuntime.packageName());
         i.putExtra("gb.schema", 1);
         if (session != null) i.putExtra("gb.session", session);
         i.putExtra("gb.cmd", "keymap");
@@ -102,7 +102,7 @@ public class FlashMenuActivity extends Activity {
 
     private void send(String cmd, String extra) {
         android.content.Intent i = new android.content.Intent(ACTION_COMMAND);
-        i.setPackage(FlashRuntime.PKG);
+        i.setPackage(FlashRuntime.packageName());
         i.putExtra("gb.schema", 1);
         if (session != null) i.putExtra("gb.session", session);
         i.putExtra("gb.cmd", cmd);
