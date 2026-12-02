@@ -23,7 +23,19 @@ javac -source 8 -target 8 -encoding UTF-8 \
       -Xlint:all -Xlint:-options -Xlint:-deprecation -Xlint:-restricted -Xlint:-this-escape -Werror \
       -cp "$AJAR" -d "$OUT/classes" @"$OUT/sources.txt"
 
+# 格式：google-java-format 的 AOSP 变体（4 空格、100 列、import 排序）
+GJF=$(find "$(mise where http:google-java-format)" -name '*-all-deps.jar' 2>/dev/null | head -1)
+if [ -n "$GJF" ]; then
+    echo "--- format"
+    DRIFT=$(find src -name '*.java' -print0 | xargs -0 java -jar "$GJF" --aosp --dry-run || true)
+    if [ -n "$DRIFT" ]; then
+        echo "$DRIFT"
+        echo "上面这些文件不符合 Google Java Style，跑 mise run format" >&2
+        exit 1
+    fi
+fi
+
 echo "--- pmd"
 pmd check --no-progress --no-cache -d src -R tools/pmd-ruleset.xml -f text
 
-echo "OK: 编译无警告，PMD 无违规"
+echo "OK: 格式一致，编译无警告，PMD 无违规"

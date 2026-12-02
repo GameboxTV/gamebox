@@ -75,7 +75,8 @@ Key capabilities:
 ├── res/mipmap-*/             # App icons and Android TV banners
 ├── src/                      # Pure Java sources (java -source 8, zero third-party JARs)
 ├── tools/
-│   ├── check.sh              # javac -Xlint -Werror + PMD
+│   ├── format.sh             # google-java-format (AOSP style)
+│   ├── check.sh              # format drift + javac -Xlint -Werror + PMD
 │   ├── pmd-ruleset.xml       # Dead-code ruleset
 │   ├── icon/icon.svg         # Source vector icon
 │   └── make-icon.py          # Generates mipmap icons & TV banners (rsvg-convert + Pillow)
@@ -98,7 +99,8 @@ mise install
 | Task | What it does |
 |---|---|
 | `mise run build` | `aapt2` → `javac` → `d8` → `zipalign` → `apksigner` → `gamebox.apk` |
-| `mise run check` | `javac -Xlint:all -Werror` + PMD dead-code ruleset ([tools/pmd-ruleset.xml](tools/pmd-ruleset.xml)) |
+| `mise run format` | reformat `src/` with google-java-format (Google Java Style, AOSP variant) |
+| `mise run check` | format drift + `javac -Xlint:all -Werror` + PMD dead-code ruleset ([tools/pmd-ruleset.xml](tools/pmd-ruleset.xml)) |
 | `mise run install` | `adb install -r gamebox.apk` on `DEV` |
 | `mise run jni` | rebuild `libtls.so` / `libarcadebridge.so` from `jni/` (needs `DEV` + device syslibs) |
 | `mise run icons` | regenerate mipmaps and TV banners (needs system `rsvg-convert` + Pillow) |

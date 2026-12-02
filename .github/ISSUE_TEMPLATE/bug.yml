@@ -1,0 +1,45 @@
+name: Bug 报告
+description: 界面、输入、下载或播放出问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先确认：`mise run build` 能出包、`mise run check` 通过。
+        日志用 `adb logcat -s gamebox gamebox-tls` 取，贴关键几十行即可。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 你点了什么、屏幕上出现什么、期望是什么
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 进入「小游戏 FLASH」
+        2. 选「黄金矿工」
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: Hi3798MV100 / EC6108V9 / Android 4.4.2 (API 19) / armeabi-v7a
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 设置页最下面的 versionName，或 commit hash
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志
+      render: shell

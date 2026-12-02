@@ -75,7 +75,8 @@
 ├── res/mipmap-*/             # 应用图标与 Android TV banner
 ├── src/                      # 纯 Java 源码（-source 8，无第三方 JAR 依赖）
 ├── tools/
-│   ├── check.sh              # javac -Xlint -Werror + PMD
+│   ├── format.sh             # google-java-format（AOSP 风格）
+│   ├── check.sh              # 格式漂移 + javac -Xlint -Werror + PMD
 │   ├── pmd-ruleset.xml       # 死代码规则
 │   ├── icon/icon.svg         # 图标矢量源文件
 │   └── make-icon.py          # 图标与 TV banner 生成脚本（依赖 rsvg-convert、Pillow）
@@ -98,7 +99,8 @@ mise install
 | 任务 | 做什么 |
 |---|---|
 | `mise run build` | `aapt2` → `javac` → `d8` → `zipalign` → `apksigner` → `gamebox.apk` |
-| `mise run check` | `javac -Xlint:all -Werror` + PMD 死代码规则（[tools/pmd-ruleset.xml](tools/pmd-ruleset.xml)） |
+| `mise run format` | 用 google-java-format 重排 `src/`（Google Java Style 的 AOSP 变体） |
+| `mise run check` | 格式漂移 + `javac -Xlint:all -Werror` + PMD 死代码规则（[tools/pmd-ruleset.xml](tools/pmd-ruleset.xml)） |
 | `mise run install` | 装到 `DEV` 设备（`adb install -r`） |
 | `mise run jni` | 从 `jni/` 重编 `libtls.so` / `libarcadebridge.so`（需要 `DEV` 与设备 syslib） |
 | `mise run icons` | 重新生成图标与 TV banner（依赖系统的 `rsvg-convert` 与 Pillow） |

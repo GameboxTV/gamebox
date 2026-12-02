@@ -78,6 +78,42 @@ checksum = "sha256:14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f75384
 url = "https://github.com/pmd/pmd/releases/download/pmd_releases/7.30.0/pmd-dist-7.30.0-bin.zip"
 url_api = "https://api.github.com/repos/pmd/pmd/releases/assets/799722424"
 
+[[tools."http:google-java-format"]]
+version = "2.0.0"
+backend = "http:google-java-format"
+specifiers = ["2.0.0"]
+
+[tools."http:google-java-format".options]
+format = "raw"
+
+[tools."http:google-java-format"."platforms.linux-arm64"]
+checksum = "sha256:c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
+[tools."http:google-java-format"."platforms.linux-arm64-musl"]
+checksum = "sha256:c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
+[tools."http:google-java-format"."platforms.linux-x64"]
+checksum = "blake3:66b7d1d481c2fff3da42d269c6cef350a22446d750e6156ab3886424e89b18cb"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
+[tools."http:google-java-format"."platforms.linux-x64-musl"]
+checksum = "sha256:c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
+[tools."http:google-java-format"."platforms.macos-arm64"]
+checksum = "sha256:c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
+[tools."http:google-java-format"."platforms.macos-x64"]
+checksum = "sha256:c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
+[tools."http:google-java-format"."platforms.windows-x64"]
+checksum = "sha256:c78feb48c549fa7114b7ea11db3b456808f7b371ffe84e6643a44dd2f9588639"
+url = "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format-2.0.0-all-deps.jar"
+
 [[tools.java]]
 version = "27.0.1+0"
 backend = "core:java"

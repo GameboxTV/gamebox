@@ -1,0 +1,30 @@
+name: 内容源 / 目录问题
+description: 订阅源打不开、条目缺失、名字或键位不对
+labels: [feed]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型
+      options:
+        - 内容源下载失败
+        - 条目缺失或错乱
+        - 名字 / 译名不对
+        - 按键映射不对
+        - 封面不对
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: 内容源地址
+      description: 设置 → 内容源 里显示的那个 manifest 地址
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 具体条目
+      description: 平台 + 规范名（如 `FC / Snow Bros. (Japan)`），以及你认为正确的值
+    validations:
+      required: true

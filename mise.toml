@@ -21,9 +21,19 @@ zig = "0.17.1"
 version = "pmd_releases/7.30.0"
 matching = "bin.zip"
 
+# 代码格式化：Google Java Style 的 AOSP 变体（4 空格、100 列）
+[tools."http:google-java-format"]
+version = "2.0.0"
+url = "https://github.com/google/google-java-format/releases/download/v{{ version }}/google-java-format-{{ version }}-all-deps.jar"
+format = "raw"
+
 [tasks.build]
 description = "编译并签名 gamebox.apk（aapt2/javac/d8/zipalign/apksigner，无 Gradle）"
 run = "./build.sh"
+
+[tasks.format]
+description = "按 Google Java Style（AOSP 变体）重排全部源码"
+run = "./tools/format.sh"
 
 [tasks.check]
 description = "静态检查：javac -Xlint -Werror + PMD + R8 可达性报告"
