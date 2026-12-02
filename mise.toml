@@ -45,7 +45,8 @@ description = "按 Google Java Style（AOSP 变体）重排全部源码"
 run = "./tools/format.sh"
 
 [tasks.check]
-description = "静态检查：javac -Xlint -Werror + PMD + R8 可达性报告"
+description = "静态检查：格式、javac -Xlint -Werror、PMD 死代码"
+depends = ["sdk"]
 run = "./tools/check.sh"
 
 [tasks.install]
