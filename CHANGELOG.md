@@ -2,6 +2,27 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.5] - 2026-12-03
+
+工程化：构建、检查、发布都不再依赖某台开发机。
+
+### 新增
+
+- **GitHub Actions**：打 `v*` tag 自动构建并发布 APK（签名取自 `KEYSTORE_BASE64` secret）；
+  main 与 PR 跑 `ci.yml`，只检查不发布。
+- **mise 管工具链**：JDK 27、Android SDK 23.0、zig 0.17.1、PMD 7.30.0、
+  google-java-format 2.0.0 全部写进 `mise.toml`，`mise.lock` 锁住下载地址与校验和。
+- **任务入口**：`mise run sdk / format / check / build / install / jni / release`。
+  `./build.sh` 与 `./tools/check.sh` 在非 mise 环境里会自己 `mise exec` 进来。
+
+### 变更
+
+- 全仓按 Google Java Style（AOSP 变体，4 空格、100 列）格式化；
+  `mise run check` 用 `--dry-run` 比对，格式漂移直接失败。
+- `mise run check` 增加 PMD 死代码检查（未使用的字段/方法/变量/形参/import），
+  首次接入清掉 11 处人工遗漏的死代码。
+- 补 `.editorconfig`、`CONTRIBUTING.md`、issue 与 PR 模板。
+
 ## [0.4] - 2026-12-02
 
 首个可对外分发的版本。面向 Android 4.4 / `armeabi-v7a` 电视盒子。
