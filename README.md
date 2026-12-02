@@ -55,6 +55,7 @@ Key capabilities:
 ```text
 .
 ├── AndroidManifest.xml       # App manifest (minSdk 19, Leanback + launcher entries, :emu process)
+├── mise.toml / mise.lock     # Pinned toolchain: JDK 27, Android SDK, zig, PMD
 ├── build.sh                  # Pure Android SDK build script (no Gradle)
 ├── assets/
 │   ├── bios/                 # Arcade BIOS archives copied alongside ROMs (neogeo.zip, pgm.zip)
@@ -74,6 +75,8 @@ Key capabilities:
 ├── res/mipmap-*/             # App icons and Android TV banners
 ├── src/                      # Pure Java sources (java -source 8, zero third-party JARs)
 ├── tools/
+│   ├── check.sh              # javac -Xlint -Werror + PMD
+│   ├── pmd-ruleset.xml       # Dead-code ruleset
 │   ├── icon/icon.svg         # Source vector icon
 │   └── make-icon.py          # Generates mipmap icons & TV banners (rsvg-convert + Pillow)
 └── GLOSSARY.md               # Domain terminology
@@ -83,34 +86,46 @@ Key capabilities:
 
 ## Building
 
-### Requirements
+### Toolchain (mise)
 
-- **JDK** (`java`, `javac`, `jar`, `keytool`)
-- **Android SDK** (`build-tools/35.0.0`, `platforms/android-35`, `cmdline-tools/23.0/bin/d8`)
-  - Set `ANDROID_SDK_ROOT` or `ANDROID_HOME` (defaults to `~/.local/share/mise/installs/android-sdk/latest`)
-
-### Build APK
+Every build dependency is pinned in [`mise.toml`](mise.toml) and [`mise.lock`](mise.lock) — JDK 27,
+Android SDK 23.0 (build-tools 35.0.0, `platforms/android-35`, `d8`), zig 0.17.1 and PMD 7.30.0:
 
 ```bash
-./build.sh
+mise install
 ```
 
-Outputs a signed `gamebox.apk` (using `$KEYSTORE`, defaulting to `~/.android/gamebox-debug.keystore`).
+| Task | What it does |
+|---|---|
+| `mise run build` | `aapt2` → `javac` → `d8` → `zipalign` → `apksigner` → `gamebox.apk` |
+| `mise run check` | `javac -Xlint:all -Werror` + PMD dead-code ruleset ([tools/pmd-ruleset.xml](tools/pmd-ruleset.xml)) |
+| `mise run install` | `adb install -r gamebox.apk` on `DEV` |
+| `mise run jni` | rebuild `libtls.so` / `libarcadebridge.so` from `jni/` (needs `DEV` + device syslibs) |
+| `mise run icons` | regenerate mipmaps and TV banners (needs system `rsvg-convert` + Pillow) |
+
+`DEV` (adb serial) belongs in a gitignored `mise.local.toml`:
+
+```toml
+[env]
+DEV = "10.0.0.210:5555"
+```
+
+`./build.sh` and `./tools/check.sh` still work on their own: without `ANDROID_SDK_ROOT` they re-exec
+themselves under `mise exec`, so a clone is buildable with nothing but `mise` installed.
+
+Output is a signed `gamebox.apk` (`$KEYSTORE`, default `~/.android/gamebox-debug.keystore`).
 
 > Note: the Flash runtime is **not** bundled in this APK. It is fetched on demand from the active feed's `plugins[]` entry (a GitHub Release asset of [gamebox-runtime](https://github.com/GameboxTV/gamebox-runtime/releases)). Adobe Flash Player 11.1 (`com.adobe.flashplayer`) is not distributed here and must already be installed on the device.
 
 ### Rebuilding Native JNI Libraries (Optional)
 
-Prebuilt `libarcadebridge.so` and `libtls.so` are tracked in `jniLibs/armeabi-v7a/` so standard APK builds do not require `zig` or a connected device.
-
-To rebuild `libarcadebridge.so` or `libtls.so` from `jni/` using `zig@0.17.1` (managed via `mise`):
+Prebuilt `libarcadebridge.so` and `libtls.so` are tracked in `jniLibs/armeabi-v7a/`, so a normal APK
+build needs neither `zig` nor a device.
 
 ```bash
-DEV=<adb-serial> ./jni/pull-syslib.sh   # pulls /system/lib/*.so to /tmp/syslib
-./jni/build-so.sh                       # builds jniLibs/armeabi-v7a/libarcadebridge.so
-./jni/build-tls.sh                      # fetches mbedTLS 3.6.8 into .cache/ and builds libtls.so
-# or force rebuild during APK build:
-BUILD_JNI=1 ./build.sh
+DEV=<adb-serial> ./jni/pull-syslib.sh   # pull /system/lib/*.so into /tmp/syslib
+mise run jni                            # or: ./jni/build-so.sh && ./jni/build-tls.sh
+BUILD_JNI=1 mise run build              # force a rebuild during the APK build
 ```
 
 ---

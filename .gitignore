@@ -10,3 +10,6 @@ build/
 .vscode/
 *.swp
 .DS_Store
+
+# mise 本地覆盖（设备序列号等）
+mise.local.toml

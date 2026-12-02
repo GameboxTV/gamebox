@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# 静态检查：编译（-Xlint -Werror）+ PMD。
+# 用法：mise run check（或 ./tools/check.sh，未激活 mise 时自动注入工具链）
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -z "${ANDROID_SDK_ROOT:-}" ] || ! command -v pmd >/dev/null 2>&1; then
+    exec mise exec -- "$0" "$@"
+fi
+
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$(mise where android-sdk)}}"
+AJAR="$SDK/platforms/android-${ANDROID_COMPILE_SDK:-35}/android.jar"
+OUT=build/check
+
+rm -rf "$OUT"
+mkdir -p "$OUT/classes"
+
+# deprecation 单独关掉：minSdk 19 只能用 setBackgroundDrawable / TYPE_SYSTEM_ALERT
+# 这些旧 API，它们不是「该改的地方」，-Werror 会把它们变成噪音。
+echo "--- javac -Xlint:all -Werror"
+find src -name '*.java' | sort > "$OUT/sources.txt"
+javac -source 8 -target 8 -encoding UTF-8 \
+      -Xlint:all -Xlint:-options -Xlint:-deprecation -Xlint:-restricted -Xlint:-this-escape -Werror \
+      -cp "$AJAR" -d "$OUT/classes" @"$OUT/sources.txt"
+
+echo "--- pmd"
+pmd check --no-progress --no-cache -d src -R tools/pmd-ruleset.xml -f text
+
+echo "OK: 编译无警告，PMD 无违规"

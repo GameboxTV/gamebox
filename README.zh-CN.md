@@ -55,6 +55,7 @@
 ```text
 .
 ├── AndroidManifest.xml       # 清单（minSdk 19、Leanback 入口、:emu 独立进程）
+├── mise.toml / mise.lock     # 钉死工具链：JDK 27、Android SDK、zig、PMD
 ├── build.sh                  # 纯 SDK 构建脚本（无 Gradle）
 ├── assets/
 │   ├── bios/                 # 街机必需 BIOS（neogeo.zip、pgm.zip）
@@ -74,6 +75,8 @@
 ├── res/mipmap-*/             # 应用图标与 Android TV banner
 ├── src/                      # 纯 Java 源码（-source 8，无第三方 JAR 依赖）
 ├── tools/
+│   ├── check.sh              # javac -Xlint -Werror + PMD
+│   ├── pmd-ruleset.xml       # 死代码规则
 │   ├── icon/icon.svg         # 图标矢量源文件
 │   └── make-icon.py          # 图标与 TV banner 生成脚本（依赖 rsvg-convert、Pillow）
 └── GLOSSARY.md               # 术语表
@@ -83,34 +86,46 @@
 
 ## 构建说明
 
-### 环境要求
+### 工具链（mise）
 
-- **JDK**（`java`、`javac`、`jar`、`keytool`）
-- **Android SDK**（`build-tools/35.0.0`、`platforms/android-35`、`cmdline-tools/23.0/bin/d8`）
-  - 通过 `ANDROID_SDK_ROOT` 或 `ANDROID_HOME` 指定（未设置时默认查找 `~/.local/share/mise/installs/android-sdk/latest`）
-
-### 构建 APK
+所有构建依赖都钉在 [`mise.toml`](mise.toml) 与 [`mise.lock`](mise.lock) 里：JDK 27、
+Android SDK 23.0（build-tools 35.0.0、`platforms/android-35`、`d8`）、zig 0.17.1、PMD 7.30.0。
 
 ```bash
-./build.sh
+mise install
 ```
 
-输出已签名的 `gamebox.apk`（默认使用 `~/.android/gamebox-debug.keystore`，可通过 `KEYSTORE` 环境变量覆盖）。
+| 任务 | 做什么 |
+|---|---|
+| `mise run build` | `aapt2` → `javac` → `d8` → `zipalign` → `apksigner` → `gamebox.apk` |
+| `mise run check` | `javac -Xlint:all -Werror` + PMD 死代码规则（[tools/pmd-ruleset.xml](tools/pmd-ruleset.xml)） |
+| `mise run install` | 装到 `DEV` 设备（`adb install -r`） |
+| `mise run jni` | 从 `jni/` 重编 `libtls.so` / `libarcadebridge.so`（需要 `DEV` 与设备 syslib） |
+| `mise run icons` | 重新生成图标与 TV banner（依赖系统的 `rsvg-convert` 与 Pillow） |
+
+`DEV`（adb 序列号）写在被 gitignore 的 `mise.local.toml` 里：
+
+```toml
+[env]
+DEV = "10.0.0.210:5555"
+```
+
+`./build.sh` 与 `./tools/check.sh` 也能单独跑：没设 `ANDROID_SDK_ROOT` 时它们会用
+`mise exec` 重新进入工具链环境 —— 所以 clone 下来只要装了 mise 就能构建。
+
+产物是已签名的 `gamebox.apk`（`$KEYSTORE`，默认 `~/.android/gamebox-debug.keystore`）。
 
 > 说明：Flash 运行时**不内嵌**在本 APK 里，而是按当前内容源的 `plugins[]` 按需下载并拉起系统安装框（地址为 [gamebox-runtime](https://github.com/GameboxTV/gamebox-runtime/releases) 的 Release 附件）。Adobe Flash Player 11.1（`com.adobe.flashplayer`）不由本项目分发，需设备自行安装。
 
-### 重编原生动态库（可选）
+### 重编原生库（可选）
 
-`jniLibs/armeabi-v7a/` 已预置 `libarcadebridge.so` 与 `libtls.so`，常规构建 APK 无需安装 `zig` 或连接真机。
-
-如需修改 `jni/` 并重编原生库（需 `mise` 管理的 `zig@0.17.1`）：
+`jniLibs/armeabi-v7a/` 里已经带了 `libarcadebridge.so` 与 `libtls.so`，常规构建既不需要 `zig`
+也不需要连设备。
 
 ```bash
-DEV=<adb-serial> ./jni/pull-syslib.sh   # 从设备拉取 /system/lib/*.so 到 /tmp/syslib
-./jni/build-so.sh                       # 编译 jniLibs/armeabi-v7a/libarcadebridge.so
-./jni/build-tls.sh                      # 下载 mbedTLS 3.6.8 到 .cache/ 并编译 libtls.so
-# 或在打包时强制重编原生库：
-BUILD_JNI=1 ./build.sh
+DEV=<adb-serial> ./jni/pull-syslib.sh   # 从设备拉 /system/lib/*.so 到 /tmp/syslib
+mise run jni                            # 或：./jni/build-so.sh && ./jni/build-tls.sh
+BUILD_JNI=1 mise run build              # 打包时强制重编
 ```
 
 ---

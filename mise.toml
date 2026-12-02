@@ -1,0 +1,42 @@
+[settings]
+lockfile = true
+
+[env]
+ANDROID_COMPILE_SDK = "35"
+ANDROID_BUILD_TOOLS = "35.0.0"
+ANDROID_MIN_API = "19"
+# DEV（adb 序列号）放被忽略的 mise.local.toml 里，例如：
+# [env]
+# DEV = "10.0.0.210:5555"
+
+[tools]
+java = "27"
+android-sdk = "23.0"
+zig = "0.17.1"
+
+# PMD 没有 registry / aqua 条目，从 GitHub release 的 pmd-dist-*-bin.zip 装；
+# matching 用来在 -bin / -doc / -src 三个 zip 里只挑可执行的那个。
+# tag 形如 pmd_releases/7.30.0，所以 version 写全串。
+[tools."github:pmd/pmd"]
+version = "pmd_releases/7.30.0"
+matching = "bin.zip"
+
+[tasks.build]
+description = "编译并签名 gamebox.apk（aapt2/javac/d8/zipalign/apksigner，无 Gradle）"
+run = "./build.sh"
+
+[tasks.check]
+description = "静态检查：javac -Xlint -Werror + PMD + R8 可达性报告"
+run = "./tools/check.sh"
+
+[tasks.install]
+description = "安装到 DEV 设备（mise.local.toml 里配 DEV）"
+run = "./tools/install.sh"
+
+[tasks.jni]
+description = "从设备 syslib 重编 libtls.so 与 libarcadebridge.so"
+run = "./tools/build-jni.sh"
+
+[tasks.icons]
+description = "重新生成图标与 TV banner（依赖系统的 rsvg-convert 与 Pillow）"
+run = "python3 tools/make-icon.py"

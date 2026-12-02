@@ -1,14 +1,18 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # GameBox APK build: pure aapt2/javac/d8/zipalign/apksigner, no Gradle.
+# 推荐入口：mise run build；直接执行 ./build.sh 时若没在 mise 环境里会自动注入工具链。
 set -euo pipefail
 cd "$(dirname "$0")"
+
+if [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+    exec mise exec -- "$0" "$@"
+fi
+
 exec 2>&1  # surface all build output
 
-SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sdk/latest}}"
-BT="$SDK/build-tools/35.0.0"
-AJAR="$SDK/platforms/android-35/android.jar"
-D8="$SDK/cmdline-tools/23.0/bin/d8"
-JDK=$(dirname "$(dirname "$(readlink -f "$(which java)")")")
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$(mise where android-sdk)}}"
+BT="$SDK/build-tools/${ANDROID_BUILD_TOOLS:-35.0.0}"
+AJAR="$SDK/platforms/android-${ANDROID_COMPILE_SDK:-35}/android.jar"
 KEYSTORE="${KEYSTORE:-$HOME/.android/gamebox-debug.keystore}"
 KEY_ALIAS="${KEY_ALIAS:-gamebox}"
 KEY_PASS="${KEY_PASS:-android}"
@@ -38,12 +42,12 @@ fi
 
 # 2. compile java
 find src -name '*.java' > "$OUT/sources.txt"
-"$JDK/bin/javac" -encoding UTF-8 -source 8 -target 8 \
+javac -encoding UTF-8 -source 8 -target 8 \
     -bootclasspath "$AJAR" -d "$OUT/classes" @"$OUT/sources.txt"
-"$JDK/bin/jar" cf "$OUT/classes.jar" -C "$OUT/classes" .
+jar cf "$OUT/classes.jar" -C "$OUT/classes" .
 
 # 3. dex (min-api 19 for the box)
-"$D8" --lib "$AJAR" --min-api 19 --output "$OUT" "$OUT/classes.jar"
+d8 --lib "$AJAR" --min-api 19 --output "$OUT" "$OUT/classes.jar"
 
 # 4. assemble apk: base + dex + native libs
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
@@ -51,14 +55,14 @@ cp "$OUT/classes.dex" "$OUT/pkg/classes.dex"
 for so in jniLibs/armeabi-v7a/*.so; do
     cp "$so" "$OUT/pkg/lib/armeabi-v7a/"
 done
-(cd "$OUT/pkg" && "$JDK/bin/jar" uf ../unsigned.apk .)
+(cd "$OUT/pkg" && jar uf ../unsigned.apk .)
 mv "$OUT/unsigned.apk" "$OUT/aligned-input.apk"
 "$BT/zipalign" -f -p 4 "$OUT/aligned-input.apk" "$OUT/aligned.apk"
 
 # 5. sign
 if [ ! -f "$KEYSTORE" ]; then
     mkdir -p "$(dirname "$KEYSTORE")"
-    "$JDK/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storepass "$KEY_PASS" \
+    keytool -genkeypair -keystore "$KEYSTORE" -storepass "$KEY_PASS" \
         -keypass "$KEY_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 36500 \
         -dname "CN=GameBox Debug"
 fi
