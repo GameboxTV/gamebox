@@ -3,6 +3,7 @@ package org.local.gamebox;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -24,7 +25,7 @@ public class SearchActivity extends BaseActivity {
     private Theme theme;
     private org.local.gamebox.ui.SearchField input;
     private TextView count;
-    private org.local.gamebox.ui.PosterGrid posterGrid;
+    private org.local.gamebox.ui.GameListView list;
     private final List<GameEntry> results = new ArrayList<>();
     private List<GameEntry> all = new ArrayList<>();
     private Handler ui;
@@ -64,22 +65,31 @@ public class SearchActivity extends BaseActivity {
         count.setPadding(Ui.dp(28), 0, Ui.dp(24), Ui.dp(6));
         root.addView(count);
 
-        posterGrid = new org.local.gamebox.ui.PosterGrid(this, theme, results);
-        posterGrid.setOnPick(
-                new org.local.gamebox.ui.PosterGrid.OnPick() {
+        list =
+                new org.local.gamebox.ui.GameListView(
+                        this,
+                        theme,
+                        new android.widget.AdapterView.OnItemClickListener() {
+                            @Override
+                            public void onItemClick(
+                                    android.widget.AdapterView<?> p, View v, int pos, long id) {
+                                launch(pos);
+                            }
+                        });
+        list.setOnKeyListener(
+                new View.OnKeyListener() {
                     @Override
-                    public void onPick(int pos) {
-                        launch(pos);
+                    public boolean onKey(View v, int keyCode, KeyEvent ev) {
+                        if (ev.getAction() == KeyEvent.ACTION_DOWN
+                                && keyCode == KeyEvent.KEYCODE_DPAD_UP
+                                && list.getSelectedItemPosition() <= 0) {
+                            input.focusForInput();
+                            return true;
+                        }
+                        return false;
                     }
                 });
-        posterGrid.setUpFromTop(
-                new org.local.gamebox.ui.PosterGrid.UpFromTop() {
-                    @Override
-                    public void onUp() {
-                        input.requestFocus();
-                    }
-                });
-        root.addView(posterGrid, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(
                 HintBar.build(
                         this,
@@ -93,7 +103,9 @@ public class SearchActivity extends BaseActivity {
                 new org.local.gamebox.ui.SearchField.DownTarget() {
                     @Override
                     public void focus() {
-                        posterGrid.focusFirst();
+                        if (results.isEmpty()) return;
+                        list.requestFocus();
+                        list.setSelection(0);
                     }
                 });
         // 带 q 起来就直接搜（和下载页同一个约定：这台盒子的输入法会吃掉 adb 注入的字符）
@@ -101,8 +113,6 @@ public class SearchActivity extends BaseActivity {
         if (prefill != null) {
             input.setText(prefill);
             input.setSelection(prefill.length());
-        } else {
-            input.focusForInput();
         }
 
         new Thread(
@@ -117,6 +127,14 @@ public class SearchActivity extends BaseActivity {
                                                 all = loaded;
                                                 // 目录是后台扫的：过滤可能跑得比它早（带 q 起来时），扫完再过滤一遍
                                                 doFilter();
+                                                // 等这一帧布局完成再要焦点，否则 ListView 还拿不到
+                                                list.post(
+                                                        new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                list.requestFocus();
+                                                            }
+                                                        });
                                             }
                                         });
                             }
@@ -143,7 +161,7 @@ public class SearchActivity extends BaseActivity {
             // 空查询：列出全部本地游戏，直接挑
             results.addAll(all);
         }
-        posterGrid.notifyChanged();
+        list.setItems(buildItems());
         if (q.length() == 0) count.setText(scopeText());
         else if (results.isEmpty()) count.setText("没有匹配「" + input.getText() + "」的游戏");
         else count.setText("匹配 " + results.size() + " 个");
@@ -159,13 +177,31 @@ public class SearchActivity extends BaseActivity {
         return "本地共 " + all.size() + " 个游戏（" + names + "）";
     }
 
+    /** 把当前 results 变成列表行。 */
+    private List<org.local.gamebox.ui.GameListView.Item> buildItems() {
+        List<org.local.gamebox.ui.GameListView.Item> items = new ArrayList<>();
+        for (GameEntry g : results) {
+            org.local.gamebox.ui.GameListView.Item it =
+                    new org.local.gamebox.ui.GameListView.Item();
+            it.platform = g.platform;
+            it.romBase = g.romBase;
+            it.title = g.displayName();
+            it.subtitle = g.platform.label + " · " + g.romBase;
+            it.icon = Icons.PLAY_ARROW;
+            it.iconColor = theme.primary;
+            it.tag = g;
+            items.add(it);
+        }
+        return items;
+    }
+
     private void launch(int pos) {
-        if (pos < 0 || pos >= results.size()) return;
-        Library.play(this, results.get(pos));
+        if (pos < 0 || pos >= list.getCount()) return;
+        Library.play(this, (GameEntry) list.items().get(pos).tag);
     }
 
     private void showMenu() {
-        final int pos = posterGrid.getSelectedItemPosition();
+        final int pos = list.getSelectedItemPosition();
         if (pos < 0 || pos >= results.size()) return;
         final GameEntry g = results.get(pos);
         ActionMenu.show(
@@ -197,7 +233,7 @@ public class SearchActivity extends BaseActivity {
                                             @Override
                                             public void onText(String text) {
                                                 Library.rename(g, text);
-                                                posterGrid.notifyChanged();
+                                                list.setItems(buildItems());
                                                 Notify.success("已重命名");
                                             }
                                         });
@@ -209,7 +245,7 @@ public class SearchActivity extends BaseActivity {
                                         new Runnable() {
                                             @Override
                                             public void run() {
-                                                posterGrid.notifyChanged();
+                                                list.setItems(buildItems());
                                                 if ("ok".equals(g.coverState))
                                                     Notify.success("封面已更新");
                                                 else if ("missing".equals(g.coverState))
@@ -229,7 +265,7 @@ public class SearchActivity extends BaseActivity {
                                                 if (Library.delete(g)) {
                                                     results.remove(g);
                                                     all.remove(g);
-                                                    posterGrid.notifyChanged();
+                                                    list.setItems(buildItems());
                                                     Notify.success("已删除");
                                                 } else Notify.error("删除失败");
                                             }
@@ -256,8 +292,8 @@ public class SearchActivity extends BaseActivity {
             if ((code == KeyEvent.KEYCODE_BUTTON_A
                             || code == KeyEvent.KEYCODE_ENTER
                             || code == KeyEvent.KEYCODE_DPAD_CENTER)
-                    && posterGrid.hasFocus()) {
-                launch(posterGrid.getSelectedItemPosition());
+                    && list.hasFocus()) {
+                launch(list.getSelectedItemPosition());
                 return true;
             }
         }

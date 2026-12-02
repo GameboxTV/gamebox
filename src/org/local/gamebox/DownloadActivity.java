@@ -5,12 +5,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.AdapterView;
-import android.widget.BaseAdapter;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.TextView;
 
 import org.local.gamebox.feed.Feed;
@@ -37,8 +33,7 @@ public class DownloadActivity extends BaseActivity {
 
     private org.local.gamebox.ui.SearchField input;
     private TextView statusView, countView;
-    private ListView list;
-    private ResultAdapter adapter;
+    private org.local.gamebox.ui.GameListView list;
     private final List<RomSource.RomEntry> results = new ArrayList<>();
     private List<RomSource.RomEntry> catalog = new ArrayList<>();
 
@@ -80,23 +75,16 @@ public class DownloadActivity extends BaseActivity {
         countView.setPadding(Ui.dp(28), 0, Ui.dp(24), Ui.dp(4));
         root.addView(countView);
 
-        adapter = new ResultAdapter();
-        list = new ListView(this);
-        list.setAdapter(adapter);
-        list.setPadding(Ui.dp(24), 0, Ui.dp(24), 0);
-        // theme-tinted selection instead of the platform's default orange highlight
-        android.graphics.drawable.ColorDrawable selector =
-                new android.graphics.drawable.ColorDrawable(
-                        (theme.primary & 0x00FFFFFF) | 0x33000000);
-        list.setSelector(selector);
-        list.setDrawSelectorOnTop(false);
-        list.setOnItemClickListener(
-                new AdapterView.OnItemClickListener() {
-                    @Override
-                    public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
-                        download(pos);
-                    }
-                });
+        list =
+                new org.local.gamebox.ui.GameListView(
+                        this,
+                        theme,
+                        new AdapterView.OnItemClickListener() {
+                            @Override
+                            public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                                download(pos);
+                            }
+                        });
         list.setOnKeyListener(
                 new View.OnKeyListener() {
                     @Override
@@ -200,7 +188,7 @@ public class DownloadActivity extends BaseActivity {
             results.addAll(catalog);
             sortByDisplayName(results);
         }
-        adapter.notifyDataSetChanged();
+        list.setItems(buildItems());
         if (results.isEmpty()) {
             countView.setText(q.length() > 0 ? "没有匹配结果" : "目录是空的");
         } else if (q.length() > 0) {
@@ -224,9 +212,34 @@ public class DownloadActivity extends BaseActivity {
                 });
     }
 
+    /** 把当前 results 变成列表行。 */
+    private List<org.local.gamebox.ui.GameListView.Item> buildItems() {
+        List<org.local.gamebox.ui.GameListView.Item> items = new ArrayList<>();
+        for (RomSource.RomEntry e : results) {
+            org.local.gamebox.ui.GameListView.Item it =
+                    new org.local.gamebox.ui.GameListView.Item();
+            it.platform = platform;
+            it.romBase = e.name;
+            String cn = Feed.displayName(platform, e.name);
+            it.title = cn.equals(e.name) ? e.name : cn + "  " + e.name;
+            File dest = Library.fileFor(platform, e.file);
+            boolean exists = dest.exists();
+            long sz = exists ? dest.length() : 0;
+            it.subtitle =
+                    exists
+                            ? (sz / 1024 + " KB · 已下载")
+                            : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : ""));
+            it.icon = exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD;
+            it.iconColor = exists ? Theme.OK : theme.primary;
+            it.tag = e;
+            items.add(it);
+        }
+        return items;
+    }
+
     private void download(final int pos) {
-        if (pos < 0 || pos >= results.size()) return;
-        final RomSource.RomEntry e = results.get(pos);
+        if (pos < 0 || pos >= list.getCount()) return;
+        final RomSource.RomEntry e = (RomSource.RomEntry) list.items().get(pos).tag;
         final File dest = Library.fileFor(platform, e.file);
         if (dest.exists()) {
             Notify.info("已存在：" + e.file);
@@ -282,7 +295,7 @@ public class DownloadActivity extends BaseActivity {
                                                 public void run() {
                                                     status("完成：" + e.name);
                                                     Notify.success("下载完成：" + e.name);
-                                                    adapter.notifyDataSetChanged();
+                                                    list.invalidateViews();
                                                 }
                                             });
                                 } catch (final Exception ex) {
@@ -349,7 +362,7 @@ public class DownloadActivity extends BaseActivity {
                                             public void run() {
                                                 if (Library.delete(platform, e.file)) {
                                                     Notify.success("已删除");
-                                                    adapter.notifyDataSetChanged();
+                                                    list.invalidateViews();
                                                 } else Notify.error("删除失败");
                                             }
                                         });
@@ -383,111 +396,5 @@ public class DownloadActivity extends BaseActivity {
             }
         }
         return super.dispatchKeyEvent(ev);
-    }
-
-    private class ResultAdapter extends BaseAdapter {
-        @Override
-        public int getCount() {
-            return results.size();
-        }
-
-        @Override
-        public Object getItem(int i) {
-            return results.get(i);
-        }
-
-        @Override
-        public long getItemId(int i) {
-            return i;
-        }
-
-        @Override
-        public View getView(int position, View convert, ViewGroup parent) {
-            Holder h;
-            if (convert == null) {
-                LinearLayout row = new LinearLayout(DownloadActivity.this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                row.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(10), Ui.dp(8));
-
-                ImageView cover = new ImageView(DownloadActivity.this);
-                cover.setBackgroundColor(Theme.BG3);
-                row.addView(cover, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(52)));
-
-                LinearLayout texts = new LinearLayout(DownloadActivity.this);
-                texts.setOrientation(LinearLayout.VERTICAL);
-                texts.setPadding(Ui.dp(14), 0, 0, 0);
-                row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-
-                TextView nm = new TextView(DownloadActivity.this);
-                nm.setTextSize(15);
-                nm.setTextColor(Theme.TEXT);
-                nm.setSingleLine(true);
-                texts.addView(nm);
-
-                TextView sub = new TextView(DownloadActivity.this);
-                sub.setTextSize(11);
-                sub.setTextColor(Theme.TEXT3);
-                sub.setSingleLine(true);
-                texts.addView(sub);
-
-                TextView st = new TextView(DownloadActivity.this);
-                st.setTypeface(Ui.icons(DownloadActivity.this));
-                st.setTextSize(16);
-                row.addView(st);
-
-                h = new Holder();
-                h.row = row;
-                h.cover = cover;
-                h.name = nm;
-                h.sub = sub;
-                h.state = st;
-                row.setTag(h);
-                convert = row;
-            } else {
-                h = (Holder) convert.getTag();
-            }
-
-            RomSource.RomEntry e = results.get(position);
-            String base = e.name;
-            String cn = Feed.displayName(platform, base);
-            h.name.setText(cn.equals(base) ? base : cn + "  " + base);
-            File dest = Library.fileFor(platform, e.file);
-            boolean exists = dest.exists();
-            long sz = exists ? dest.length() : 0;
-            h.sub.setText(
-                    exists
-                            ? (sz / 1024 + " KB · 已下载")
-                            : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
-            h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
-            h.state.setTextColor(exists ? Theme.OK : theme.primary);
-
-            h.cover.setImageBitmap(null);
-            h.cover.setBackgroundColor(Theme.BG3);
-            android.graphics.Bitmap cov = org.local.gamebox.ui.CoverImage.load(platform, base, 4);
-            if (cov != null) {
-                h.cover.setImageBitmap(cov);
-            } else {
-                // 排队去要（Library 里是单线程的，见那里的注释）
-                Library.ensureCoverAsync(
-                        platform,
-                        base,
-                        new Runnable() {
-                            @Override
-                            public void run() {
-                                adapter.notifyDataSetChanged();
-                            }
-                        });
-            }
-            return convert;
-        }
-    }
-
-    private static class Holder {
-        LinearLayout row;
-        ImageView cover;
-        TextView name;
-        TextView sub;
-        TextView state;
     }
 }
