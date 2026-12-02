@@ -62,6 +62,7 @@
             android:name=".DownloadActivity"
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboardHidden|orientation|screenSize"
+            android:windowSoftInputMode="stateAlwaysHidden"
             android:exported="false"/>
 
         <activity

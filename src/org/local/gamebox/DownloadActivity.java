@@ -104,7 +104,7 @@ public class DownloadActivity extends BaseActivity {
                         if (ev.getAction() == KeyEvent.ACTION_DOWN
                                 && keyCode == KeyEvent.KEYCODE_DPAD_UP
                                 && list.getSelectedItemPosition() <= 0) {
-                            input.requestFocus();
+                            input.focusForInput();
                             return true;
                         }
                         return false;
@@ -133,8 +133,6 @@ public class DownloadActivity extends BaseActivity {
                         list.requestFocus();
                     }
                 });
-        input.focusForInput();
-
         loadCatalog();
     }
 
@@ -173,6 +171,7 @@ public class DownloadActivity extends BaseActivity {
                                                         input.setSelection(prefill.length());
                                                     }
                                                     doFilter();
+                                                    list.requestFocus();
                                                     status(ProviderRegistry.rom().label());
                                                 }
                                             });
@@ -196,29 +195,33 @@ public class DownloadActivity extends BaseActivity {
         if (q.length() > 0) {
             // 一条搜索路径，所有平台共用：feed 的规范名 + 中文名，排序在 Feed.search 里
             results.addAll(ProviderRegistry.rom().search(platform, q, 200));
-        } else if (platform.arcade) {
-            // 街机名字是驱动名（mslug），空查询时没别的线索，就先给一份让用户翻
-            for (RomSource.RomEntry e : catalog) {
-                results.add(e);
-                if (results.size() >= 200) break;
-            }
+        } else {
+            // 空查询：整份目录按显示名排好，直接翻着挑，不用先搜
+            results.addAll(catalog);
+            sortByDisplayName(results);
         }
         adapter.notifyDataSetChanged();
-        if (q.length() == 0 && !platform.arcade) {
-            countView.setText("目录共 " + catalog.size() + " 个游戏，输入中文或英文关键字");
-        } else if (results.isEmpty()) {
-            countView.setText("没有匹配结果");
-        } else {
+        if (results.isEmpty()) {
+            countView.setText(q.length() > 0 ? "没有匹配结果" : "目录是空的");
+        } else if (q.length() > 0) {
             countView.setText(
-                    q.length() == 0
-                            ? "街机目录前 " + results.size() + " 个"
-                            : "搜索「"
-                                    + q
-                                    + "」："
-                                    + results.size()
-                                    + " 个"
-                                    + (results.size() >= 200 ? "+" : ""));
+                    "搜索「" + q + "」：" + results.size() + " 个" + (results.size() >= 200 ? "+" : ""));
+        } else {
+            countView.setText("目录共 " + results.size() + " 个游戏");
         }
+    }
+
+    /** 按界面显示的名字排序（有中文名就用中文名），空查询时用。 */
+    private void sortByDisplayName(List<RomSource.RomEntry> list) {
+        java.util.Collections.sort(
+                list,
+                new java.util.Comparator<RomSource.RomEntry>() {
+                    @Override
+                    public int compare(RomSource.RomEntry a, RomSource.RomEntry b) {
+                        return Feed.displayName(platform, a.name)
+                                .compareToIgnoreCase(Feed.displayName(platform, b.name));
+                    }
+                });
     }
 
     private void download(final int pos) {
