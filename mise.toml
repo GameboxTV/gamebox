@@ -27,9 +27,18 @@ version = "2.0.0"
 url = "https://github.com/google/google-java-format/releases/download/v{{ version }}/google-java-format-{{ version }}-all-deps.jar"
 format = "raw"
 
+[tasks.sdk]
+description = "确保 android-sdk 里有 build-tools 与 platform（已有就跳过）"
+run = "./tools/sdk.sh"
+
 [tasks.build]
 description = "编译并签名 gamebox.apk（aapt2/javac/d8/zipalign/apksigner，无 Gradle）"
+depends = ["sdk"]
 run = "./build.sh"
+
+[tasks.release]
+description = "从 tag 或参数构建并发布：mise run release -- 0.4.0"
+run = "./tools/release.sh"
 
 [tasks.format]
 description = "按 Google Java Style（AOSP 变体）重排全部源码"
