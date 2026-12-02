@@ -2,6 +2,18 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.6] - 2026-12-03
+
+### 新增
+
+- **设置 → 检查更新**：查 GitHub Releases 的最新版本，跟本机 `versionCode` 比对，
+  有新版本就下载 APK 并拉起系统安装框。
+
+### 变更
+
+- 设置页的版本号改为读实际安装的版本（以前写死 `v0.4`）。
+- 下载并安装 APK 的逻辑抽到 `ui/ApkInstall`，Flash 组件和 App 自更新共用一份。
+
 ## [0.5] - 2026-12-03
 
 工程化：构建、检查、发布都不再依赖某台开发机。

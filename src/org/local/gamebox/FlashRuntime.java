@@ -42,8 +42,6 @@ public final class FlashRuntime {
 
     private FlashRuntime() {}
 
-    private static volatile boolean sInstalling;
-
     /** 装没装。 */
     public static boolean installed(Context c) {
         return versionCode(c) > 0;
@@ -120,75 +118,13 @@ public final class FlashRuntime {
             final Activity from,
             final org.local.gamebox.feed.Plugin plugin,
             final boolean upgrade) {
-        if (sInstalling) {
-            org.local.gamebox.ui.Notify.info("正在下载 Flash 组件…");
-            return;
-        }
-        sInstalling = true;
-        final String size = plugin.size > 0 ? String.format("%.1f MB", plugin.size / 1048576f) : "";
-        org.local.gamebox.ui.Notify.info((upgrade ? "开始升级" : "开始下载") + " Flash 组件 " + size);
-        new Thread(
-                        new Runnable() {
-                            @Override
-                            public void run() {
-                                try {
-                                    java.io.File dir =
-                                            android.os.Environment
-                                                    .getExternalStoragePublicDirectory(
-                                                            android.os.Environment
-                                                                    .DIRECTORY_DOWNLOADS);
-                                    if (dir != null && !dir.exists()) dir.mkdirs();
-                                    java.io.File dest =
-                                            new java.io.File(
-                                                    dir != null ? dir : from.getCacheDir(),
-                                                    "gamebox-flash-runtime.apk");
-                                    java.io.File apk = null;
-                                    Exception last = null;
-                                    for (String url : plugin.urls) { // 按顺序试镜像
-                                        try {
-                                            apk =
-                                                    Net.getFile(
-                                                            url,
-                                                            dest,
-                                                            plugin.size,
-                                                            plugin.crc32,
-                                                            20000,
-                                                            new Net.Progress() {
-                                                                @Override
-                                                                public void onProgress(
-                                                                        long got, long total) {
-                                                                    // 40 MB 在电视上要一会儿；这里不刷屏，只在开始时提示过
-                                                                }
-                                                            });
-                                            if (apk != null) break;
-                                            last = new java.io.IOException("HTTP 404：" + url);
-                                        } catch (Exception e) {
-                                            last = e;
-                                        }
-                                    }
-                                    if (apk == null) {
-                                        org.local.gamebox.ui.Notify.error(
-                                                "组件下载失败："
-                                                        + (last == null
-                                                                ? "没有可用地址"
-                                                                : last.getMessage()));
-                                        return;
-                                    }
-                                    org.local.gamebox.ui.Notify.success("组件已下载，正在安装…装好后请再点一次游戏");
-                                    Intent i = new Intent(Intent.ACTION_VIEW);
-                                    i.setDataAndType(
-                                            Uri.fromFile(apk),
-                                            "application/vnd.android.package-archive");
-                                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                    from.startActivity(i);
-                                } catch (Exception e) {
-                                    org.local.gamebox.ui.Notify.error("组件下载失败：" + e.getMessage());
-                                } finally {
-                                    sInstalling = false;
-                                }
-                            }
-                        })
-                .start();
+        org.local.gamebox.ui.ApkInstall.fetch(
+                from,
+                plugin.urls,
+                plugin.size,
+                plugin.crc32,
+                "gamebox-flash-runtime.apk",
+                upgrade ? "Flash 组件升级" : "Flash 组件");
     }
 
     /**

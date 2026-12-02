@@ -430,25 +430,75 @@ public class SettingsActivity extends BaseActivity {
     private void buildAbout() {
         group("关于");
         LinearLayout box = rowsBox();
+        row(box, Icons.INFO, "游戏盒 Game Box", "v" + Update.installedName(this), null);
+        divider(box);
         row(
                 box,
-                Icons.INFO,
-                "游戏盒 Game Box",
-                "v0.4",
+                Icons.REFRESH,
+                "检查更新",
+                "GitHub Releases",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        ActionMenu.show(
-                                SettingsActivity.this,
-                                "数据来源",
-                                new ActionMenu.Item[] {
-                                    new ActionMenu.Item(Icons.IMAGE, "封面 libretro-thumbnails"),
-                                    new ActionMenu.Item(Icons.CLOUD_DOWNLOAD, "ROM archive.org"),
-                                    new ActionMenu.Item(Icons.SPORTS_ESPORTS, "核心 小鸡模拟器"),
-                                },
-                                null);
+                        checkUpdate();
                     }
                 });
+    }
+
+    /** 问 GitHub Releases 有没有比当前包更新的版本。 */
+    private void checkUpdate() {
+        Notify.info("正在检查更新…");
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    final Update.Info info = Update.check();
+                                    if (info.code <= Update.installedCode(SettingsActivity.this)) {
+                                        runOnUiThread(
+                                                new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        Notify.success(
+                                                                "已是最新版 "
+                                                                        + Update.installedName(
+                                                                                SettingsActivity
+                                                                                        .this));
+                                                    }
+                                                });
+                                        return;
+                                    }
+                                    runOnUiThread(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    ActionMenu.confirm(
+                                                            SettingsActivity.this,
+                                                            "发现新版本 " + info.tag,
+                                                            "下载并安装",
+                                                            new Runnable() {
+                                                                @Override
+                                                                public void run() {
+                                                                    Update.install(
+                                                                            SettingsActivity.this,
+                                                                            info);
+                                                                }
+                                                            });
+                                                }
+                                            });
+                                } catch (final Exception e) {
+                                    runOnUiThread(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    android.util.Log.w("gamebox", "检查更新失败：" + e);
+                                                    Notify.error("检查更新失败：" + e.getMessage());
+                                                }
+                                            });
+                                }
+                            }
+                        })
+                .start();
     }
 
     @Override
