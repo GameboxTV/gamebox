@@ -19,8 +19,10 @@ CODE=$(echo "$VERSION" | awk -F. '{printf "%d", $1*10000 + $2*100 + $3}')
 
 # 固定的发布签名：CI 从 secret 还原，本地用 KEYSTORE 或默认 debug key
 if [ -n "${KEYSTORE_BASE64:-}" ]; then
-    echo "$KEYSTORE_BASE64" | base64 -d > "$PWD/build/release.keystore"
-    export KEYSTORE="$PWD/build/release.keystore"
+    # 不能放 build/：build.sh 第一步就是 rm -rf build
+    KS="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gamebox-release.keystore"
+    echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+    export KEYSTORE="$KS"
 fi
 
 echo "--- 版本 $VERSION（versionCode $CODE）"
