@@ -137,12 +137,12 @@
 "plugins": [
   { "id": "flash",
     "package": "com.gamebox.runtime.flash",
-    "version": 1,
-    "size": 39807512,
-    "crc32": "5c17af4b",
-    "urls": [ "https://…/flash-runtime-1-armeabi-v7a.apk" ],
+    "version": 2015422361,
+    "size": 39950872,
+    "crc32": "eb48a440",
     "abi": "armeabi-v7a",
-    "minSdk": 15 }
+    "minSdk": 19,
+    "urls": [ "https://github.com/GameboxTV/gamebox-runtime/releases/download/runtime-1/flash-runtime-1.apk" ] }
 ]
 ```
 
@@ -161,6 +161,11 @@
 2. 组件是**另一个包名**，只按 `package` + `version` 判定，不验签名、不做白名单。
 3. 装组件需要用户在系统安装框上点一次「安装」（Android 不允许静默安装），
    所以 `plugins[]` 只解决「从哪下」，不解决「怎么装上」。
+
+**宿主不内嵌组件 APK**：官方源的这个字段指向
+[`gamebox-runtime` 的 Release 附件](https://github.com/GameboxTV/gamebox-runtime/releases)，
+换版本只需改 `version` / `crc32` / `urls`，宿主不用重新发版。
+运行时的依赖（Adobe Flash Player 11.1）不由 feed 分发，也不做检测之外的处理。
 
 ---
 

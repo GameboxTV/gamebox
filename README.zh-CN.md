@@ -87,7 +87,7 @@
 
 输出已签名的 `gamebox.apk`（默认使用 `~/.android/gamebox-debug.keystore`，可通过 `KEYSTORE` 环境变量覆盖）。
 
-> 说明：`assets/flash-runtime.apk` 和 `assets/flash-plugin.apk` 为可选本地随包 APK（已在 `.gitignore` 中忽略）；缺失时 Flash 运行时安装走 feed `plugins[]` 下发。
+> 说明：Flash 运行时**不内嵌**在本 APK 里，而是按当前内容源的 `plugins[]` 按需下载并拉起系统安装框（地址为 [gamebox-runtime](https://github.com/GameboxTV/gamebox-runtime/releases) 的 Release 附件）。Adobe Flash Player 11.1（`com.adobe.flashplayer`）不由本项目分发，需设备自行安装。
 
 ### 重编原生动态库（可选）
 

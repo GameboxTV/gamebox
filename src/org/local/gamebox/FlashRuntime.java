@@ -25,6 +25,9 @@ import org.local.gamebox.scrape.GameEntry;
  *
  * <p>运行时是独立包，Android 不允许静默安装，所以这里只负责「下 + 起安装框」，
  * 装完由用户再点一次游戏（或 <see>下载页</see> 的引导）。
+ *
+ * <p>运行时本身<b>不随宿主包内嵌</b>：地址来自当前内容源的 {@code plugins[]}
+ * （见 {@code docs/feed.md} §3.1）。源里没有这一节 = 这个源不提供组件，点游戏只提示一句。
  */
 public final class FlashRuntime {
 
@@ -65,24 +68,25 @@ public final class FlashRuntime {
     }
 
     /**
-     * 点了一个 Flash 游戏：够版本就直接玩，不够就先装组件。
-     * <p>组件地址来自 feed 的 {@code plugins[]}（ADR-0011）；这个源没提供就等于没有插件能力。
+     * 点了一个 Flash 游戏：够版本就直接玩，不够就先下组件。
+     * <p>组件地址来自 feed 的 {@code plugins[]}（ADR-0011）；这个源没提供就没有组件可装。
      */
     public static void play(Activity from, GameEntry g) {
         org.local.gamebox.feed.Plugin plugin = org.local.gamebox.feed.Feed.plugin("flash");
         int have = versionCode(from);
-        if (have > 0 && (plugin == null || have >= plugin.version)) {
-            // 运行时够了，还差真正执行 SWF 的那个插件
-            int adobe = packageVersion(from, PLUGIN_PKG);
-            if (adobe < PLUGIN_MIN_VERSION) {
-                installFromAsset(from, "flash-plugin.apk", "Flash 插件（Adobe）");
+        boolean enough = have > 0 && (plugin == null || plugin.version <= 0 || have >= plugin.version);
+        if (enough) {
+            // 运行时够了，还差真正执行 SWF 的那个插件（Adobe 的不由我们分发）
+            if (packageVersion(from, PLUGIN_PKG) < PLUGIN_MIN_VERSION) {
+                org.local.gamebox.ui.Notify.error("需要先安装 Adobe Flash Player 11.1（"
+                        + PLUGIN_PKG + "）");
                 return;
             }
             launch(from, g);
             return;
         }
         if (plugin == null) {
-            installBundled(from);            // 源里没给：用随包带的（ADR-0011 的过渡做法）
+            org.local.gamebox.ui.Notify.error("当前内容源没有提供 Flash 运行时组件");
             return;
         }
         if (!plugin.runnableOn(android.os.Build.VERSION.SDK_INT, abi())) {
@@ -98,60 +102,6 @@ public final class FlashRuntime {
     private static String abi() {
         String a = android.os.Build.CPU_ABI;
         return a == null ? "" : a;
-    }
-
-    /**
-     * 随包带的组件：从 assets 拷一份到公共目录，再起系统安装框。
-     *
-     * <p>为什么拷到外部存储而不是私有目录：Android 4.4 的安装器读不到别人私有目录里的 APK。
-     * 拷完立刻起安装框，用户点「安装」即可；装完再点一次游戏就会直接进。
-     */
-    private static void installBundled(final Activity from) {
-        installFromAsset(from, "flash-runtime.apk", "Flash 运行时");
-    }
-
-    /** 从 assets 里取一个组件 APK：拷到公共目录 -> 起系统安装框。 */
-    private static void installFromAsset(final Activity from, final String asset,
-                                         final String what) {
-        if (sInstalling) {
-            org.local.gamebox.ui.Notify.info("正在准备 Flash 组件…");
-            return;
-        }
-        sInstalling = true;
-        org.local.gamebox.ui.Notify.info("正在准备随包的" + what + "…");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    java.io.File dir = android.os.Environment
-                            .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
-                    if (dir != null && !dir.exists()) dir.mkdirs();
-                    java.io.File dest = new java.io.File(
-                            dir != null ? dir : from.getCacheDir(), "gamebox-flash-runtime.apk");
-                    java.io.InputStream in = from.getAssets().open(asset);
-                    try {
-                        java.io.FileOutputStream out = new java.io.FileOutputStream(dest);
-                        try {
-                            byte[] buf = new byte[65536];
-                            int n;
-                            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                        } finally {
-                            out.close();
-                        }
-                    } finally {
-                        in.close();
-                    }
-                    org.local.gamebox.ui.Notify.success(what + "已就绪，正在安装…装好后请再点一次游戏");
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(Uri.fromFile(dest), "application/vnd.android.package-archive");
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    from.startActivity(i);
-                } catch (Exception e) {
-                    org.local.gamebox.ui.Notify.error("组件准备失败：" + e.getMessage());
-                } finally {
-                    sInstalling = false;
-                }
-            }
-        }).start();
     }
 
     /**
@@ -178,14 +128,25 @@ public final class FlashRuntime {
                     if (dir != null && !dir.exists()) dir.mkdirs();
                     java.io.File dest = new java.io.File(
                             dir != null ? dir : from.getCacheDir(), "gamebox-flash-runtime.apk");
-                    java.io.File apk = Net.getFile(plugin.urls[0], dest,
-                            plugin.size, plugin.crc32, 20000, new Net.Progress() {
-                                @Override public void onProgress(long got, long total) {
-                                    // 38 MB 在电视上要一会儿；这里不刷屏，只在开始时提示过
-                                }
-                            });
+                    java.io.File apk = null;
+                    Exception last = null;
+                    for (String url : plugin.urls) {          // 按顺序试镜像
+                        try {
+                            apk = Net.getFile(url, dest,
+                                    plugin.size, plugin.crc32, 20000, new Net.Progress() {
+                                        @Override public void onProgress(long got, long total) {
+                                            // 40 MB 在电视上要一会儿；这里不刷屏，只在开始时提示过
+                                        }
+                                    });
+                            if (apk != null) break;
+                            last = new java.io.IOException("HTTP 404：" + url);
+                        } catch (Exception e) {
+                            last = e;
+                        }
+                    }
                     if (apk == null) {
-                        org.local.gamebox.ui.Notify.error("组件下载失败：地址 404");
+                        org.local.gamebox.ui.Notify.error("组件下载失败："
+                                + (last == null ? "没有可用地址" : last.getMessage()));
                         return;
                     }
                     org.local.gamebox.ui.Notify.success("组件已下载，正在安装…装好后请再点一次游戏");

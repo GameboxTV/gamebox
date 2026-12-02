@@ -87,7 +87,7 @@ Key capabilities:
 
 Outputs a signed `gamebox.apk` (using `$KEYSTORE`, defaulting to `~/.android/gamebox-debug.keystore`).
 
-> Note: `assets/flash-runtime.apk` and `assets/flash-plugin.apk` are gitignored optional bundles; if placed in `assets/`, `FlashRuntime` can offer local installation, otherwise `FLASH` runtime APKs are distributed through the feed `plugins[]` manifest.
+> Note: the Flash runtime is **not** bundled in this APK. It is fetched on demand from the active feed's `plugins[]` entry (a GitHub Release asset of [gamebox-runtime](https://github.com/GameboxTV/gamebox-runtime/releases)). Adobe Flash Player 11.1 (`com.adobe.flashplayer`) is not distributed here and must already be installed on the device.
 
 ### Rebuilding Native JNI Libraries (Optional)
 
