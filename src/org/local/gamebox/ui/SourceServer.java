@@ -144,12 +144,24 @@ public final class SourceServer {
             return;
         }
         if (path.equals("/reset")) {
-            Source.reset();
-            status.onChange("已切回内置目录");
-            redirect(s, "/?done=" + escape("已切回内置目录"));
+            renderReset(s);
             return;
         }
         renderHome(s, null);
+    }
+
+    private void renderReset(Socket s) throws IOException {
+        try {
+            Source.reset(new StreamProgress());
+            String ok = "已更新默认官方源（目录 " + Feed.manifest().count + " 条）";
+            status.onChange(ok);
+            redirect(s, "/?done=" + escape(ok));
+        } catch (Exception e) {
+            String err = "更新失败：" + e.getMessage();
+            Log.w(TAG, err);
+            status.onChange(err);
+            renderHome(s, err);
+        }
     }
 
     private void renderSet(Socket s, String url) throws IOException {
@@ -187,7 +199,7 @@ public final class SourceServer {
 
     private void renderHome(Socket s, String error) throws IOException {
         Feed.Manifest m = Feed.manifest();
-        String current = Source.isRemote() ? Source.label() : "内置（随包）";
+        String current = Source.root() + (Source.isDefault() ? "（官方默认）" : "（自定义）");
         StringBuilder h = new StringBuilder();
         h.append("<!doctype html><meta charset=utf-8>")
          .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
@@ -210,14 +222,14 @@ public final class SourceServer {
          .append(escape(current)).append("</code></div>")
          .append("<form method=post action=/set>")
          .append("<p><small>填一份 feed 的地址（要能取到 manifest.json.gz）</small></p>")
-         .append("<input name=url placeholder='https://user.github.io/gamebox-feed/' value='")
-         .append(Source.isRemote() ? escape(Source.label()) : "").append("'>")
+         .append("<input name=url placeholder='").append(escape(Source.DEFAULT_URL)).append("' value='")
+         .append(Source.isDefault() ? "" : escape(Source.root())).append("'>")
          .append("<button>保存并下载</button></form>");
-        if (Source.isRemote()) {
-            h.append("<form method=get action=/reset><button class=ghost>切回内置</button></form>");
-        }
+        h.append("<form method=get action=/reset><button class=ghost>")
+         .append(Source.isDefault() ? "重下 / 更新当前目录" : "恢复默认官方源")
+         .append("</button></form>");
         h.append("</div>");
-        h.append("<div class=box><small>整份重下（9 个文件，约 570 KB）。")
+        h.append("<div class=box><small>整份重下（11 个文件，约 900 KB）。")
          .append("本机的封面和已下载的游戏不受影响。</small></div>");
         respond(s, 200, h.toString());
     }

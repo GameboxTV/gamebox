@@ -130,8 +130,7 @@ public class SourceActivity extends BaseActivity {
         qr.setVisibility(View.VISIBLE);
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
-        status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条 · "
-                + (Source.isRemote() ? "来自订阅" : "随包")));
+        status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条 · " + Source.root()));
     }
 
     @Override protected void onPause() {

@@ -17,7 +17,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * ROM 来源：内置 feed。
+ * ROM 来源：当前内容源（feed）。
  *
  * 这个类是 feed（「网上有什么，怎么下」）和界面（「列、搜、下」）之间唯一的桥。
  * 它不懂 archive.org 的 item 布局 —— URL 是 feed 里写好的完整地址；
@@ -32,7 +32,7 @@ public class FeedRomSource implements RomSource {
     private static final String TAG = "gamebox";
 
     public String id() { return "gamebox-feed"; }
-    /** 下载页底部那行：说清现在是哪个源（内置还是某个订阅）。 */
+    /** 下载页底部那行：说清现在是哪个源（官方默认还是自定义订阅）。 */
     public String label() { return "内容源 " + org.local.gamebox.feed.Source.label(); }
 
     @Override

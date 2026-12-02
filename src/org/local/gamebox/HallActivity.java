@@ -120,6 +120,15 @@ public class HallActivity extends BaseActivity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
+                    if (org.local.gamebox.feed.Source.sync()) {
+                        ui.post(new Runnable() {
+                            @Override public void run() { loadGames(); }
+                        });
+                    }
+                } catch (Exception e) {
+                    android.util.Log.w("gamebox", "目录同步失败：" + e);
+                }
+                try {
                     ProviderRegistry.rom().probe();
                     TopBar.setNetState(HallActivity.this, TopBar.NET_OK);
                 } catch (Exception e) {
@@ -217,7 +226,7 @@ public class HallActivity extends BaseActivity {
                 // 其余平台在后台挨个解析好：切 tab 时零等待。
                 // 一个线程、低优先级：并发解析会互相抢 GC（实测每份从 0.4 s 涨到 2 s）。
                 // 整个进程只做一次（onCreate 和 onResume 都会走到这里）。
-                if (!prefetched) {
+                if (!prefetched && org.local.gamebox.feed.Source.hasCache()) {
                     prefetched = true;
                     new Thread(new Runnable() {
                         @Override public void run() {

@@ -216,8 +216,8 @@ public class SettingsActivity extends BaseActivity {
             }
         });
         divider(box);
-        // 目录是随包带的 feed，没有「同步」这回事 —— 这里只重新读一遍并按平台报数。
-        row(box, Icons.SYNC, "校验下载目录", "重读内置 feed", new View.OnClickListener() {
+        // 重新读一遍本地缓存的清单与游戏条目并按平台报数。
+        row(box, Icons.SYNC, "校验下载目录", "重读本地目录缓存", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Notify.info("正在重读目录…");
                 new Thread(new Runnable() { @Override public void run() {
@@ -268,12 +268,12 @@ public class SettingsActivity extends BaseActivity {
             }
         });
         divider(box);
-        row(box, Icons.REFRESH, "重下当前内容源", Source.isRemote() ? "整份重下（约 570 KB）" : "随包，不需要重下",
+        row(box, Icons.REFRESH, "更新 / 重下内容源",
+                Source.hasCache() ? "整份重下（约 900 KB）" : "尚未下载，点击立即获取",
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        if (!Source.isRemote()) { Notify.info("内置目录随包，没有重下这回事"); return; }
                         final String root = Source.root();
-                        Notify.info("开始重下…");
+                        Notify.info("开始下载目录…");
                         new Thread(new Runnable() { @Override public void run() {
                             try {
                                 final int n = Source.install(root, null);

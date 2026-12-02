@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 一个 ROM 来源：能列目录、能搜、能下。
  *
- * 现在只有一个实现（{@link FeedRomSource}，读内置 feed），seam 留着是因为
+ * 现在只有一个实现（{@link FeedRomSource}，读当前内容源），seam 留着是因为
  * 它把「目录长什么样」挡在了界面外面 —— 下载页不知道 feed、crc、镜像，只知道条目。
  *
  * 以前这个 seam 叫 ContentProvider，把「找 ROM」和「找封面」硬塞在同一个接口里，

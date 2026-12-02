@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 /**
- * 内置目录：`assets/manifest.json.gz` + `assets/feed/<平台>.json.gz`。规范见 docs/feed.md。
+ * 本地缓存目录：`filesDir/feeddata/manifest.json.gz` + `feed/<平台>.{i18n,games}.json.gz`。规范见 docs/feed.md。
  *
  * ---- 为什么是「清单 + 每平台一份」而不是一个大文件 ----
  * 单文件 4.4 MB，gzip 不能随机访问 —— 想读 ARCADE 也得解压并扫过前面所有平台的数据。
@@ -237,6 +237,11 @@ public final class Feed {
 
     private static Manifest loadManifest() {
         long t0 = System.currentTimeMillis();
+        if (!Source.hasCache()) {
+            Manifest m = new Manifest();
+            m.error = "目录尚未下载";
+            return m;
+        }
         Manifest m;
         try {
             InputStream in = Source.open(MANIFEST);

@@ -11,7 +11,7 @@ public class ProviderRegistry {
     private static final RomSource ROM = new FeedRomSource();
     private static final CoverSource COVER = new FeedCoverSource();
 
-    /** ROM 来源：读当前内容源（内置或订阅）。 */
+    /** ROM 来源：读当前内容源（默认官方源或自定义订阅）。 */
     public static RomSource rom() { return ROM; }
 
     /** 封面来源：地址来自 feed 的 cover（ADR-0001 更正）。 */

@@ -123,6 +123,11 @@ public class DownloadActivity extends BaseActivity {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
+                    org.local.gamebox.feed.Source.ensureInstalled(new org.local.gamebox.feed.Source.Progress() {
+                        @Override public void onStep(int done, int total, String name) {
+                            status("正在下载游戏目录 " + done + "/" + total + "  " + name);
+                        }
+                    });
                     final List<RomSource.RomEntry> cat = ProviderRegistry.rom().catalog(platform);
                     ui.post(new Runnable() {
                         @Override public void run() {
@@ -331,7 +336,7 @@ public class DownloadActivity extends BaseActivity {
             long sz = exists ? dest.length() : 0;
             h.sub.setText(exists
                     ? (sz / 1024 + " KB · 已下载")
-                    : ("内置目录" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
+                    : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
             h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
             h.state.setTextColor(exists ? Theme.OK : theme.primary);
 

@@ -7,13 +7,14 @@
 ## 内容
 
 **feed** —— 一份目录，`docs/feed.md` 定义的结构。只有身份、名字、下载方式。
-发布形态是「一个清单 + 每个平台两份」（`assets/manifest.json.gz` +
-`assets/feed/<平台>.{i18n,games}.json.gz`），切分只为按需读，语义是同一份。
+发布形态是「一个清单 + 每个平台两份」（`manifest.json.gz` +
+`feed/<平台>.{i18n,games}.json.gz`），切分只为按需读，语义是同一份。已从主仓库拆分至独立的 `GameboxTV/gamebox-feed` 仓库托管。
 
-**内置 feed（bundled feed）** —— 随 APK 打包的那一份，id `gamebox-official`。
-它**不是特例**：它是订阅源列表里的默认项，可以被 URL 源顶掉，也可以切回来。
+**默认内容源（default source）** —— 随默认配置指向的官方 feed 仓库
+（`https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/`，id `gamebox-official`）。
+可以被自定义 URL 源顶掉，也可以恢复默认。
 
-**内容源（source）** —— 一份 feed 的**根**：`assets/`（内置）或者一个 URL（订阅）。
+**内容源（source）** —— 一份 feed 的**根** URL（默认官方源或自定义订阅地址）。
 在电视上「设置 → 内容源」那一屏改：那屏会开一个局域网网页（`ui/SourceServer`），
 手机扫码打开、填地址 —— 电视上不填字。
 清单里所有路径都是相对的，所以「换订阅」就是换个根字符串（ADR-0010）。
@@ -22,7 +23,7 @@
 **规范名（canonical name）** —— No-Intro / FBNeo 的原始命名，含地区/版本标签，
 不含扩展名：`Snow Bros. (Japan)`、`mslug`。**它就是身份的第二半**，不剥标签、不改写。
 
-**平台（platform）** —— `FC` / `SFC` / `MD` / `ARCADE`。见 `Platform.java`，这是平台表的
+**平台（platform）** —— `FC` / `SFC` / `MD` / `ARCADE` / `FLASH`。见 `Platform.java`，这是平台表的
 唯一真相来源：内核 .so、ROM 后缀、BIOS 名单、界面短名全在那里。feed 只写平台 id。
 
 **容器（container）** —— 下载到的那个文件，通常是 zip。校验值是 `files[].crc32`。
@@ -46,19 +47,17 @@
 **1G1R** —— 「One Game One ROM」：每个游戏只留一个地区版。**本项目不做**（ADR-0006），
 Retool 的 1G1R DAT 只用来取 `rom.crc32`。
 
-## 生成期（不在 APK 里）
+## 外部托管（不在 APK 里）
 
-**采集（catalog）** —— 从 archive.org item 读文件列表，产出容器 crc/size/url。
-这条知识在 `tools/gen-catalog.py`，是**唯一**知道 archive.org item 布局的地方。
+**feed 仓库（`GameboxTV/gamebox-feed`）** —— 托管静态目录产物的独立仓库，
+默认内容源拉取 `https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/`。
 
-**生成器（generator）** —— `tools/gen-feed.py`：采集结果 + DAT + 中文名 → 一份 feed。
-
-**缓存（`.cache/feed/`）** —— 生成期的原料与中间物。不进 git、不进 APK、可随时删。
+**缓存（`.cache/`）** —— 本地构建期拉取的源码缓存（如 mbedTLS 源码包）。不进 git、不进 APK、可随时删。
 
 ## 代码
 
 **RomSource** —— 「一个 ROM 来源：能列目录、能搜、能下」的 seam。现在只有
-`FeedRomSource` 一个实现，读内置 feed。
+`FeedRomSource` 一个实现，读本地 `filesDir/feeddata/` 缓存的 feed。
 
 **CoverSource** —— 封面来源的 seam。现在的实现是 `FeedCoverSource`：
 地址来自 feed 的 `cover`，它只负责下载和缓存（镜像、缓存目录、解码尺寸归软件）。
