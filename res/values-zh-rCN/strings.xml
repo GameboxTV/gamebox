@@ -46,4 +46,31 @@
     <string name="settings_update_found">发现新版本 %1$s</string>
     <string name="settings_update_action">下载并安装</string>
     <string name="settings_update_fail">检查更新失败：%1$s</string>
+
+    <!-- 内容源网页（手机扫码打开的那一屏） -->
+    <string name="source_page_title">内容源 · 游戏盒</string>
+    <string name="source_heading">内容源</string>
+    <string name="source_platform_count">%1$d 个平台</string>
+    <string name="source_empty">还没有内容源</string>
+    <string name="source_current">当前</string>
+    <string name="source_edit">编辑</string>
+    <string name="source_delete">删除</string>
+    <string name="source_add">+ 新增内容源</string>
+    <string name="source_name">名称</string>
+    <string name="source_name_hint">留空则用目录自带的名字</string>
+    <string name="source_url">地址</string>
+    <string name="source_save">保存</string>
+    <string name="source_cancel">取消</string>
+    <string name="source_edit_title">编辑内容源</string>
+    <string name="source_edit_note">改名不重新下载，改地址才会。</string>
+    <string name="source_missing">没有这条内容源</string>
+    <string name="source_added">已新增 %1$s</string>
+    <string name="source_saved">已保存</string>
+    <string name="source_saved_url">已保存，地址已更新</string>
+    <string name="source_save_fail">保存失败：%1$s</string>
+    <string name="source_deleted">已删除 %1$s</string>
+    <string name="source_switched">已切到 %1$s</string>
+    <string name="source_switch_fail">切换失败：%1$s</string>
+    <string name="source_downloading">下载中 %1$d/%2$d</string>
+
 </resources>

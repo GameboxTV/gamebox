@@ -53,5 +53,32 @@
     <string name="settings_update_action">Download and install</string>
     <string name="settings_update_fail">Update check failed: %1$s</string>
 
+
+    <!-- 内容源网页（手机扫码打开的那一屏） -->
+    <string name="source_page_title">Sources · GameBox</string>
+    <string name="source_heading">Sources</string>
+    <string name="source_platform_count">%1$d platforms</string>
+    <string name="source_empty">No sources yet</string>
+    <string name="source_current">Current</string>
+    <string name="source_edit">Edit</string>
+    <string name="source_delete">Delete</string>
+    <string name="source_add">+ Add source</string>
+    <string name="source_name">Name</string>
+    <string name="source_name_hint">Leave empty to use the catalog\'s own name</string>
+    <string name="source_url">Address</string>
+    <string name="source_save">Save</string>
+    <string name="source_cancel">Cancel</string>
+    <string name="source_edit_title">Edit source</string>
+    <string name="source_edit_note">Renaming does not re-download; changing the address does.</string>
+    <string name="source_missing">No such source</string>
+    <string name="source_added">Added %1$s</string>
+    <string name="source_saved">Saved</string>
+    <string name="source_saved_url">Saved, address updated</string>
+    <string name="source_save_fail">Save failed: %1$s</string>
+    <string name="source_deleted">Deleted %1$s</string>
+    <string name="source_switched">Switched to %1$s</string>
+    <string name="source_switch_fail">Switch failed: %1$s</string>
+    <string name="source_downloading">Downloading %1$d/%2$d</string>
+
     <string name="brand_github" translatable="false">GitHub</string>
 </resources>

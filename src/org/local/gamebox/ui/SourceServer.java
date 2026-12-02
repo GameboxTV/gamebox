@@ -3,6 +3,7 @@ package org.local.gamebox.ui;
 import android.util.Log;
 
 import org.local.gamebox.App;
+import org.local.gamebox.R;
 import org.local.gamebox.Theme;
 import org.local.gamebox.feed.Feed;
 import org.local.gamebox.feed.Source;
@@ -192,23 +193,28 @@ public final class SourceServer {
         try {
             Source.Entry e;
             if (id > 0) {
-                if (!Source.update(id, name, url)) throw new IOException("没有这条内容源");
+                if (!Source.update(id, name, url))
+                    throw new IOException(str(R.string.source_missing));
                 e = findById(id);
             } else {
                 e = Source.add(name, url);
             }
-            if (e == null) throw new IOException("没有这条内容源");
+            if (e == null) throw new IOException(str(R.string.source_missing));
 
             boolean urlChanged = oldUrl != null && !e.url.equals(oldUrl);
             if (id <= 0 || (urlChanged && wasCurrent)) {
                 Source.install(e.url, new StreamProgress());
             }
             String ok =
-                    id <= 0 ? "已新增 " + Source.displayName(e) : (urlChanged ? "已保存，地址已更新" : "已保存");
+                    id <= 0
+                            ? str(R.string.source_added, Source.displayName(e))
+                            : (urlChanged
+                                    ? str(R.string.source_saved_url)
+                                    : str(R.string.source_saved));
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
-            String err = "保存失败：" + ex.getMessage();
+            String err = str(R.string.source_save_fail, ex.getMessage());
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
@@ -219,11 +225,10 @@ public final class SourceServer {
         int id = number(value(body, "id"));
         String name = findById(id) == null ? "" : Source.displayName(findById(id));
         if (!Source.remove(id)) {
-            String err = "删不了：至少要留一条内容源";
-            renderHome(s, err);
+            renderHome(s, str(R.string.source_missing));
             return;
         }
-        String ok = "已删除 " + name;
+        String ok = str(R.string.source_deleted, name);
         status.onChange(ok);
         redirect(s, "/?done=" + escape(ok));
     }
@@ -232,16 +237,16 @@ public final class SourceServer {
         int id = number(query(path, "id"));
         Source.Entry e = findById(id);
         if (e == null) {
-            renderHome(s, "没有这条内容源");
+            renderHome(s, str(R.string.source_missing));
             return;
         }
         try {
             Source.install(e.url, new StreamProgress());
-            String ok = "已切到 " + Source.displayName(e);
+            String ok = str(R.string.source_switched, Source.displayName(e));
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
-            String err = "切换失败：" + ex.getMessage();
+            String err = str(R.string.source_switch_fail, ex.getMessage());
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
@@ -308,7 +313,9 @@ public final class SourceServer {
         StringBuilder h = new StringBuilder();
         h.append("<!doctype html><meta charset=utf-8>")
                 .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
-                .append("<title>内容源 · 游戏盒</title><style>")
+                .append("<title>")
+                .append(str(R.string.source_page_title))
+                .append("</title><style>")
                 .append("*{box-sizing:border-box}")
                 .append("body{margin:0;padding:22px 20px 40px;background:")
                 .append(bg1)
@@ -390,14 +397,18 @@ public final class SourceServer {
                 .append(dim)
                 .append(";font-size:12px;margin-top:12px}")
                 .append("</style>")
-                .append("<h1>内容源</h1><div class=sub>")
-                .append(m.gameFiles.size())
-                .append(" 个平台</div>");
+                .append("<h1>")
+                .append(str(R.string.source_heading))
+                .append("</h1><div class=sub>")
+                .append(str(R.string.source_platform_count, m.gameFiles.size()))
+                .append("</div>");
 
         if (error != null) h.append("<div class=err>").append(escape(error)).append("</div>");
 
         if (entries.isEmpty()) {
-            h.append("<div class=card><div class=empty>还没有内容源</div></div>");
+            h.append("<div class=card><div class=empty>")
+                    .append(str(R.string.source_empty))
+                    .append("</div></div>");
         }
         for (Source.Entry e : entries) {
             boolean active = e.id == cur.id;
@@ -410,7 +421,11 @@ public final class SourceServer {
                     "<div class=head><h3>"
                             + escape(Source.displayName(e))
                             + "</h3>"
-                            + (active ? "<span class=badge>当前</span>" : "")
+                            + (active
+                                    ? "<span class=badge>"
+                                            + str(R.string.source_current)
+                                            + "</span>"
+                                    : "")
                             + "</div>";
             String url = "<div class=url>" + escape(Source.shortUrl(e.url)) + "</div>";
             if (active) {
@@ -425,30 +440,46 @@ public final class SourceServer {
             }
             h.append("<div class=foot><a class='btn ghost' href='/?edit=")
                     .append(e.id)
-                    .append("'>编辑</a><div class=spacer></div>");
+                    .append("'>")
+                    .append(str(R.string.source_edit))
+                    .append("</a><div class=spacer></div>");
             h.append("<form method=post action=/delete style='margin:0'>")
                     .append("<input type=hidden name=id value=")
                     .append(e.id)
                     .append(">")
-                    .append("<button class=danger>删除</button></form>");
+                    .append("<button class=danger>")
+                    .append(str(R.string.source_delete))
+                    .append("</button></form>");
             h.append("</div></div>");
         }
 
         if (adding) {
             h.append("<div class=card style='border-color:rgba(167,192,128,.32)'>")
-                    .append("<div class=head><h3>新增内容源</h3></div>")
+                    .append("<div class=head><h3>")
+                    .append(str(R.string.source_add))
+                    .append("</h3></div>")
                     .append("<form method=post action=/save>")
-                    .append("<label>名称</label>")
-                    .append("<input name=name placeholder='留空则用目录自带的名字'>")
-                    .append("<label>地址</label>")
+                    .append("<label>")
+                    .append(str(R.string.source_name))
+                    .append("</label>")
+                    .append("<input name=name placeholder='")
+                    .append(str(R.string.source_name_hint))
+                    .append("'>")
+                    .append("<label>")
+                    .append(str(R.string.source_url))
+                    .append("</label>")
                     .append("<input name=url placeholder='")
                     .append(escape(Source.DEFAULT_URL))
                     .append("'>")
-                    .append("<div class=foot><button class=primary>保存</button>")
-                    .append("<a class='btn ghost' href='/'>取消</a></div>")
-                    .append("</form></div>");
+                    .append("<div class=foot><button class=primary>")
+                    .append(str(R.string.source_save))
+                    .append("</button><a class='btn ghost' href='/'>")
+                    .append(str(R.string.source_cancel))
+                    .append("</a></div></form></div>");
         } else {
-            h.append("<a class=add href='/?new=1'>+ 新增内容源</a>");
+            h.append("<a class=add href='/?new=1'>")
+                    .append(str(R.string.source_add))
+                    .append("</a>");
         }
         respond(s, 200, h.toString());
     }
@@ -459,26 +490,48 @@ public final class SourceServer {
         h.append("<div class=card")
                 .append(active ? " on" : "")
                 .append(">")
-                .append("<div class=head><h3>编辑内容源</h3>")
-                .append(active ? "<span class=badge>当前</span>" : "")
+                .append("<div class=head><h3>")
+                .append(str(R.string.source_edit_title))
+                .append("</h3>")
+                .append(
+                        active
+                                ? "<span class=badge>" + str(R.string.source_current) + "</span>"
+                                : "")
                 .append("</div>")
                 .append("<form method=post action=/save>")
                 .append("<input type=hidden name=id value=")
                 .append(e.id)
                 .append(">")
-                .append("<label>名称</label>")
+                .append("<label>")
+                .append(str(R.string.source_name))
+                .append("</label>")
                 .append("<input name=name value='")
                 .append(escape(e.name))
-                .append("' placeholder='留空则用目录自带的名字'>")
-                .append("<label>地址</label>")
+                .append("' placeholder='")
+                .append(str(R.string.source_name_hint))
+                .append("'>")
+                .append("<label>")
+                .append(str(R.string.source_url))
+                .append("</label>")
                 .append("<input name=url value='")
                 .append(escape(e.url))
                 .append("'>")
-                .append("<div class=foot><button class=primary>保存</button>")
-                .append("<a class='btn ghost' href='/'>取消</a></div>")
-                .append("<div class=note>改名不重新下载，改地址才会。</div>")
+                .append("<div class=foot><button class=primary>")
+                .append(str(R.string.source_save))
+                .append("</button><a class='btn ghost' href='/'>")
+                .append(str(R.string.source_cancel))
+                .append("</a></div>")
+                .append("<div class=note>")
+                .append(str(R.string.source_edit_note))
+                .append("</div>")
                 .append("</form></div>");
         return h.toString();
+    }
+
+    /** 取一条本地化文案：网页和提示都跟盒子的语言走。 */
+    private static String str(int id, Object... args) {
+        android.content.Context c = App.ctx();
+        return c == null ? "" : c.getString(id, args);
     }
 
     private static String hex(int c) {
@@ -540,7 +593,7 @@ public final class SourceServer {
     private final class StreamProgress implements Source.Progress {
         @Override
         public void onStep(int done, int total, String name) {
-            status.onChange("下载中 " + done + "/" + total + "  " + name);
+            status.onChange(str(R.string.source_downloading, done, total) + "  " + name);
         }
     }
 
