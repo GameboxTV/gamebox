@@ -262,7 +262,7 @@ public final class Source {
     /**
      * 后台同步当前内容源：
      * - 本地尚无缓存：整份下载；
-     * - 本地已有缓存：先拉一次清单比对 updatedAt / count，有变化才整份更新。
+     * - 本地已有缓存：先拉一次清单比对 updatedAt，变了才整份更新。
      * 返回 true 表示本地目录已更新。
      */
     public static boolean sync() throws Exception {
@@ -287,11 +287,10 @@ public final class Source {
             } finally {
                 in.close();
             }
-            if (remote.error != null || remote.count <= 0) return false;
+            if (remote.error != null || remote.gameFiles.isEmpty()) return false;
             boolean same = cur.error == null
                     && cur.updatedAt != null
-                    && cur.updatedAt.equals(remote.updatedAt)
-                    && cur.count == remote.count;
+                    && cur.updatedAt.equals(remote.updatedAt);
             if (same) return false;
         } finally {
             tmpManifest.delete();
@@ -329,7 +328,7 @@ public final class Source {
                 in.close();
             }
             if (m.error != null) { delete(tmp); throw new IOException(m.error); }
-            if (m.count <= 0) { delete(tmp); throw new IOException("清单里一个游戏都没有"); }
+            if (m.gameFiles.isEmpty()) { delete(tmp); throw new IOException("清单里一个平台都没有"); }
 
             // 2. 各分片（i18n / 条目）。清单里是绝对地址，落地目录按平台 id 定（本地布局是软件的事）。
             int files = m.i18nFiles.size() + m.gameFiles.size() + 1;
@@ -363,8 +362,8 @@ public final class Source {
             // 4. 落盘成功才动「当前源」：按 url 找条目，没有就新建一条（名字空，用目录自报的名字）
             ensureEntry(base);
             Feed.reload();
-            Log.i(TAG, "内容源已切到 " + base + "（" + m.count + " 条）");
-            return m.count;
+            Log.i(TAG, "内容源已切到 " + base + "（" + m.gameFiles.size() + " 个平台）");
+            return m.gameFiles.size();
         }
     }
 

@@ -136,7 +136,8 @@ public class SourceActivity extends BaseActivity {
         qr.setVisibility(View.VISIBLE);
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
-        status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条"));
+        status.setText(m.error != null ? m.error
+                : ("目录 " + m.gameFiles.size() + " 个平台"));
     }
 
     /** 重画「当前源 + 源列表」。 */
@@ -189,8 +190,7 @@ public class SourceActivity extends BaseActivity {
                     ui.post(new Runnable() {
                         @Override public void run() {
                             refresh();
-                            status.setText("已切到 " + Source.label() + " · "
-                                    + Feed.manifest().count + " 个游戏");
+                            status.setText("已切到 " + Source.label());
                         }
                     });
                 } catch (final Exception ex) {

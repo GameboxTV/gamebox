@@ -226,11 +226,14 @@ public class SettingsActivity extends BaseActivity {
                         final Feed.Manifest m = Feed.reload();
                         if (m.error != null) throw new Exception(m.error);
                         final StringBuilder detail = new StringBuilder();
+                        int total = 0;
                         for (Platform p : Platform.all()) {
+                            int n = Feed.of(p).size();
+                            total += n;
                             if (detail.length() > 0) detail.append(" · ");
-                            detail.append(p.label).append(' ').append(m.countOf(p));
+                            detail.append(p.label).append(' ').append(n);
                         }
-                        final String text = "目录正常 · " + m.count + " 个游戏 · " + detail
+                        final String text = "目录正常 · " + total + " 个游戏 · " + detail
                                 + (m.updatedAt == null ? "" : " · " + day(m.updatedAt));
                         runOnUiThread(new Runnable() { @Override public void run() {
                             Notify.success(text);
@@ -262,7 +265,7 @@ public class SettingsActivity extends BaseActivity {
         Feed.Manifest m = Feed.manifest();
         boolean none = Source.all().isEmpty();
         String detail = none ? "还没有内容源"
-                : (m.error != null ? m.error : (m.count + " 个游戏 · " + Source.label()));
+                : (m.error != null ? m.error : Source.label());
         row(box, Icons.CLOUD_DOWNLOAD, "内容源", detail, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(SettingsActivity.this, SourceActivity.class));

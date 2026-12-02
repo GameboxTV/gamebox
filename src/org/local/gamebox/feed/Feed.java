@@ -28,7 +28,7 @@ import java.util.zip.GZIPInputStream;
  * 见 {@link Json} 的类注释：官方 JsonReader 在这台盒子上走一遍 token 要 2.5 秒。
  *
  * ---- 失败的样子 ----
- * 只有一种情况整份拒绝：`schema` 不认识。其余错误（文件缺失、读不出来、count 对不上）
+ * 只有一种情况整份拒绝：`schema` 不认识。其余错误（文件缺失、读不出来）
  * 都只记日志 + 把 error 摆出来，能读到多少算多少。
  */
 public final class Feed {
@@ -45,9 +45,6 @@ public final class Feed {
         /** 源自报的名字，仅在用户没给内容源起名时用作默认显示名（见 Source.displayName）。 */
         public String name;
         public String updatedAt;
-        public int count;
-        /** 平台 id → 条数（读清单就有，不用解析游戏）。 */
-        public final Map<String, Integer> counts = new HashMap<>();
         /** 平台 id → 分片的**绝对地址**（清单里写全，程序不拼接）。 */
         public final Map<String, String> i18nFiles = new HashMap<>();
         public final Map<String, String> gameFiles = new HashMap<>();
@@ -55,11 +52,6 @@ public final class Feed {
         public String coverOrigin;
         /** null = 正常。 */
         public String error;
-
-        public int countOf(Platform p) {
-            Integer n = p == null ? null : counts.get(p.id);
-            return n == null ? 0 : n;
-        }
     }
 
     private static Manifest manifest;
@@ -264,8 +256,8 @@ public final class Feed {
             Log.w(TAG, m.error);
             return m;
         }
-        Log.i(TAG, "feed 清单 " + m.id + ": " + m.count + " 条，"
-                + m.gameFiles.size() + " 个平台，" + (System.currentTimeMillis() - t0) + " ms");
+        Log.i(TAG, "feed 清单 " + m.id + ": " + m.gameFiles.size() + " 个平台，"
+                + (System.currentTimeMillis() - t0) + " ms");
         return m;
     }
 
@@ -291,7 +283,6 @@ public final class Feed {
                         } else if (f == 2) m.id = j.string();
                         else if (f == 3) m.name = j.string();
                         else if (f == 4) m.updatedAt = j.string();
-                        else if (f == 7) m.count = (int) j.number();
                         else if (f == 8) readPlatforms(j, m);
                         else if (f == 11) readOrigins(j, m);
                         else if (f == 15) readPlugins(j, m);
@@ -362,21 +353,18 @@ public final class Feed {
         j.expect('[');
         while (!j.closed(']')) {
             String id = null, i18n = null, games = null;
-            int count = 0;
             j.expect('{');
             while (!j.closed('}')) {
                 int k = j.keyOf(MANIFEST_KEYS);
                 if (k == 2) id = j.string();
                 else if (k == 9) i18n = j.string();
                 else if (k == 10) games = j.string();
-                else if (k == 7) count = (int) j.number();
                 else j.skip();
                 j.commaUnlessEnd();
             }
             if (id != null && i18n != null && games != null) {
                 m.i18nFiles.put(id, i18n);
                 m.gameFiles.put(id, games);
-                m.counts.put(id, count);
             }
             j.commaUnlessEnd();
         }

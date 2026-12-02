@@ -212,8 +212,7 @@ public final class SourceServer {
         if (e == null) { renderHome(s, "没有这条内容源"); return; }
         try {
             Source.install(e.url, new StreamProgress());
-            String ok = "已切到 " + Source.displayName(e) + " · "
-                    + Feed.manifest().count + " 个游戏";
+            String ok = "已切到 " + Source.displayName(e);
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
@@ -318,7 +317,7 @@ public final class SourceServer {
          .append(".empty{color:").append(dim).append(";font-size:15px;padding:6px 0 2px}")
          .append(".note{color:").append(dim).append(";font-size:12px;margin-top:12px}")
          .append("</style>")
-         .append("<h1>内容源</h1><div class=sub>").append(num(m.count)).append(" 个游戏 · ")
+         .append("<h1>内容源</h1><div class=sub>")
          .append(m.gameFiles.size()).append(" 个平台</div>");
 
         if (error != null) h.append("<div class=err>").append(escape(error)).append("</div>");
@@ -384,11 +383,6 @@ public final class SourceServer {
          .append("<div class=note>改名不重新下载，改地址才会。</div>")
          .append("</form></div>");
         return h.toString();
-    }
-
-    /** 14911 → 14,911。 */
-    private static String num(int n) {
-        return String.format("%,d", n);
     }
 
     private static String hex(int c) { return String.format("#%06X", 0xFFFFFF & c); }

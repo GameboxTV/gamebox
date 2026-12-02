@@ -41,15 +41,14 @@
 
 ## 2. 结构
 
-**清单**（`manifest.json.gz`）—— 只描述有哪些平台、各几条，不含任何游戏：
+**清单**（`manifest.json.gz`）—— 只描述有哪些平台、分片在哪，不含任何游戏：
 
 ```json
 "feed": {
   "schema": "gamebox.feed/v1", "id": "gamebox-official",
   "updatedAt": "…", "generator": "gen-feed@4", "filter": "official",
-  "count": 14911,
   "origins": { "rom": "https://archive.org", "cover": "https://fastly.jsdelivr.net" },
-  "platforms": [ { "id": "FC", "count": 2544,
+  "platforms": [ { "id": "FC",
                    "i18n": "https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/feed/FC.i18n.json.gz",
                    "games": "https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/feed/FC.games.json.gz" }, … ],
   "plugins": [ { "id": "flash", "package": "com.gamebox.runtime.flash",
@@ -110,10 +109,9 @@
   "schema": "gamebox.feed/v1",
   "id": "gamebox-official",
   "name": "Game Box 官方目录",
-  "updatedAt": "2026-11-29T18:16:17Z",
-  "generator": "gen-feed@3",
-  "filter": "official",
-  "count": 14911
+  "updatedAt": "2026-12-02T15:20:30Z",
+  "generator": "gen-feed@4",
+  "filter": "official"
 }
 ```
 
@@ -121,12 +119,14 @@
 |---|---|---|
 | `schema` | ✅ | `gamebox.feed/v1`。**认不出来就整份拒绝** |
 | `id` | ✅ | 全局唯一 |
-| `count` | ✅ | `games` 应有几条。不符只记日志（流式解析对不上账，不是致命错） |
-| `updatedAt` | 建议 | 内容时间戳 |
+| `updatedAt` | ✅ | 内容时间戳。客户端**只比它**决定要不要整份重下 |
 | `name` / `generator` / `filter` | 可选 | 给人看：目录名、谁生成的、生成时套了什么过滤（`official` \| `none`） |
 
 **整份拒绝的唯一条件是不认识 `schema`。** 没有体积上限、没有协议白名单、没有签名、
 没有单文件大小上限 —— 有 `crc32` 就够了。
+
+**清单里不写条数。** 条数由客户端解析后自己数：写进清单就是二手数据，改一条忘同步一次
+就出现「清单说 2544、实际 2543」，而客户端对不上账时也只能记日志。
 
 ### 3.1 `plugins[]`（可选：外部运行时组件）
 
