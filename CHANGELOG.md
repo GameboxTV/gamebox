@@ -2,6 +2,10 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.9.3] - 2026-12-03
+
+与 0.9.2 内容相同，用于验证手动发版入口。
+
 ## [0.9.2] - 2026-12-03
 
 ### 变更
