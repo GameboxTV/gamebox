@@ -435,8 +435,8 @@ public class SettingsActivity extends BaseActivity {
         row(
                 box,
                 Icons.REFRESH,
-                "检查更新",
-                "GitHub Releases",
+                getString(R.string.settings_check_update),
+                getString(R.string.settings_check_update_hint),
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {

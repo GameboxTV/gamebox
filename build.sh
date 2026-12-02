@@ -37,11 +37,12 @@ fi
 # 1. package manifest+resources（res/ 里的图标和 TV banner 先编译成 .flat 再 link）
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip" >/dev/null
 # -0 apk：assets 里那个 Flash 运行时本来就是 zip，别再压一遍（省安装时的解压时间/空间）
-"$BT/aapt2" link -o "$OUT/base.apk" -I "$AJAR" \
+# --java：生成 R.java，界面文案才能走 getString(R.string.…)
+"$BT/aapt2" link -o "$OUT/base.apk" -I "$AJAR" --java "$OUT/gen" \
     --manifest AndroidManifest.xml -A assets -0 apk --auto-add-overlay "$OUT/res.zip"
 
-# 2. compile java
-find src -name '*.java' > "$OUT/sources.txt"
+# 2. compile java（源码 + aapt2 生成的 R.java）
+find src "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -encoding UTF-8 -source 8 -target 8 \
     -bootclasspath "$AJAR" -d "$OUT/classes" @"$OUT/sources.txt"
 jar cf "$OUT/classes.jar" -C "$OUT/classes" .

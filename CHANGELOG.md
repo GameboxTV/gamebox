@@ -2,6 +2,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.9.5] - 2026-12-03
+
+### 新增
+
+- **i18n 的工程前提打通**：`aapt2 link --java` 生成 `R.java`，界面文案可以用
+  `getString(R.string.…)`。默认资源是英文（`res/values/`），中文在
+  `res/values-zh-rCN/`，系统按 locale 自动选。
+- 首批文案进资源：应用名（桌面显示）、设置页的「检查更新」及副标题。
+  `build.sh` 和 `tools/check.sh` 走同一条 aapt2 路径，`R.java` 一并编译。
+
 ## [0.9.4] - 2026-12-03
 
 ### 变更

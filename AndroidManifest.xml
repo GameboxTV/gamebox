@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.local.gamebox"
-    android:versionCode="904"
-    android:versionName="0.9.4">
+    android:versionCode="905"
+    android:versionName="0.9.5">
 
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -17,7 +17,7 @@
 
     <application
         android:name=".App"
-        android:label="游戏盒"
+        android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:banner="@mipmap/banner"
         android:isGame="true"

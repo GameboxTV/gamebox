@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认资源（英文）。中文在 values-zh-rCN/。键名约定：<页面>_<用途>。 -->
+<resources>
+    <string name="app_name">GameBox</string>
+
+    <string name="settings_check_update">Check for updates</string>
+    <string name="settings_check_update_hint">GitHub Releases</string>
+
+    <!-- 不该翻译的：品牌、技术名词、格式串 -->
+    <string name="brand_github" translatable="false">GitHub</string>
+</resources>
