@@ -31,7 +31,6 @@ public class SettingsActivity extends BaseActivity {
     private Theme theme;
     private LinearLayout container;
     private final List<View> focusables = new ArrayList<>();
-    private int focusIndex = 0;
 
 
     @Override

@@ -25,7 +25,6 @@ public class ConsoleCore implements CoreSession {
 
     private final String emuType;
     private final String romPath;
-    private boolean started;
 
     public ConsoleCore(Context ctx, Platform platform, String romPath, Intent debug) {
         this.emuType = platform.id;
@@ -39,7 +38,6 @@ public class ConsoleCore implements CoreSession {
     @Override public boolean start() {
         int r = BaseVrActivity.startGame(emuType, romPath);
         android.util.Log.i("gamebox", "startGame -> " + r);
-        started = true;
         return true;   // 主机核不看返回值（一直如此）
     }
 

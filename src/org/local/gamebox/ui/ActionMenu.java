@@ -77,7 +77,6 @@ public class ActionMenu {
         private LinearLayout[] rows = new LinearLayout[0];
         private int sel = 0;
         private int stickDir = 0; // -1 up, 0 center, +1 down
-        private Item[] items;
         private OnPick onPick;
         private OnText onText;
         private EditText edit;
@@ -106,7 +105,6 @@ public class ActionMenu {
         }
 
         Menu addItems(Item[] items, OnPick cb) {
-            this.items = items;
             this.onPick = cb;
             rows = new LinearLayout[items.length];
             for (int i = 0; i < items.length; i++) {

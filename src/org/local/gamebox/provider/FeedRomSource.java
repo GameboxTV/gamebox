@@ -119,7 +119,7 @@ public class FeedRomSource implements RomSource {
      */
     private static void checkContainer(RomEntry e, File dest) {
         boolean looksZip = dest.getName().toLowerCase().endsWith(".zip");
-        ZipFile zf = null;
+        ZipFile zf;
         try {
             zf = new ZipFile(dest);
         } catch (Exception ex) {

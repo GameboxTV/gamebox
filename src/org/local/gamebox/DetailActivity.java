@@ -25,7 +25,6 @@ public class DetailActivity extends BaseActivity {
     private GameEntry g;
     private ImageView cover;
     private TextView nameView, badgeView, metaView;
-    private int actionFocus = 0;
     private final java.util.List<TextView> actions = new java.util.ArrayList<>();
 
 

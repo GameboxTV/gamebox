@@ -25,13 +25,13 @@ public class Notify {
         if (current == a) { current = null; showing = false; }
     }
 
-    public static void info(String msg)    { enqueue(INFO, Icons.INFO, msg); }
-    public static void success(String msg) { enqueue(SUCCESS, Icons.CHECK_CIRCLE, msg); }
-    public static void error(String msg)   { enqueue(ERROR, Icons.ERROR, msg); }
+    public static void info(String msg)    { enqueue(INFO, msg); }
+    public static void success(String msg) { enqueue(SUCCESS, msg); }
+    public static void error(String msg)   { enqueue(ERROR, msg); }
 
-    private static void enqueue(int level, String icon, String msg) {
+    private static void enqueue(int level, String msg) {
         synchronized (Notify.class) {
-            queue.add(new String[]{"" + level, icon, msg});
+            queue.add(new String[]{"" + level, msg});
         }
         pump();
     }
@@ -45,7 +45,7 @@ public class Notify {
                 String[] item;
                 synchronized (Notify.class) { item = queue.poll(); }
                 if (item == null) return;
-                showNow(a, Integer.parseInt(item[0]), item[1], item[2]);
+                showNow(a, Integer.parseInt(item[0]), item[1]);
             }
         });
     }
@@ -81,7 +81,7 @@ public class Notify {
         return bar;
     }
 
-    private static void showNow(final Activity a, final int level, String icon, final String msg) {
+    private static void showNow(final Activity a, final int level, final String msg) {
         showing = true;
         View bar = buildBar(a, level, msg);
 

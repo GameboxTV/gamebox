@@ -2,7 +2,6 @@ package org.local.gamebox;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 
 /**
  * 全 App 的颜色词表：主题预设（可选）+ 固定中性色 + 语义色 + 手柄键色。

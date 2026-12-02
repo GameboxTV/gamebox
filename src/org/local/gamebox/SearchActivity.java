@@ -5,7 +5,6 @@ import org.local.gamebox.ui.Icons;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
-import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,7 +29,6 @@ public class SearchActivity extends BaseActivity {
     private final List<GameEntry> results = new ArrayList<>();
     private List<GameEntry> all = new ArrayList<>();
     private Handler ui;
-    private Runnable debounce;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
