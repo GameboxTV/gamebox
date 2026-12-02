@@ -89,6 +89,18 @@ public class SearchActivity extends BaseActivity {
                         return false;
                     }
                 });
+        list.setSource(
+                new org.local.gamebox.ui.GameListView.Source() {
+                    @Override
+                    public int size() {
+                        return results.size();
+                    }
+
+                    @Override
+                    public void bind(org.local.gamebox.ui.GameRow.Holder h, int position) {
+                        bindLocal(h, position);
+                    }
+                });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(
                 HintBar.build(
@@ -161,7 +173,7 @@ public class SearchActivity extends BaseActivity {
             // 空查询：列出全部本地游戏，直接挑
             results.addAll(all);
         }
-        list.setItems(buildItems());
+        list.notifyChanged();
         if (q.length() == 0) count.setText(scopeText());
         else if (results.isEmpty()) count.setText("没有匹配「" + input.getText() + "」的游戏");
         else count.setText("匹配 " + results.size() + " 个");
@@ -177,27 +189,19 @@ public class SearchActivity extends BaseActivity {
         return "本地共 " + all.size() + " 个游戏（" + names + "）";
     }
 
-    /** 把当前 results 变成列表行。 */
-    private List<org.local.gamebox.ui.GameListView.Item> buildItems() {
-        List<org.local.gamebox.ui.GameListView.Item> items = new ArrayList<>();
-        for (GameEntry g : results) {
-            org.local.gamebox.ui.GameListView.Item it =
-                    new org.local.gamebox.ui.GameListView.Item();
-            it.platform = g.platform;
-            it.romBase = g.romBase;
-            it.title = g.displayName();
-            it.subtitle = g.platform.label + " · " + g.romBase;
-            it.icon = Icons.PLAY_ARROW;
-            it.iconColor = theme.primary;
-            it.tag = g;
-            items.add(it);
-        }
-        return items;
+    /** 只算当前要显示的这一行。 */
+    private void bindLocal(org.local.gamebox.ui.GameRow.Holder h, int pos) {
+        GameEntry g = results.get(pos);
+        h.name.setText(g.displayName());
+        h.sub.setText(g.platform.label + " · " + g.romBase);
+        h.state.setText(Icons.PLAY_ARROW);
+        h.state.setTextColor(theme.primary);
+        list.cover().load(h, g.platform, g.romBase);
     }
 
     private void launch(int pos) {
-        if (pos < 0 || pos >= list.getCount()) return;
-        Library.play(this, (GameEntry) list.items().get(pos).tag);
+        if (pos < 0 || pos >= results.size()) return;
+        Library.play(this, results.get(pos));
     }
 
     private void showMenu() {
@@ -233,7 +237,7 @@ public class SearchActivity extends BaseActivity {
                                             @Override
                                             public void onText(String text) {
                                                 Library.rename(g, text);
-                                                list.setItems(buildItems());
+                                                list.notifyChanged();
                                                 Notify.success("已重命名");
                                             }
                                         });
@@ -245,7 +249,7 @@ public class SearchActivity extends BaseActivity {
                                         new Runnable() {
                                             @Override
                                             public void run() {
-                                                list.setItems(buildItems());
+                                                list.notifyChanged();
                                                 if ("ok".equals(g.coverState))
                                                     Notify.success("封面已更新");
                                                 else if ("missing".equals(g.coverState))
@@ -265,7 +269,7 @@ public class SearchActivity extends BaseActivity {
                                                 if (Library.delete(g)) {
                                                     results.remove(g);
                                                     all.remove(g);
-                                                    list.setItems(buildItems());
+                                                    list.notifyChanged();
                                                     Notify.success("已删除");
                                                 } else Notify.error("删除失败");
                                             }

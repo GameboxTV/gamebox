@@ -98,6 +98,18 @@ public class DownloadActivity extends BaseActivity {
                         return false;
                     }
                 });
+        list.setSource(
+                new org.local.gamebox.ui.GameListView.Source() {
+                    @Override
+                    public int size() {
+                        return results.size();
+                    }
+
+                    @Override
+                    public void bind(org.local.gamebox.ui.GameRow.Holder h, int position) {
+                        bindRom(h, position);
+                    }
+                });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
         statusView = new TextView(this);
@@ -147,6 +159,7 @@ public class DownloadActivity extends BaseActivity {
                                             });
                                     final List<RomSource.RomEntry> cat =
                                             ProviderRegistry.rom().catalog(platform);
+                                    sortByDisplayName(cat);
                                     ui.post(
                                             new Runnable() {
                                                 @Override
@@ -177,26 +190,51 @@ public class DownloadActivity extends BaseActivity {
                 .start();
     }
 
+    private int querySeq;
+
     private void doFilter() {
-        String q = input.getText().toString().trim();
-        results.clear();
-        if (q.length() > 0) {
-            // 一条搜索路径，所有平台共用：feed 的规范名 + 中文名，排序在 Feed.search 里
-            results.addAll(ProviderRegistry.rom().search(platform, q, 200));
-        } else {
-            // 空查询：整份目录按显示名排好，直接翻着挑，不用先搜
+        final String q = input.getText().toString().trim();
+        final int seq = ++querySeq;
+        if (q.length() == 0) {
+            results.clear();
             results.addAll(catalog);
-            sortByDisplayName(results);
+            list.notifyChanged();
+            countView.setText(results.isEmpty() ? "目录是空的" : "目录共 " + results.size() + " 个游戏");
+            return;
         }
-        list.setItems(buildItems());
-        if (results.isEmpty()) {
-            countView.setText(q.length() > 0 ? "没有匹配结果" : "目录是空的");
-        } else if (q.length() > 0) {
-            countView.setText(
-                    "搜索「" + q + "」：" + results.size() + " 个" + (results.size() >= 200 ? "+" : ""));
-        } else {
-            countView.setText("目录共 " + results.size() + " 个游戏");
-        }
+        countView.setText("搜索「" + q + "」…");
+        new Thread(
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                final List<RomSource.RomEntry> found =
+                                        ProviderRegistry.rom().search(platform, q, 200);
+                                ui.post(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (seq != querySeq) {
+                                                    return; // 已经有更新的查询了
+                                                }
+                                                results.clear();
+                                                results.addAll(found);
+                                                list.notifyChanged();
+                                                countView.setText(
+                                                        found.isEmpty()
+                                                                ? "没有匹配结果"
+                                                                : ("搜索「"
+                                                                        + q
+                                                                        + "」："
+                                                                        + found.size()
+                                                                        + " 个"
+                                                                        + (found.size() >= 200
+                                                                                ? "+"
+                                                                                : "")));
+                                            }
+                                        });
+                            }
+                        })
+                .start();
     }
 
     /** 按界面显示的名字排序（有中文名就用中文名），空查询时用。 */
@@ -212,34 +250,26 @@ public class DownloadActivity extends BaseActivity {
                 });
     }
 
-    /** 把当前 results 变成列表行。 */
-    private List<org.local.gamebox.ui.GameListView.Item> buildItems() {
-        List<org.local.gamebox.ui.GameListView.Item> items = new ArrayList<>();
-        for (RomSource.RomEntry e : results) {
-            org.local.gamebox.ui.GameListView.Item it =
-                    new org.local.gamebox.ui.GameListView.Item();
-            it.platform = platform;
-            it.romBase = e.name;
-            String cn = Feed.displayName(platform, e.name);
-            it.title = cn.equals(e.name) ? e.name : cn + "  " + e.name;
-            File dest = Library.fileFor(platform, e.file);
-            boolean exists = dest.exists();
-            long sz = exists ? dest.length() : 0;
-            it.subtitle =
-                    exists
-                            ? (sz / 1024 + " KB · 已下载")
-                            : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : ""));
-            it.icon = exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD;
-            it.iconColor = exists ? Theme.OK : theme.primary;
-            it.tag = e;
-            items.add(it);
-        }
-        return items;
+    /** 只算当前要显示的这一行。 */
+    private void bindRom(org.local.gamebox.ui.GameRow.Holder h, int pos) {
+        RomSource.RomEntry e = results.get(pos);
+        String cn = Feed.displayName(platform, e.name);
+        h.name.setText(cn.equals(e.name) ? e.name : cn + "  " + e.name);
+        File dest = Library.fileFor(platform, e.file);
+        boolean exists = dest.exists();
+        long sz = exists ? dest.length() : 0;
+        h.sub.setText(
+                exists
+                        ? (sz / 1024 + " KB · 已下载")
+                        : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
+        h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
+        h.state.setTextColor(exists ? Theme.OK : theme.primary);
+        list.cover().load(h, platform, e.name);
     }
 
     private void download(final int pos) {
-        if (pos < 0 || pos >= list.getCount()) return;
-        final RomSource.RomEntry e = (RomSource.RomEntry) list.items().get(pos).tag;
+        if (pos < 0 || pos >= results.size()) return;
+        final RomSource.RomEntry e = results.get(pos);
         final File dest = Library.fileFor(platform, e.file);
         if (dest.exists()) {
             Notify.info("已存在：" + e.file);
