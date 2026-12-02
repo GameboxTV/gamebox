@@ -51,7 +51,7 @@
 │   ├── cacert.pem            # 供内置 mbedTLS 使用的公共根证书包
 │   └── fonts/                # MaterialIcons-Regular.ttf
 ├── docs/
-│   ├── adr/                  # 架构决策记录（0001–0012）
+│   ├── adr/                  # 架构决策记录（0001–0013）
 │   ├── feed.md               # Feed v1 格式规范
 │   └── runtime-protocol.md   # 宿主 ↔ 外部运行时协议 v1
 ├── jni/
@@ -110,7 +110,7 @@ BUILD_JNI=1 ./build.sh
 - [GLOSSARY.md](GLOSSARY.md) — 项目核心词汇表
 - [docs/feed.md](docs/feed.md) — Feed v1 规范、分片与换源机制
 - [docs/runtime-protocol.md](docs/runtime-protocol.md) — 外部运行时启动、事件与控制协议
-- [docs/adr/](docs/adr/) — 架构决策记录（`0001`–`0012`）
+- [docs/adr/](docs/adr/) — 架构决策记录（`0001`–`0013`）
 
 ---
 

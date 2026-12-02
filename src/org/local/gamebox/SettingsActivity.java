@@ -230,7 +230,7 @@ public class SettingsActivity extends BaseActivity {
                             if (detail.length() > 0) detail.append(" · ");
                             detail.append(p.label).append(' ').append(m.countOf(p));
                         }
-                        final String text = "目录正常：" + m.count + " 个游戏（" + detail + "）"
+                        final String text = "目录正常 · " + m.count + " 个游戏 · " + detail
                                 + (m.updatedAt == null ? "" : " · " + day(m.updatedAt));
                         runOnUiThread(new Runnable() { @Override public void run() {
                             Notify.success(text);
@@ -260,35 +260,14 @@ public class SettingsActivity extends BaseActivity {
         group("内容源");
         LinearLayout box = rowsBox();
         Feed.Manifest m = Feed.manifest();
-        String detail = m.error != null ? m.error
-                : (m.count + " 个游戏 · " + Source.label());
+        boolean none = Source.all().isEmpty();
+        String detail = none ? "还没有内容源"
+                : (m.error != null ? m.error : (m.count + " 个游戏 · " + Source.label()));
         row(box, Icons.CLOUD_DOWNLOAD, "内容源", detail, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(SettingsActivity.this, SourceActivity.class));
             }
         });
-        divider(box);
-        row(box, Icons.REFRESH, "更新 / 重下内容源",
-                Source.hasCache() ? "整份重下（约 900 KB）" : "尚未下载，点击立即获取",
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        final String root = Source.root();
-                        Notify.info("开始下载目录…");
-                        new Thread(new Runnable() { @Override public void run() {
-                            try {
-                                final int n = Source.install(root, null);
-                                runOnUiThread(new Runnable() { @Override public void run() {
-                                    Notify.success("已更新：" + n + " 个游戏");
-                                    recreate();
-                                }});
-                            } catch (final Exception e) {
-                                runOnUiThread(new Runnable() { @Override public void run() {
-                                    Notify.error("重下失败：" + e.getMessage());
-                                }});
-                            }
-                        }}).start();
-                    }
-                });
     }
 
     private void buildStorage() {

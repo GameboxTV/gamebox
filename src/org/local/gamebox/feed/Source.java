@@ -22,6 +22,9 @@ import java.io.InputStream;
  * <p>名字是**本地属性**：用户想叫什么叫什么；留空时依次回退到清单自报的
  * {@code feed.name}、URL 的 host+path。改名字不触发下载。
  *
+ * <p>一条源的地址就是它**清单文件的 URL**（{@code …/manifest.json.gz}）。清单里各分片
+ * 写的也是绝对地址，所以程序拿到什么下什么，不做任何路径拼接。
+ *
  * <p>目录文件不随 APK 打包，统一从当前源下载到 {@code filesDir/feeddata/} 后按需读取。
  * 切换或更新时先整份下到 {@code feeddata.new/}，全部成功才原子替换，失败则丢弃临时目录，
  * 旧的缓存保持可用。
@@ -35,7 +38,7 @@ public final class Source {
     private static final String KEY_ROOT = "root";
 
     public static final String DEFAULT_URL =
-            "https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/";
+            "https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/manifest.json.gz";
 
     private static final Object INSTALL_LOCK = new Object();
     private static final Object DIR_LOCK = new Object();
@@ -46,6 +49,7 @@ public final class Source {
         public int id;
         /** 用户起的名字；空 = 用清单 / 主机名。 */
         public String name = "";
+        /** 清单文件的绝对地址（{@code …/manifest.json.gz}）。 */
         public String url;
     }
 
@@ -53,7 +57,10 @@ public final class Source {
 
     // ---------------------------------------------------------------- 列表
 
-    /** 全部内容源，按添加顺序。**永远至少一条**（删到只剩一条就不允许再删）。 */
+    /**
+     * 全部内容源，按添加顺序。**可以是空的**：用户删光了就是空的，不再自动补回默认条目。
+     * 只有 {@code sources} 这个键根本不存在时（首次启动 / 从老版本升级）才种下默认那条。
+     */
     public static synchronized java.util.List<Entry> all() {
         SharedPreferences p = prefs();
         java.util.List<Entry> list = new java.util.ArrayList<>();
@@ -64,37 +71,44 @@ public final class Source {
             list.add(e);
             return list;
         }
-        list.addAll(parse(p.getString(KEY_SOURCES, null)));
-        if (list.isEmpty()) {
-            // 迁移：老版本存的是单个 root 字符串（空 = 官方源）
-            Entry e = new Entry();
-            e.id = 1;
-            String old = p.getString(KEY_ROOT, null);
-            e.url = (old == null || old.trim().length() == 0) ? DEFAULT_URL : old.trim();
-            list.add(e);
-            save(list);
-            if (p.getInt(KEY_CURRENT, 0) <= 0) p.edit().putInt(KEY_CURRENT, e.id).commit();
-            p.edit().remove(KEY_ROOT).commit();
-            Log.i(TAG, "内容源迁移：" + e.url);
+        String raw = p.getString(KEY_SOURCES, null);
+        if (raw != null) {
+            list.addAll(parse(raw));
+            return list;
         }
+        // 首次启动，或从「只存一个 root 字符串」的老版本升级
+        Entry e = new Entry();
+        e.id = 1;
+        String old = p.getString(KEY_ROOT, null);
+        if (old == null || old.trim().length() == 0) {
+            e.url = DEFAULT_URL;
+        } else {
+            try { e.url = normalize(old); }
+            catch (IOException ex) { e.url = DEFAULT_URL; }
+        }
+        list.add(e);
+        save(list);
+        if (p.getInt(KEY_CURRENT, 0) <= 0) p.edit().putInt(KEY_CURRENT, e.id).commit();
+        p.edit().remove(KEY_ROOT).commit();
+        Log.i(TAG, "内容源初始化：" + e.url);
         return list;
     }
 
-    /** 当前生效的那条。 */
+    /** 当前生效的那条；一条都没有时返回 null。 */
     public static Entry current() {
         java.util.List<Entry> list = all();
+        if (list.isEmpty()) return null;
         SharedPreferences p = prefs();
         int id = p == null ? 0 : p.getInt(KEY_CURRENT, 0);
         for (Entry e : list) if (e.id == id) return e;
         return list.get(0);
     }
 
-    /** 当前生效的内容源根 URL（始终以 "/" 结尾）。 */
-    public static String root() {
-        return current().url;
+    /** 当前生效源的清单地址；没有源时 null。 */
+    public static String url() {
+        Entry e = current();
+        return e == null ? null : e.url;
     }
-
-    public static boolean isDefault() { return DEFAULT_URL.equals(root()); }
 
     /** 改名字（url 非空且不同时一并改；返回 false = 没有这个 id）。 */
     public static synchronized boolean update(int id, String name, String url) {
@@ -127,17 +141,17 @@ public final class Source {
         return e;
     }
 
-    /** 删除一条；只剩一条时拒绝（返回 false）。删当前条时自动切到第一条。 */
+    /** 删除一条（可以删到一条不剩）。删的是当前那条时，落到剩下的第一条。 */
     public static synchronized boolean remove(int id) {
         java.util.List<Entry> list = all();
-        if (list.size() <= 1) return false;
         for (int i = 0; i < list.size(); i++) {
             if (list.get(i).id != id) continue;
             list.remove(i);
             save(list);
             SharedPreferences p = prefs();
             if (p != null && p.getInt(KEY_CURRENT, 0) == id) {
-                p.edit().putInt(KEY_CURRENT, list.get(0).id).commit();
+                if (list.isEmpty()) p.edit().remove(KEY_CURRENT).commit();
+                else p.edit().putInt(KEY_CURRENT, list.get(0).id).commit();
             }
             return true;
         }
@@ -236,10 +250,11 @@ public final class Source {
      * 若本地尚无目录缓存，则下载当前内容源；已有缓存时直接返回 false。
      */
     public static boolean ensureInstalled(Progress cb) throws Exception {
+        if (url() == null) return false;
         if (hasCache()) return false;
         synchronized (INSTALL_LOCK) {
             if (hasCache()) return false;
-            install(root(), cb);
+            install(url(), cb);
             return true;
         }
     }
@@ -247,11 +262,12 @@ public final class Source {
     /**
      * 后台同步当前内容源：
      * - 本地尚无缓存：整份下载；
-     * - 本地已有缓存：先拉一次 manifest.json.gz 比对 updatedAt / count，有变化才整份更新。
+     * - 本地已有缓存：先拉一次清单比对 updatedAt / count，有变化才整份更新。
      * 返回 true 表示本地目录已更新。
      */
     public static boolean sync() throws Exception {
-        String base = root();
+        String base = url();
+        if (base == null) return false;
         if (!hasCache()) {
             return ensureInstalled(null);
         }
@@ -261,7 +277,7 @@ public final class Source {
         Feed.Manifest cur = Feed.manifest();
         File tmpManifest = File.createTempFile("manifest-", ".json.gz", ctx.getCacheDir());
         try {
-            if (Net.getFile(base + "manifest.json.gz", tmpManifest, 0, null, 15000, null) == null) {
+            if (Net.getFile(base, tmpManifest, 0, null, 15000, null) == null) {
                 return false;
             }
             Feed.Manifest remote;
@@ -280,7 +296,7 @@ public final class Source {
         } finally {
             tmpManifest.delete();
         }
-        if (!base.equals(root())) return false;
+        if (!base.equals(url())) return false;
         install(base, null);
         return true;
     }
@@ -300,8 +316,8 @@ public final class Source {
 
             // 1. 清单
             if (cb != null) cb.onStep(0, 1, "manifest.json.gz");
-            File manifestFile = new File(tmp, "manifest.json.gz");
-            if (Net.getFile(base + "manifest.json.gz", manifestFile, 0, null, 30000, null) == null) {
+            File manifestFile = new File(tmp, Feed.MANIFEST);
+            if (Net.getFile(base, manifestFile, 0, null, 30000, null) == null) {
                 delete(tmp);
                 throw new IOException("这个地址没有 manifest.json.gz");
             }
@@ -315,25 +331,16 @@ public final class Source {
             if (m.error != null) { delete(tmp); throw new IOException(m.error); }
             if (m.count <= 0) { delete(tmp); throw new IOException("清单里一个游戏都没有"); }
 
-            // 2. 各分片（i18n / 条目）。遍历的就是清单里登记的那几份，不再分两处写。
+            // 2. 各分片（i18n / 条目）。清单里是绝对地址，落地目录按平台 id 定（本地布局是软件的事）。
             int files = m.i18nFiles.size() + m.gameFiles.size() + 1;
             int done = 1;
-            for (String rel : concat(m.i18nFiles.values(), m.gameFiles.values())) {
-                if (cb != null) cb.onStep(done++, files, rel);
-                File dest = new File(tmp, rel);
-                File parent = dest.getParentFile();
-                if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-                    delete(tmp);
-                    throw new IOException("建不了目录 " + rel);
-                }
-                if (Net.getFile(base + rel, dest, 0, null, 60000, null) == null) {
-                    delete(tmp);
-                    throw new IOException("下载失败（404）：" + rel);
-                }
-                if (dest.length() <= 0) {
-                    delete(tmp);
-                    throw new IOException("下载到空文件：" + rel);
-                }
+            for (java.util.Map.Entry<String, String> e : m.i18nFiles.entrySet()) {
+                if (cb != null) cb.onStep(done++, files, e.getKey());
+                fetch(tmp, e.getValue(), Feed.localPath(e.getKey(), true));
+            }
+            for (java.util.Map.Entry<String, String> e : m.gameFiles.entrySet()) {
+                if (cb != null) cb.onStep(done++, files, e.getKey());
+                fetch(tmp, e.getValue(), Feed.localPath(e.getKey(), false));
             }
 
             // 3. 全部成功才切换
@@ -380,19 +387,32 @@ public final class Source {
         return found;
     }
 
-    /** 找回并下载出厂默认源（列表里没有就先加回一条）。 */
-    public static int reset(Progress cb) throws Exception {
-        return install(DEFAULT_URL, cb);
-    }
-
     // ---------------------------------------------------------------- 内部
 
-    /** 规范化：补 https://，补尾部 "/"，只认 http/https。 */
+    /** 下载一个分片到本地缓存目录下的相对路径。 */
+    private static void fetch(File tmp, String url, String rel) throws IOException {
+        File dest = new File(tmp, rel);
+        File parent = dest.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("建不了目录 " + rel);
+        }
+        if (Net.getFile(url, dest, 0, null, 60000, null) == null) {
+            throw new IOException("下载失败（404）：" + url);
+        }
+        if (dest.length() <= 0) throw new IOException("下载到空文件：" + url);
+    }
+
+    /** 规范化成清单地址：补 https://；目录形式补上 manifest.json.gz。 */
     static String normalize(String url) throws IOException {
         String u = url == null ? "" : url.trim();
         if (u.length() == 0) throw new IOException("地址是空的");
         if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
-        if (!u.endsWith("/")) u = u + "/";
+        if (u.endsWith("/")) {
+            u = u + Feed.MANIFEST;
+        } else {
+            String last = u.substring(u.lastIndexOf('/') + 1);
+            if (last.indexOf('.') < 0) u = u + "/" + Feed.MANIFEST;   // 只给了目录
+        }
         return u;
     }
 
@@ -403,13 +423,6 @@ public final class Source {
     private static SharedPreferences prefs() {
         Context c = App.ctx();
         return c == null ? null : c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-    }
-
-    private static Iterable<String> concat(Iterable<String> a, Iterable<String> b) {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        for (String s : a) out.add(s);
-        for (String s : b) out.add(s);
-        return out;
     }
 
     private static void delete(File f) {

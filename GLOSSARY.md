@@ -18,7 +18,7 @@
 列表存在机器上（`SharedPreferences "feed"/"sources"`），名字由用户起（ADR-0012）：
 显示名 = 用户起的 → 清单 `feed.name` → URL 的 host+path。
 在电视上「设置 → 内容源」那一屏看出来、可切换；增删改在手机网页上做（`ui/SourceServer`）。
-清单里所有路径都是相对的，所以「换源」就是换个根字符串（ADR-0010）。
+清单里各分片都是绝对 URL，所以「换源」就是换一个清单地址（ADR-0010 / 0013）。
 换源＝整份重下、不合并。
 
 **规范名（canonical name）** —— No-Intro / FBNeo 的原始命名，含地区/版本标签，

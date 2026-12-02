@@ -51,7 +51,7 @@ Key capabilities:
 │   ├── cacert.pem            # Public CA bundle for embedded mbedTLS 3.6.8
 │   └── fonts/                # MaterialIcons-Regular.ttf
 ├── docs/
-│   ├── adr/                  # Architecture Decision Records (0001–0012)
+│   ├── adr/                  # Architecture Decision Records (0001–0013)
 │   ├── feed.md               # GameBox Feed v1 specification
 │   └── runtime-protocol.md   # Host <-> external runtime protocol v1
 ├── jni/
@@ -110,7 +110,7 @@ BUILD_JNI=1 ./build.sh
 - [GLOSSARY.md](GLOSSARY.md) — Project terminology
 - [docs/feed.md](docs/feed.md) — Feed v1 schema, sharding, and source switching
 - [docs/runtime-protocol.md](docs/runtime-protocol.md) — External runtime launch, events, and commands
-- [docs/adr/](docs/adr/) — Architecture Decision Records (`0001`–`0012`)
+- [docs/adr/](docs/adr/) — Architecture Decision Records (`0001`–`0013`)
 
 ---
 

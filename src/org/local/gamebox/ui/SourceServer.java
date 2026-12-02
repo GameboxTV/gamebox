@@ -2,6 +2,8 @@ package org.local.gamebox.ui;
 
 import android.util.Log;
 
+import org.local.gamebox.App;
+import org.local.gamebox.Theme;
 import org.local.gamebox.feed.Feed;
 import org.local.gamebox.feed.Source;
 
@@ -150,18 +152,21 @@ public final class SourceServer {
             renderUse(s, path);
             return;
         }
-        if (path.equals("/reset")) {
-            renderReset(s);
-            return;
-        }
-        renderHome(s, null);
+        renderHome(s, null, path);
     }
 
-    /** 新增（无 id）或保存修改（有 id）；没出错的都顺带切换并下载。 */
+    /**
+     * 新增（无 id）或保存修改（有 id）。
+     * <p>只有「多了一条源」或「地址变了」才下载；纯改名不碰目录。
+     */
     private void renderSave(Socket s, String body) throws IOException {
         int id = number(value(body, "id"));
         String name = value(body, "name");
         String url = value(body, "url");
+        Source.Entry before = id > 0 ? findById(id) : null;
+        String oldUrl = before == null ? null : before.url;
+        Source.Entry cur = Source.current();
+        boolean wasCurrent = cur != null && id > 0 && cur.id == id;
         try {
             Source.Entry e;
             if (id > 0) {
@@ -171,9 +176,13 @@ public final class SourceServer {
                 e = Source.add(name, url);
             }
             if (e == null) throw new IOException("没有这条内容源");
-            Source.install(e.url, new StreamProgress());
-            String ok = "已切到 " + Source.displayName(e)
-                    + "（目录 " + Feed.manifest().count + " 条）";
+
+            boolean urlChanged = oldUrl != null && !e.url.equals(oldUrl);
+            if (id <= 0 || (urlChanged && wasCurrent)) {
+                Source.install(e.url, new StreamProgress());
+            }
+            String ok = id <= 0 ? "已新增 " + Source.displayName(e)
+                    : (urlChanged ? "已保存，地址已更新" : "已保存");
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
@@ -203,8 +212,8 @@ public final class SourceServer {
         if (e == null) { renderHome(s, "没有这条内容源"); return; }
         try {
             Source.install(e.url, new StreamProgress());
-            String ok = "已切到 " + Source.displayName(e)
-                    + "（目录 " + Feed.manifest().count + " 条）";
+            String ok = "已切到 " + Source.displayName(e) + " · "
+                    + Feed.manifest().count + " 个游戏";
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
@@ -231,20 +240,6 @@ public final class SourceServer {
         return value(path.substring(q + 1), key);
     }
 
-    private void renderReset(Socket s) throws IOException {
-        try {
-            Source.reset(new StreamProgress());
-            String ok = "已恢复出厂默认源（目录 " + Feed.manifest().count + " 条）";
-            status.onChange(ok);
-            redirect(s, "/?done=" + escape(ok));
-        } catch (Exception e) {
-            String err = "恢复失败：" + e.getMessage();
-            Log.w(TAG, err);
-            status.onChange(err);
-            renderHome(s, err);
-        }
-    }
-
     private static String value(String body, String key) {
         for (String pair : body.split("&")) {
             int eq = pair.indexOf('=');
@@ -263,64 +258,146 @@ public final class SourceServer {
     // ---------------------------------------------------------------- 页面
 
     private void renderHome(Socket s, String error) throws IOException {
+        renderHome(s, error, "/");
+    }
+
+    /** 列表 / 编辑某条 / 新增，三种状态都由这一个页面渲染。 */
+    private void renderHome(Socket s, String error, String path) throws IOException {
+        int editId = number(query(path, "edit"));
+        boolean adding = "1".equals(query(path, "new"));
         Feed.Manifest m = Feed.manifest();
         Source.Entry cur = Source.current();
+        java.util.List<Source.Entry> entries = Source.all();
+
+        // 配色跟盒子当前主题一致（选择器在设置里），危险色固定，不跟主题走
+        Theme t = Theme.load(App.ctx());
+        String bg1 = hex(Theme.BG1), bg2 = hex(Theme.BG2), bg3 = hex(Theme.BG3);
+        String fg = hex(Theme.TEXT), dim = hex(Theme.TEXT2), line = hex(Theme.BG3);
+        String accent = hex(t.primary), onAccent = hex(t.onPrimary);
+        String accentBorder = argb(t.primary, 0.32f), accentDim = argb(t.primary, 0.12f);
+        String danger = hex(Theme.DANGER);
+
         StringBuilder h = new StringBuilder();
         h.append("<!doctype html><meta charset=utf-8>")
          .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
-         .append("<title>游戏盒 · 内容源</title><style>")
-         .append("body{font:16px/1.6 system-ui,sans-serif;margin:0;padding:24px;background:#1b1f23;color:#d3c6aa}")
-         .append("h1{font-size:20px;margin:0 0 4px}small{color:#8a8f98}")
-         .append("input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #3c4048;")
-         .append("background:#22282e;color:#d3c6aa;width:100%;box-sizing:border-box}")
-         .append("input+input{margin-top:8px}")
-         .append("button{margin-top:12px;background:#a7c080;color:#1b1f23;border:0;font-weight:600}")
-         .append("button.ghost{background:#2b3138;color:#d3c6aa;border:1px solid #3c4048}")
-         .append("button.del{background:#2b3138;color:#ff7b72;border:1px solid #3c4048}")
-         .append(".box{margin-top:16px;padding:16px;border-radius:12px;background:#22282e}")
-         .append(".err{color:#ff7b72}.ok{color:#a7c080}code{word-break:break-all}")
-         .append(".cur{color:#a7c080;font-weight:600}")
+         .append("<title>内容源 · 游戏盒</title><style>")
+         .append("*{box-sizing:border-box}")
+         .append("body{margin:0;padding:22px 20px 40px;background:").append(bg1)
+         .append(";color:").append(fg).append(";-webkit-text-size-adjust:100%;")
+         .append("font:16px/1.45 system-ui,-apple-system,'Noto Sans SC',sans-serif}")
+         .append("h1{font-size:22px;margin:0 0 2px;font-weight:650}")
+         .append(".sub{color:").append(dim).append(";font-size:13px;margin-bottom:16px}")
+         .append(".card{background:").append(bg2).append(";border:1px solid transparent;border-radius:14px;")
+         .append("padding:14px 16px;margin-bottom:12px}")
+         .append(".card.on{border-color:").append(accentBorder).append("}")
+         .append(".head{display:flex;align-items:center;gap:8px}")
+         .append("h3{margin:0;font-size:17px;font-weight:600;flex:1;min-width:0;")
+         .append("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
+         .append(".card.on h3{color:").append(accent).append("}")
+         .append(".badge{font-size:12px;color:").append(accent).append(";background:").append(accentDim)
+         .append(";border-radius:999px;padding:2px 9px;flex:0 0 auto}")
+         .append(".url{color:").append(dim).append(";font-size:12.5px;margin-top:3px;")
+         .append("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
+         .append("a{color:inherit;text-decoration:none}")
+         .append(".tap{display:block}")
+         .append(".foot{display:flex;gap:8px;margin-top:12px;align-items:center}")
+         .append(".spacer{flex:1}")
+         .append("button,a.btn{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:9px;")
+         .append("padding:9px 14px;display:inline-block;cursor:pointer}")
+         .append(".ghost{background:").append(bg3).append(";color:").append(fg)
+         .append(";border:1px solid ").append(line).append("}")
+         .append(".primary{background:").append(accent).append(";color:").append(onAccent).append(";flex:1}")
+         .append(".danger{background:none;color:").append(danger).append(";font-weight:500;padding:9px 4px}")
+         .append(".add{display:block;text-align:center;color:").append(accent)
+         .append(";font-size:15px;font-weight:600;padding:18px 0 2px}")
+         .append("label{display:block;color:").append(dim).append(";font-size:12px;margin:14px 0 6px}")
+         .append("input{width:100%;font:inherit;color:").append(fg).append(";background:").append(bg3)
+         .append(";border:1px solid ").append(line).append(";border-radius:10px;padding:11px 12px}")
+         .append("input:focus{outline:none;border-color:").append(accent).append("}")
+         .append(".err{color:").append(danger).append(";font-size:14px;margin:0 0 12px}")
+         .append(".empty{color:").append(dim).append(";font-size:15px;padding:6px 0 2px}")
+         .append(".note{color:").append(dim).append(";font-size:12px;margin-top:12px}")
          .append("</style>")
-         .append("<h1>游戏盒 · 内容源</h1>")
-         .append("<small>").append(m.count).append(" 个游戏 · ").append(m.gameFiles.size()).append(" 个平台</small>");
+         .append("<h1>内容源</h1><div class=sub>").append(num(m.count)).append(" 个游戏 · ")
+         .append(m.gameFiles.size()).append(" 个平台</div>");
 
-        if (error != null) h.append("<p class=err>").append(escape(error)).append("</p>");
+        if (error != null) h.append("<div class=err>").append(escape(error)).append("</div>");
 
-        java.util.List<Source.Entry> entries = Source.all();
+        if (entries.isEmpty()) {
+            h.append("<div class=card><div class=empty>还没有内容源</div></div>");
+        }
         for (Source.Entry e : entries) {
             boolean active = e.id == cur.id;
-            h.append("<div class=box>")
-             .append("<div class=").append(active ? "cur" : "").append(">")
-             .append(active ? "当前内容源" : "内容源")
-             .append(" · <small>").append(escape(Source.shortUrl(e.url))).append("</small></div>")
-             .append("<form method=post action=/save>")
+            if (editId == e.id) {
+                h.append(editCard(e, active));
+                continue;
+            }
+            h.append("<div class='card").append(active ? " on" : "").append("'>");
+            String head = "<div class=head><h3>" + escape(Source.displayName(e)) + "</h3>"
+                    + (active ? "<span class=badge>当前</span>" : "") + "</div>";
+            String url = "<div class=url>" + escape(Source.shortUrl(e.url)) + "</div>";
+            if (active) {
+                h.append(head).append(url);
+            } else {
+                h.append("<a class=tap href='/use?id=").append(e.id).append("'>")
+                 .append(head).append(url).append("</a>");
+            }
+            h.append("<div class=foot><a class='btn ghost' href='/?edit=").append(e.id)
+             .append("'>编辑</a><div class=spacer></div>");
+            h.append("<form method=post action=/delete style='margin:0'>")
              .append("<input type=hidden name=id value=").append(e.id).append(">")
-             .append("<input name=name placeholder='名称（留空就用目录自带的名字）' value='")
-             .append(escape(e.name)).append("'>")
-             .append("<input name=url value='").append(escape(e.url)).append("'>")
-             .append("<button>保存并下载</button></form>");
-            if (!active) {
-                h.append("<form method=get action=/use><input type=hidden name=id value=")
-                 .append(e.id).append("><button class=ghost>切换到这个源</button></form>");
-            }
-            if (entries.size() > 1) {
-                h.append("<form method=post action=/delete><input type=hidden name=id value=")
-                 .append(e.id).append("><button class=del>删除</button></form>");
-            }
-            h.append("</div>");
+             .append("<button class=danger>删除</button></form>");
+            h.append("</div></div>");
         }
 
-        h.append("<div class=box><div><small>新增内容源</small></div>")
-         .append("<form method=post action=/save>")
-         .append("<input name=name placeholder='名称（可留空）'>")
-         .append("<input name=url placeholder='https://…/  （要能取到 manifest.json.gz）'>")
-         .append("<button>新增并下载</button></form></div>");
-
-        h.append("<div class=box><form method=get action=/reset><button class=ghost>")
-         .append("找回出厂默认源</button></form>")
-         .append("<small>切换会整份重下（11 个文件，约 950 KB）。")
-         .append("本机的封面和已下载的游戏不受影响。</small></div>");
+        if (adding) {
+            h.append("<div class=card style='border-color:rgba(167,192,128,.32)'>")
+             .append("<div class=head><h3>新增内容源</h3></div>")
+             .append("<form method=post action=/save>")
+             .append("<label>名称</label>")
+             .append("<input name=name placeholder='留空则用目录自带的名字'>")
+             .append("<label>地址</label>")
+             .append("<input name=url placeholder='").append(escape(Source.DEFAULT_URL)).append("'>")
+             .append("<div class=foot><button class=primary>保存</button>")
+             .append("<a class='btn ghost' href='/'>取消</a></div>")
+             .append("</form></div>");
+        } else {
+            h.append("<a class=add href='/?new=1'>+ 新增内容源</a>");
+        }
         respond(s, 200, h.toString());
+    }
+
+    /** 一条进入编辑态的卡片。 */
+    private static String editCard(Source.Entry e, boolean active) {
+        StringBuilder h = new StringBuilder();
+        h.append("<div class=card").append(active ? " on" : "").append(">")
+         .append("<div class=head><h3>编辑内容源</h3>")
+         .append(active ? "<span class=badge>当前</span>" : "").append("</div>")
+         .append("<form method=post action=/save>")
+         .append("<input type=hidden name=id value=").append(e.id).append(">")
+         .append("<label>名称</label>")
+         .append("<input name=name value='").append(escape(e.name)).append("' placeholder='留空则用目录自带的名字'>")
+         .append("<label>地址</label>")
+         .append("<input name=url value='").append(escape(e.url)).append("'>")
+         .append("<div class=foot><button class=primary>保存</button>")
+         .append("<a class='btn ghost' href='/'>取消</a></div>")
+         .append("<div class=note>改名不重新下载，改地址才会。</div>")
+         .append("</form></div>");
+        return h.toString();
+    }
+
+    /** 14911 → 14,911。 */
+    private static String num(int n) {
+        return String.format("%,d", n);
+    }
+
+    private static String hex(int c) { return String.format("#%06X", 0xFFFFFF & c); }
+
+    /** #RRGGBB + alpha 百分比，给半透明强调色用。 */
+    private static String argb(int c, float alpha) {
+        int a = Math.round(Math.max(0f, Math.min(1f, alpha)) * 255);
+        return "rgba(" + ((c >> 16) & 0xFF) + "," + ((c >> 8) & 0xFF) + ","
+                + (c & 0xFF) + "," + String.format("%.2f", a / 255f) + ")";
     }
 
     private static String escape(String s) {

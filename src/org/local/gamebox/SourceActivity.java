@@ -57,7 +57,7 @@ public class SourceActivity extends BaseActivity {
         TextView current = new TextView(this);
         current.setTextSize(13);
         current.setTextColor(Theme.TEXT3);
-        current.setText("当前内容源");
+        current.setText("当前源");
         left.addView(current);
 
         where = new TextView(this);
@@ -75,8 +75,7 @@ public class SourceActivity extends BaseActivity {
         how.setTextSize(13);
         how.setTextColor(Theme.TEXT2);
         how.setPadding(0, Ui.dp(10), 0, 0);
-        how.setText("按确认键切到选中的源；新增、改名、删除用手机扫码。\n"
-                + "换源只影响「目录」，不会动本机的封面和已下载的游戏。");
+        how.setText("确认键切换。新增、改名、删除在手机网页上做。");
         left.addView(how);
 
         TextView addrLabel = new TextView(this);
@@ -137,15 +136,25 @@ public class SourceActivity extends BaseActivity {
         qr.setVisibility(View.VISIBLE);
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
-        status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条 · " + Source.root()));
+        status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条"));
     }
 
     /** 重画「当前源 + 源列表」。 */
     private void refresh() {
-        where.setText(Source.label());
+        java.util.List<Source.Entry> entries = Source.all();
+        where.setText(entries.isEmpty() ? "还没有内容源" : Source.label());
         if (list == null) return;
         list.removeAllViews();
-        for (final Source.Entry e : Source.all()) {
+        if (entries.isEmpty()) {
+            TextView hint = new TextView(this);
+            hint.setText("用手机网页新增一条");
+            hint.setTextSize(14);
+            hint.setTextColor(Theme.TEXT3);
+            hint.setPadding(Ui.dp(4), Ui.dp(6), 0, 0);
+            list.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+            return;
+        }
+        for (final Source.Entry e : entries) {
             final boolean active = e.id == Source.current().id;
             TextView row = new TextView(this);
             row.setText((active ? "● " : "○ ") + Source.displayName(e)
@@ -180,8 +189,8 @@ public class SourceActivity extends BaseActivity {
                     ui.post(new Runnable() {
                         @Override public void run() {
                             refresh();
-                            status.setText("已切到 " + Source.label()
-                                    + "（目录 " + Feed.manifest().count + " 条）");
+                            status.setText("已切到 " + Source.label() + " · "
+                                    + Feed.manifest().count + " 个游戏");
                         }
                     });
                 } catch (final Exception ex) {

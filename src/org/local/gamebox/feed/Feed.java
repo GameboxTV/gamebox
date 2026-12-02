@@ -34,7 +34,8 @@ import java.util.zip.GZIPInputStream;
 public final class Feed {
     private static final String TAG = "gamebox";
     private static final String SCHEMA = "gamebox.feed/v1";
-    private static final String MANIFEST = "manifest.json.gz";
+    /** 清单文件名；也是每条内容源地址的最后一段。 */
+    public static final String MANIFEST = "manifest.json.gz";
 
     /** 清单：整份 feed 的封皮，不含任何游戏。 */
     public static final class Manifest {
@@ -47,7 +48,7 @@ public final class Feed {
         public int count;
         /** 平台 id → 条数（读清单就有，不用解析游戏）。 */
         public final Map<String, Integer> counts = new HashMap<>();
-        /** 平台 id → 资源路径：i18n 表 / 条目。两份分开装，按需读（见 §2）。 */
+        /** 平台 id → 分片的**绝对地址**（清单里写全，程序不拼接）。 */
         public final Map<String, String> i18nFiles = new HashMap<>();
         public final Map<String, String> gameFiles = new HashMap<>();
         public String romOrigin;
@@ -78,6 +79,11 @@ public final class Feed {
     private static final String[] LANG_ORDER = {"zh-Hans", "en"};
 
     private Feed(Platform p) { this.platform = p; }
+
+    /** 分片落地到本地缓存时的相对路径（清单里给的是绝对地址，本地布局归软件）。 */
+    public static String localPath(String platformId, boolean i18n) {
+        return "feed/" + platformId + (i18n ? ".i18n.json.gz" : ".games.json.gz");
+    }
 
     // ---------------------------------------------------------------- 取
 
@@ -397,8 +403,8 @@ public final class Feed {
         Feed f = new Feed(p);
         Manifest m = manifest();
         if (m.error != null) { f.error = m.error; return f; }
-        String file = m.gameFiles.get(p.id);
-        if (file == null) { f.error = "清单里没有平台 " + p.id; return f; }
+        if (!m.gameFiles.containsKey(p.id)) { f.error = "清单里没有平台 " + p.id; return f; }
+        String file = localPath(p.id, false);
         long t0 = System.currentTimeMillis();
         try {
             Json j = Json.read(gunzip(Source.open(file)));
@@ -429,8 +435,8 @@ public final class Feed {
         Map<String, Map<String, I18n>> out = new HashMap<>();
         Manifest m = manifest();
         if (m.error != null) { Log.w(TAG, "i18n 跳过：" + m.error); return out; }
-        String file = m.i18nFiles.get(p.id);
-        if (file == null) return out;
+        if (!m.i18nFiles.containsKey(p.id)) return out;
+        String file = localPath(p.id, true);
         long t0 = System.currentTimeMillis();
         try {
             Json j = Json.read(gunzip(Source.open(file)));
