@@ -27,7 +27,7 @@
 主要特性：
 
 - **内容与软件分离**：默认从 [`GameboxTV/gamebox-feed`](https://github.com/GameboxTV/gamebox-feed) 拉取分片 gzip 目录到 `filesDir/feeddata/`，按 `i18n` 与 `games` 懒加载以优化低性能盒子冷启动速度。
-- **手机扫码换源**：在电视设置页生成局域网二维码（`SourceActivity` + `SourceServer`），同一 WiFi 下手机浏览器直接修改订阅 URL。
+- **手机扫码管理内容源**：电视上显示局域网二维码（`SourceActivity`）；手机浏览器（`SourceServer`）里可新增 / 改名 / 改地址 / 删除 / 切换，电视上也能用方向键在已存源之间切换。
 - **内置 mbedTLS 3.6.8（解决 Android 4.4 HTTPS 兼容）**：在 `jni/tls_jni.c` 编译 `libtls.so` 并随包携带 `assets/cacert.pem`，由 `TlsSocket` / `Net` 显式处理 TLS 1.2+ 与跨协议重定向，保证老系统能正常从 `archive.org`、`raw.githubusercontent.com` 等站点拉取目录、封面和 ROM。
 - **手柄与键位学习**：支持多手柄热插拔槽位管理（`GamepadPorts`）、竖屏街机方向旋转、以及 Flash 游戏内菜单与按键映射学习（`KeymapDialog` + `FlashMenuActivity`）。
 
@@ -51,7 +51,7 @@
 │   ├── cacert.pem            # 供内置 mbedTLS 使用的公共根证书包
 │   └── fonts/                # MaterialIcons-Regular.ttf
 ├── docs/
-│   ├── adr/                  # 架构决策记录（0001–0011）
+│   ├── adr/                  # 架构决策记录（0001–0012）
 │   ├── feed.md               # Feed v1 格式规范
 │   └── runtime-protocol.md   # 宿主 ↔ 外部运行时协议 v1
 ├── jni/
@@ -110,7 +110,7 @@ BUILD_JNI=1 ./build.sh
 - [GLOSSARY.md](GLOSSARY.md) — 项目核心词汇表
 - [docs/feed.md](docs/feed.md) — Feed v1 规范、分片与换源机制
 - [docs/runtime-protocol.md](docs/runtime-protocol.md) — 外部运行时启动、事件与控制协议
-- [docs/adr/](docs/adr/) — 架构决策记录（`0001`–`0011`）
+- [docs/adr/](docs/adr/) — 架构决策记录（`0001`–`0012`）
 
 ---
 

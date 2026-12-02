@@ -23,8 +23,8 @@ import org.local.gamebox.ui.Ui;
 /**
  * 内容源：电视上只看不填。
  *
- * 盒子只有遥控器，输 URL 是折磨，所以这屏只做两件事：显示当前的源、
- * 显示「手机打开这个地址」（带二维码）。真正填地址在手机上（{@link SourceServer}）。
+ * 盒子只有遥控器，输 URL 是折磨，所以这屏只做两件事：列出内容源、可切换；
+ * 增删改（尤其是名字）在手机上（{@link SourceServer}）。
  *
  * 网页服务只在这屏显示期间开着，退出就关。
  */
@@ -34,6 +34,7 @@ public class SourceActivity extends BaseActivity {
     private SourceServer server;
     private TextView where, status, addr;
     private ImageView qr;
+    private LinearLayout list;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -63,21 +64,26 @@ public class SourceActivity extends BaseActivity {
         where.setTextSize(20);
         where.setTextColor(Theme.TEXT);
         where.getPaint().setFakeBoldText(true);
-        where.setPadding(0, Ui.dp(4), 0, Ui.dp(14));
+        where.setPadding(0, Ui.dp(4), 0, Ui.dp(10));
         left.addView(where);
+
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        left.addView(list);
 
         TextView how = new TextView(this);
         how.setTextSize(13);
         how.setTextColor(Theme.TEXT2);
-        how.setText("手机连同一个 WiFi，扫码或打开下面的地址填新地址。\n"
-                + "换了源只影响「目录」，不会动本机的封面和已下载的游戏。");
+        how.setPadding(0, Ui.dp(10), 0, 0);
+        how.setText("按确认键切到选中的源；新增、改名、删除用手机扫码。\n"
+                + "换源只影响「目录」，不会动本机的封面和已下载的游戏。");
         left.addView(how);
 
         TextView addrLabel = new TextView(this);
         addrLabel.setTextSize(13);
         addrLabel.setTextColor(Theme.TEXT3);
         addrLabel.setPadding(0, Ui.dp(18), 0, Ui.dp(4));
-        addrLabel.setText("在这个地址上设置");
+        addrLabel.setText("手机扫码管理内容源");
         left.addView(addrLabel);
 
         addr = new TextView(this);
@@ -113,13 +119,14 @@ public class SourceActivity extends BaseActivity {
                 ui.post(new Runnable() {
                     @Override public void run() {
                         status.setText(text);
-                        where.setText(Source.label());
+                        refresh();
                     }
                 });
             }
         });
         boolean ok = server.start();
         String url = ok ? server.url() : null;
+        refresh();
         if (url == null) {
             addr.setText("没有网络");
             status.setText("连上 WiFi 后再进这一屏");
@@ -131,6 +138,61 @@ public class SourceActivity extends BaseActivity {
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
         status.setText(m.error != null ? m.error : ("目录 " + m.count + " 条 · " + Source.root()));
+    }
+
+    /** 重画「当前源 + 源列表」。 */
+    private void refresh() {
+        where.setText(Source.label());
+        if (list == null) return;
+        list.removeAllViews();
+        for (final Source.Entry e : Source.all()) {
+            final boolean active = e.id == Source.current().id;
+            TextView row = new TextView(this);
+            row.setText((active ? "● " : "○ ") + Source.displayName(e)
+                    + "    " + Source.shortUrl(e.url));
+            row.setTextSize(15);
+            row.setTextColor(active ? theme.primary : Theme.TEXT2);
+            row.setPadding(Ui.dp(4), Ui.dp(7), Ui.dp(4), Ui.dp(7));
+            row.setFocusable(true);
+            row.setBackgroundColor(active ? Theme.BG2 : Color.TRANSPARENT);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { switchTo(e); }
+            });
+            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    /** 切到这条源：先整份下载，成功了才算切换（旧的目录继续可用）。 */
+    private void switchTo(final Source.Entry e) {
+        status.setText("正在切换到 " + Source.displayName(e) + "…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Source.install(e.url, new Source.Progress() {
+                        @Override public void onStep(final int done, final int total, String name) {
+                            ui.post(new Runnable() {
+                                @Override public void run() {
+                                    status.setText("下载中 " + done + "/" + total);
+                                }
+                            });
+                        }
+                    });
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            refresh();
+                            status.setText("已切到 " + Source.label()
+                                    + "（目录 " + Feed.manifest().count + " 条）");
+                        }
+                    });
+                } catch (final Exception ex) {
+                    ui.post(new Runnable() {
+                        @Override public void run() {
+                            status.setText("切换失败：" + ex.getMessage());
+                        }
+                    });
+                }
+            }
+        }).start();
     }
 
     @Override protected void onPause() {

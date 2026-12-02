@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 手机上输入。
  *
  * 只在「内容源」这一屏显示的时候跑，退出就关（不常驻开端口）。
- * 手写 HTTP 够用：只有 GET /、POST /set、GET /reset 三个入口。
+ * 手写 HTTP 够用：源列表的增删改查加切换，就这几个入口。
  */
 public final class SourceServer {
     private static final String TAG = "gamebox";
@@ -138,9 +138,16 @@ public final class SourceServer {
             body = new String(buf, 0, got);
         }
 
-        if (path.equals("/set") && method.equals("POST")) {
-            String url = value(body, "url");
-            renderSet(s, url);
+        if (path.equals("/save") && method.equals("POST")) {
+            renderSave(s, body);
+            return;
+        }
+        if (path.equals("/delete") && method.equals("POST")) {
+            renderDelete(s, body);
+            return;
+        }
+        if (path.startsWith("/use")) {
+            renderUse(s, path);
             return;
         }
         if (path.equals("/reset")) {
@@ -150,30 +157,88 @@ public final class SourceServer {
         renderHome(s, null);
     }
 
-    private void renderReset(Socket s) throws IOException {
+    /** 新增（无 id）或保存修改（有 id）；没出错的都顺带切换并下载。 */
+    private void renderSave(Socket s, String body) throws IOException {
+        int id = number(value(body, "id"));
+        String name = value(body, "name");
+        String url = value(body, "url");
         try {
-            Source.reset(new StreamProgress());
-            String ok = "已更新默认官方源（目录 " + Feed.manifest().count + " 条）";
+            Source.Entry e;
+            if (id > 0) {
+                if (!Source.update(id, name, url)) throw new IOException("没有这条内容源");
+                e = findById(id);
+            } else {
+                e = Source.add(name, url);
+            }
+            if (e == null) throw new IOException("没有这条内容源");
+            Source.install(e.url, new StreamProgress());
+            String ok = "已切到 " + Source.displayName(e)
+                    + "（目录 " + Feed.manifest().count + " 条）";
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
-        } catch (Exception e) {
-            String err = "更新失败：" + e.getMessage();
+        } catch (Exception ex) {
+            String err = "保存失败：" + ex.getMessage();
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
         }
     }
 
-    private void renderSet(Socket s, String url) throws IOException {
+    private void renderDelete(Socket s, String body) throws IOException {
+        int id = number(value(body, "id"));
+        String name = findById(id) == null ? "" : Source.displayName(findById(id));
+        if (!Source.remove(id)) {
+            String err = "删不了：至少要留一条内容源";
+            renderHome(s, err);
+            return;
+        }
+        String ok = "已删除 " + name;
+        status.onChange(ok);
+        redirect(s, "/?done=" + escape(ok));
+    }
+
+    private void renderUse(Socket s, String path) throws IOException {
+        int id = number(query(path, "id"));
+        Source.Entry e = findById(id);
+        if (e == null) { renderHome(s, "没有这条内容源"); return; }
         try {
-            StreamProgress progress = new StreamProgress();
-            Source.install(url, progress);
-            String ok = "已切换到 " + Source.label()
+            Source.install(e.url, new StreamProgress());
+            String ok = "已切到 " + Source.displayName(e)
                     + "（目录 " + Feed.manifest().count + " 条）";
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
+        } catch (Exception ex) {
+            String err = "切换失败：" + ex.getMessage();
+            Log.w(TAG, err);
+            status.onChange(err);
+            renderHome(s, err);
+        }
+    }
+
+    private static Source.Entry findById(int id) {
+        for (Source.Entry e : Source.all()) if (e.id == id) return e;
+        return null;
+    }
+
+    private static int number(String s) {
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; }
+    }
+
+    /** 取查询串里的一个参数（/use?id=3）。 */
+    private static String query(String path, String key) {
+        int q = path.indexOf('?');
+        if (q < 0) return "";
+        return value(path.substring(q + 1), key);
+    }
+
+    private void renderReset(Socket s) throws IOException {
+        try {
+            Source.reset(new StreamProgress());
+            String ok = "已恢复出厂默认源（目录 " + Feed.manifest().count + " 条）";
+            status.onChange(ok);
+            redirect(s, "/?done=" + escape(ok));
         } catch (Exception e) {
-            String err = "切换失败：" + e.getMessage();
+            String err = "恢复失败：" + e.getMessage();
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
@@ -199,7 +264,7 @@ public final class SourceServer {
 
     private void renderHome(Socket s, String error) throws IOException {
         Feed.Manifest m = Feed.manifest();
-        String current = Source.root() + (Source.isDefault() ? "（官方默认）" : "（自定义）");
+        Source.Entry cur = Source.current();
         StringBuilder h = new StringBuilder();
         h.append("<!doctype html><meta charset=utf-8>")
          .append("<meta name=viewport content='width=device-width,initial-scale=1'>")
@@ -208,28 +273,52 @@ public final class SourceServer {
          .append("h1{font-size:20px;margin:0 0 4px}small{color:#8a8f98}")
          .append("input,button{font-size:16px;padding:10px;border-radius:8px;border:1px solid #3c4048;")
          .append("background:#22282e;color:#d3c6aa;width:100%;box-sizing:border-box}")
+         .append("input+input{margin-top:8px}")
          .append("button{margin-top:12px;background:#a7c080;color:#1b1f23;border:0;font-weight:600}")
          .append("button.ghost{background:#2b3138;color:#d3c6aa;border:1px solid #3c4048}")
-         .append(".box{margin-top:20px;padding:16px;border-radius:12px;background:#22282e}")
+         .append("button.del{background:#2b3138;color:#ff7b72;border:1px solid #3c4048}")
+         .append(".box{margin-top:16px;padding:16px;border-radius:12px;background:#22282e}")
          .append(".err{color:#ff7b72}.ok{color:#a7c080}code{word-break:break-all}")
+         .append(".cur{color:#a7c080;font-weight:600}")
          .append("</style>")
          .append("<h1>游戏盒 · 内容源</h1>")
          .append("<small>").append(m.count).append(" 个游戏 · ").append(m.gameFiles.size()).append(" 个平台</small>");
 
         if (error != null) h.append("<p class=err>").append(escape(error)).append("</p>");
 
-        h.append("<div class=box><div><small>当前</small><br><code>")
-         .append(escape(current)).append("</code></div>")
-         .append("<form method=post action=/set>")
-         .append("<p><small>填一份 feed 的地址（要能取到 manifest.json.gz）</small></p>")
-         .append("<input name=url placeholder='").append(escape(Source.DEFAULT_URL)).append("' value='")
-         .append(Source.isDefault() ? "" : escape(Source.root())).append("'>")
-         .append("<button>保存并下载</button></form>");
-        h.append("<form method=get action=/reset><button class=ghost>")
-         .append(Source.isDefault() ? "重下 / 更新当前目录" : "恢复默认官方源")
-         .append("</button></form>");
-        h.append("</div>");
-        h.append("<div class=box><small>整份重下（11 个文件，约 900 KB）。")
+        java.util.List<Source.Entry> entries = Source.all();
+        for (Source.Entry e : entries) {
+            boolean active = e.id == cur.id;
+            h.append("<div class=box>")
+             .append("<div class=").append(active ? "cur" : "").append(">")
+             .append(active ? "当前内容源" : "内容源")
+             .append(" · <small>").append(escape(Source.shortUrl(e.url))).append("</small></div>")
+             .append("<form method=post action=/save>")
+             .append("<input type=hidden name=id value=").append(e.id).append(">")
+             .append("<input name=name placeholder='名称（留空就用目录自带的名字）' value='")
+             .append(escape(e.name)).append("'>")
+             .append("<input name=url value='").append(escape(e.url)).append("'>")
+             .append("<button>保存并下载</button></form>");
+            if (!active) {
+                h.append("<form method=get action=/use><input type=hidden name=id value=")
+                 .append(e.id).append("><button class=ghost>切换到这个源</button></form>");
+            }
+            if (entries.size() > 1) {
+                h.append("<form method=post action=/delete><input type=hidden name=id value=")
+                 .append(e.id).append("><button class=del>删除</button></form>");
+            }
+            h.append("</div>");
+        }
+
+        h.append("<div class=box><div><small>新增内容源</small></div>")
+         .append("<form method=post action=/save>")
+         .append("<input name=name placeholder='名称（可留空）'>")
+         .append("<input name=url placeholder='https://…/  （要能取到 manifest.json.gz）'>")
+         .append("<button>新增并下载</button></form></div>");
+
+        h.append("<div class=box><form method=get action=/reset><button class=ghost>")
+         .append("找回出厂默认源</button></form>")
+         .append("<small>切换会整份重下（11 个文件，约 950 KB）。")
          .append("本机的封面和已下载的游戏不受影响。</small></div>");
         respond(s, 200, h.toString());
     }

@@ -13,15 +13,25 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * 当前内容源的「根」：默认官方源（GitHub Raw）或用户自定义 URL（ADR-0010）。
+ * 内容源：一份**源列表** + 当前选中项（ADR-0010 的「同时只有一份生效」不变）。
  *
- * 目录文件不再随 APK 打包，统一从远端下载到 {@code filesDir/feeddata/} 后按需读取。
+ * <p>列表存在 {@code SharedPreferences("feed")}：{@code sources} 是 JSON 数组
+ * （{@code [{id,name,url}]}），{@code current} 是当前项的 id。出厂只有一条 default 条目
+ * （{@link #DEFAULT_URL}，名字留空），它就是列表里的普通一员，可改、可删、可再加。
+ *
+ * <p>名字是**本地属性**：用户想叫什么叫什么；留空时依次回退到清单自报的
+ * {@code feed.name}、URL 的 host+path。改名字不触发下载。
+ *
+ * <p>目录文件不随 APK 打包，统一从当前源下载到 {@code filesDir/feeddata/} 后按需读取。
  * 切换或更新时先整份下到 {@code feeddata.new/}，全部成功才原子替换，失败则丢弃临时目录，
  * 旧的缓存保持可用。
  */
 public final class Source {
     private static final String TAG = "gamebox";
     private static final String PREFS = "feed";
+    private static final String KEY_SOURCES = "sources";
+    private static final String KEY_CURRENT = "current";
+    /** 旧版本只存一个字符串，读到就迁移成列表的一项。 */
     private static final String KEY_ROOT = "root";
 
     public static final String DEFAULT_URL =
@@ -30,28 +40,185 @@ public final class Source {
     private static final Object INSTALL_LOCK = new Object();
     private static final Object DIR_LOCK = new Object();
 
+    /** 列表里的一条内容源。 */
+    public static final class Entry {
+        /** 本地自增 id，稳定标识（url 可改，id 不改）。 */
+        public int id;
+        /** 用户起的名字；空 = 用清单 / 主机名。 */
+        public String name = "";
+        public String url;
+    }
+
     private Source() { }
+
+    // ---------------------------------------------------------------- 列表
+
+    /** 全部内容源，按添加顺序。**永远至少一条**（删到只剩一条就不允许再删）。 */
+    public static synchronized java.util.List<Entry> all() {
+        SharedPreferences p = prefs();
+        java.util.List<Entry> list = new java.util.ArrayList<>();
+        if (p == null) {
+            Entry e = new Entry();
+            e.id = 1;
+            e.url = DEFAULT_URL;
+            list.add(e);
+            return list;
+        }
+        list.addAll(parse(p.getString(KEY_SOURCES, null)));
+        if (list.isEmpty()) {
+            // 迁移：老版本存的是单个 root 字符串（空 = 官方源）
+            Entry e = new Entry();
+            e.id = 1;
+            String old = p.getString(KEY_ROOT, null);
+            e.url = (old == null || old.trim().length() == 0) ? DEFAULT_URL : old.trim();
+            list.add(e);
+            save(list);
+            if (p.getInt(KEY_CURRENT, 0) <= 0) p.edit().putInt(KEY_CURRENT, e.id).commit();
+            p.edit().remove(KEY_ROOT).commit();
+            Log.i(TAG, "内容源迁移：" + e.url);
+        }
+        return list;
+    }
+
+    /** 当前生效的那条。 */
+    public static Entry current() {
+        java.util.List<Entry> list = all();
+        SharedPreferences p = prefs();
+        int id = p == null ? 0 : p.getInt(KEY_CURRENT, 0);
+        for (Entry e : list) if (e.id == id) return e;
+        return list.get(0);
+    }
 
     /** 当前生效的内容源根 URL（始终以 "/" 结尾）。 */
     public static String root() {
-        SharedPreferences p = prefs();
-        String r = p == null ? null : p.getString(KEY_ROOT, null);
-        if (r == null || r.trim().length() == 0) return DEFAULT_URL;
-        return r;
+        return current().url;
     }
 
     public static boolean isDefault() { return DEFAULT_URL.equals(root()); }
+
+    /** 改名字（url 非空且不同时一并改；返回 false = 没有这个 id）。 */
+    public static synchronized boolean update(int id, String name, String url) {
+        java.util.List<Entry> list = all();
+        for (Entry e : list) {
+            if (e.id != id) continue;
+            if (url != null && url.trim().length() > 0) {
+                try { e.url = normalize(url); } catch (IOException ex) { return false; }
+            }
+            e.name = name == null ? "" : name.trim();
+            save(list);
+            return true;
+        }
+        return false;
+    }
+
+    /** 新增一条（返回新条目；url 不合法或已存在抛异常）。 */
+    public static synchronized Entry add(String name, String url) throws IOException {
+        java.util.List<Entry> list = all();
+        String u = normalize(url);
+        for (Entry old : list) {
+            if (u.equals(old.url)) throw new IOException("这个地址已经在列表里了");
+        }
+        Entry e = new Entry();
+        e.id = nextId(list);
+        e.name = name == null ? "" : name.trim();
+        e.url = u;
+        list.add(e);
+        save(list);
+        return e;
+    }
+
+    /** 删除一条；只剩一条时拒绝（返回 false）。删当前条时自动切到第一条。 */
+    public static synchronized boolean remove(int id) {
+        java.util.List<Entry> list = all();
+        if (list.size() <= 1) return false;
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).id != id) continue;
+            list.remove(i);
+            save(list);
+            SharedPreferences p = prefs();
+            if (p != null && p.getInt(KEY_CURRENT, 0) == id) {
+                p.edit().putInt(KEY_CURRENT, list.get(0).id).commit();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** 只改「当前用哪条」，不下载。 */
+    public static synchronized void select(int id) {
+        SharedPreferences p = prefs();
+        if (p != null) p.edit().putInt(KEY_CURRENT, id).commit();
+    }
+
+    /** 界面上的显示名：用户起的 → 清单自报的 → host+path。 */
+    public static String label() {
+        return displayName(current());
+    }
+
+    public static String displayName(Entry e) {
+        if (e == null) return "";
+        String n = e.name == null ? "" : e.name.trim();
+        if (n.length() > 0) return n;
+        Feed.Manifest m = Feed.manifest();
+        if (m != null && m.name != null && m.name.trim().length() > 0) return m.name.trim();
+        return shortUrl(e.url);
+    }
+
+    /** 去掉协议的短地址，给界面看。 */
+    public static String shortUrl(String url) {
+        String u = url == null ? "" : url.replaceFirst("^https?://", "");
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u;
+    }
+
+    // ---------------------------------------------------------------- 内部
+
+    private static int nextId(java.util.List<Entry> list) {
+        int max = 0;
+        for (Entry e : list) if (e.id > max) max = e.id;
+        return max + 1;
+    }
+
+    private static java.util.List<Entry> parse(String raw) {
+        java.util.List<Entry> out = new java.util.ArrayList<>();
+        if (raw == null || raw.length() == 0) return out;
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                Entry e = new Entry();
+                e.id = o.optInt("id", 0);
+                e.name = o.optString("name", "");
+                e.url = o.optString("url", "");
+                if (e.id <= 0 || e.url.length() == 0) continue;
+                out.add(e);
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private static void save(java.util.List<Entry> list) {
+        SharedPreferences p = prefs();
+        if (p == null) return;
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (Entry e : list) {
+            org.json.JSONObject o = new org.json.JSONObject();
+            try {
+                o.put("id", e.id);
+                o.put("name", e.name == null ? "" : e.name);
+                o.put("url", e.url);
+            } catch (Exception ignored) { }
+            a.put(o);
+        }
+        p.edit().putString(KEY_SOURCES, a.toString()).commit();
+    }
 
     /** 本地是否已经有可用的目录缓存。 */
     public static boolean hasCache() {
         synchronized (DIR_LOCK) {
             return new File(dir(), "manifest.json.gz").isFile();
         }
-    }
-
-    /** 界面上显示的名字。 */
-    public static String label() {
-        return isDefault() ? "官方目录（GitHub Raw）" : root();
     }
 
     /** 读一份本地缓存的 feed 文件（相对路径，如 "feed/FC.i18n.json.gz"）。 */
@@ -186,18 +353,34 @@ public final class Source {
             }
             delete(old);
 
-            SharedPreferences p = prefs();
-            if (p != null) {
-                if (DEFAULT_URL.equals(base)) p.edit().remove(KEY_ROOT).commit();
-                else p.edit().putString(KEY_ROOT, base).commit();
-            }
+            // 4. 落盘成功才动「当前源」：按 url 找条目，没有就新建一条（名字空，用目录自报的名字）
+            ensureEntry(base);
             Feed.reload();
             Log.i(TAG, "内容源已切到 " + base + "（" + m.count + " 条）");
             return m.count;
         }
     }
 
-    /** 恢复并下载默认官方源。 */
+    /** 按 url 找条目并选为当前；没有就追加一条。 */
+    private static synchronized Entry ensureEntry(String url) {
+        Entry found = null;
+        for (Entry e : all()) if (url.equals(e.url)) { found = e; break; }
+        if (found == null) {
+            Entry e = new Entry();
+            e.id = nextId(all());
+            e.name = "";
+            e.url = url;
+            java.util.List<Entry> list = all();
+            list.add(e);
+            save(list);
+            found = e;
+        }
+        SharedPreferences p = prefs();
+        if (p != null) p.edit().putInt(KEY_CURRENT, found.id).commit();
+        return found;
+    }
+
+    /** 找回并下载出厂默认源（列表里没有就先加回一条）。 */
     public static int reset(Progress cb) throws Exception {
         return install(DEFAULT_URL, cb);
     }

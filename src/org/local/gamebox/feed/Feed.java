@@ -41,6 +41,8 @@ public final class Feed {
         /** 外部运行时组件（可选）；没有这一节 = 这个源不提供组件。 */
         public final java.util.List<Plugin> plugins = new java.util.ArrayList<>();
         public String id;
+        /** 源自报的名字，仅在用户没给内容源起名时用作默认显示名（见 Source.displayName）。 */
+        public String name;
         public String updatedAt;
         public int count;
         /** 平台 id → 条数（读清单就有，不用解析游戏）。 */
@@ -281,6 +283,7 @@ public final class Feed {
                                 return m;
                             }
                         } else if (f == 2) m.id = j.string();
+                        else if (f == 3) m.name = j.string();
                         else if (f == 4) m.updatedAt = j.string();
                         else if (f == 7) m.count = (int) j.number();
                         else if (f == 8) readPlatforms(j, m);

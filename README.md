@@ -27,7 +27,7 @@ Supported platforms (`src/org/local/gamebox/Platform.java`):
 Key capabilities:
 
 - **Decoupled catalog feeds**: Catalogs are fetched from a single active feed root (defaulting to [`GameboxTV/gamebox-feed`](https://github.com/GameboxTV/gamebox-feed)) into `filesDir/feeddata/`, with split `i18n` and `games` gzip shards for fast cold starts on low-power ARMv7 TV boxes.
-- **Phone-assisted source switching**: Configure a custom feed URL from a phone browser on the same LAN via QR code (`SourceActivity` + `SourceServer`).
+- **Phone-assisted source management**: The TV shows a LAN QR code (`SourceActivity`); a phone browser (`SourceServer`) lists every feed source, lets you add / rename / edit / delete / switch, and the TV itself can switch between saved sources with the D-pad.
 - **Built-in TLS 1.2+ stack for Android 4.4**: Bundles `mbedTLS 3.6.8` (`jni/tls_jni.c` -> `libtls.so`) and `assets/cacert.pem` in `TlsSocket` / `Net` so ROM/feed/cover downloads over modern HTTPS CDNs (such as `archive.org` and `raw.githubusercontent.com`) work reliably on Android 4.4.2 devices lacking modern cipher suites and root CAs.
 - **Gamepad & Flash keymap learning**: Multi-slot controller hot-plug management (`GamepadPorts`), vertical arcade orientation/input rotation, and interactive button-to-key remapping (`KeymapDialog` + `FlashMenuActivity`).
 
@@ -51,7 +51,7 @@ Key capabilities:
 │   ├── cacert.pem            # Public CA bundle for embedded mbedTLS 3.6.8
 │   └── fonts/                # MaterialIcons-Regular.ttf
 ├── docs/
-│   ├── adr/                  # Architecture Decision Records (0001–0011)
+│   ├── adr/                  # Architecture Decision Records (0001–0012)
 │   ├── feed.md               # GameBox Feed v1 specification
 │   └── runtime-protocol.md   # Host <-> external runtime protocol v1
 ├── jni/
@@ -110,7 +110,7 @@ BUILD_JNI=1 ./build.sh
 - [GLOSSARY.md](GLOSSARY.md) — Project terminology
 - [docs/feed.md](docs/feed.md) — Feed v1 schema, sharding, and source switching
 - [docs/runtime-protocol.md](docs/runtime-protocol.md) — External runtime launch, events, and commands
-- [docs/adr/](docs/adr/) — Architecture Decision Records (`0001`–`0011`)
+- [docs/adr/](docs/adr/) — Architecture Decision Records (`0001`–`0012`)
 
 ---
 

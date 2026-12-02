@@ -10,15 +10,16 @@
 发布形态是「一个清单 + 每个平台两份」（`manifest.json.gz` +
 `feed/<平台>.{i18n,games}.json.gz`），切分只为按需读，语义是同一份。已从主仓库拆分至独立的 `GameboxTV/gamebox-feed` 仓库托管。
 
-**默认内容源（default source）** —— 随默认配置指向的官方 feed 仓库
+**默认内容源（default source）** —— 源列表里出厂就有的那一条，指向官方 feed 仓库
 （`https://raw.githubusercontent.com/GameboxTV/gamebox-feed/main/`，id `gamebox-official`）。
-可以被自定义 URL 源顶掉，也可以恢复默认。
+它不特殊：与其它条目一样可改名、可删、可再加。
 
-**内容源（source）** —— 一份 feed 的**根** URL（默认官方源或自定义订阅地址）。
-在电视上「设置 → 内容源」那一屏改：那屏会开一个局域网网页（`ui/SourceServer`），
-手机扫码打开、填地址 —— 电视上不填字。
-清单里所有路径都是相对的，所以「换订阅」就是换个根字符串（ADR-0010）。
-列表里可以有多条，**同时生效只有一条（当前源）**；单份、整份重下、不合并。
+**内容源（source）** —— 本地列表里的一条：**名字 + 根 URL**，同时只有一条生效。
+列表存在机器上（`SharedPreferences "feed"/"sources"`），名字由用户起（ADR-0012）：
+显示名 = 用户起的 → 清单 `feed.name` → URL 的 host+path。
+在电视上「设置 → 内容源」那一屏看出来、可切换；增删改在手机网页上做（`ui/SourceServer`）。
+清单里所有路径都是相对的，所以「换源」就是换个根字符串（ADR-0010）。
+换源＝整份重下、不合并。
 
 **规范名（canonical name）** —— No-Intro / FBNeo 的原始命名，含地区/版本标签，
 不含扩展名：`Snow Bros. (Japan)`、`mslug`。**它就是身份的第二半**，不剥标签、不改写。
