@@ -192,8 +192,11 @@ public class SearchActivity extends BaseActivity {
     /** 只算当前要显示的这一行。 */
     private void bindLocal(org.local.gamebox.ui.GameRow.Holder h, int pos) {
         GameEntry g = results.get(pos);
-        h.name.setText(g.displayName());
-        h.sub.setText(g.platform.label + " · " + g.romBase);
+        String name = g.displayName();
+        h.name.setText(name);
+        // 和下载页同一规则：标题是显示名，规范名放副标题，相同时不重复
+        h.sub.setText(
+                name.equals(g.romBase) ? g.platform.label : (g.platform.label + " · " + g.romBase));
         h.state.setText(Icons.PLAY_ARROW);
         h.state.setTextColor(theme.primary);
         list.cover().load(h, g.platform, g.romBase);

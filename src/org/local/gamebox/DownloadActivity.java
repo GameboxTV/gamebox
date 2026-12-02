@@ -254,14 +254,16 @@ public class DownloadActivity extends BaseActivity {
     private void bindRom(org.local.gamebox.ui.GameRow.Holder h, int pos) {
         RomSource.RomEntry e = results.get(pos);
         String cn = Feed.displayName(platform, e.name);
-        h.name.setText(cn.equals(e.name) ? e.name : cn + "  " + e.name);
+        h.name.setText(cn);
         File dest = Library.fileFor(platform, e.file);
         boolean exists = dest.exists();
         long sz = exists ? dest.length() : 0;
-        h.sub.setText(
+        String state =
                 exists
                         ? (sz / 1024 + " KB · 已下载")
-                        : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : "")));
+                        : ("未下载" + (e.size > 0 ? " · " + (e.size / 1024) + " KB" : ""));
+        // 标题永远是显示名；规范名退到副标题，和显示名相同时不重复
+        h.sub.setText(cn.equals(e.name) ? state : (e.name + " · " + state));
         h.state.setText(exists ? Icons.CHECK_CIRCLE : Icons.CLOUD_DOWNLOAD);
         h.state.setTextColor(exists ? Theme.OK : theme.primary);
         list.cover().load(h, platform, e.name);
