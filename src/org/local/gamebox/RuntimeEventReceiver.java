@@ -26,13 +26,18 @@ public class RuntimeEventReceiver extends BroadcastReceiver {
 
         if ("mode".equals(event)) {
             String mode = intent.getStringExtra("gb.mode");
-            Hud.info(context, "mouse".equals(mode) ? "输入 · 鼠标（A=左键）" : "输入 · 按键（按映射）");
+            Hud.info(
+                    context,
+                    context.getString(
+                            "mouse".equals(mode)
+                                    ? R.string.runtime_mode_mouse
+                                    : R.string.runtime_mode_keys));
         } else if ("pad".equals(event)) {
             String msg = intent.getStringExtra("gb.pad");
             if (msg != null) Hud.info(context, msg);
         } else if ("error".equals(event)) {
             String why = intent.getStringExtra("gb.error");
-            Hud.error(context, why == null ? "播放出错" : why);
+            Hud.error(context, why == null ? context.getString(R.string.runtime_play_error) : why);
         }
     }
 }

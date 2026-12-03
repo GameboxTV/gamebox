@@ -34,11 +34,11 @@ public class FlashMenuActivity extends Activity {
 
         ActionMenu.show(
                 this,
-                "游戏菜单",
+                getString(R.string.flash_menu_title),
                 new ActionMenu.Item[] {
-                    new ActionMenu.Item(Icons.SPORTS_ESPORTS, "切换输入模式"),
-                    new ActionMenu.Item(Icons.EDIT, "键位"),
-                    new ActionMenu.Item(Icons.LOGOUT, "退出游戏").danger(),
+                    new ActionMenu.Item(Icons.SPORTS_ESPORTS, getString(R.string.flash_menu_mode)),
+                    new ActionMenu.Item(Icons.EDIT, getString(R.string.flash_menu_keys)),
+                    new ActionMenu.Item(Icons.LOGOUT, getString(R.string.emu_menu_exit)).danger(),
                 },
                 new ActionMenu.OnPick() {
                     @Override

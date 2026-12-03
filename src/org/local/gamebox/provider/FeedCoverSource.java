@@ -21,8 +21,8 @@ public class FeedCoverSource implements CoverSource {
         return "gamebox-feed";
     }
 
-    public String label() {
-        return "封面源 · feed 里给的地址";
+    public String label(android.content.Context c) {
+        return c.getString(org.local.gamebox.R.string.cover_source_label);
     }
 
     @Override
@@ -55,7 +55,7 @@ public class FeedCoverSource implements CoverSource {
         }
         if (!fresh.renameTo(keep)) {
             fresh.delete();
-            throw new java.io.IOException("重命名失败");
+            throw new java.io.IOException("rename failed");
         }
         return keep;
     }
@@ -81,7 +81,7 @@ public class FeedCoverSource implements CoverSource {
     @Override
     public long probe() throws Exception {
         String origin = Feed.manifest().coverOrigin;
-        if (origin == null) throw new Exception("目录里没有封面地址");
+        if (origin == null) throw new Exception("no cover url in catalog");
         long t0 = System.currentTimeMillis();
         int code = Net.status(origin + "/", 8000);
         if (code >= 400) throw new Exception("HTTP " + code);
@@ -96,11 +96,11 @@ public class FeedCoverSource implements CoverSource {
         try {
             got = Net.getFile(g.cover, f, 0, null, 15000, null);
         } catch (Exception e) {
-            android.util.Log.w("gamebox", "封面 " + romBase + " -> " + e);
+            android.util.Log.w("gamebox", "cover " + romBase + " -> " + e);
             throw e; // 这次不行，下次再试
         }
         if (got == null) { // 404：生成期算的地址已经不在了
-            android.util.Log.w("gamebox", "封面 404：" + g.cover);
+            android.util.Log.w("gamebox", "cover 404: " + g.cover);
             return null;
         }
         return got;

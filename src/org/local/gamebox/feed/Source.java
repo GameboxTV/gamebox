@@ -94,7 +94,7 @@ public final class Source {
         save(list);
         if (p.getInt(KEY_CURRENT, 0) <= 0) p.edit().putInt(KEY_CURRENT, e.id).commit();
         p.edit().remove(KEY_ROOT).commit();
-        Log.i(TAG, "内容源初始化：" + e.url);
+        Log.i(TAG, "feed source initialized: " + e.url);
         return list;
     }
 
@@ -292,9 +292,9 @@ public final class Source {
             } finally {
                 in.close();
             }
-            if (remote.error != null || remote.gameFiles.isEmpty()) return false;
+            if (remote.errorRes != 0 || remote.gameFiles.isEmpty()) return false;
             boolean same =
-                    cur.error == null
+                    cur.errorRes == 0
                             && cur.updatedAt != null
                             && cur.updatedAt.equals(remote.updatedAt);
             if (same) return false;
@@ -310,7 +310,7 @@ public final class Source {
     public static int install(String url, Progress cb) throws Exception {
         String base = normalize(url);
         Context ctx = App.ctx();
-        if (ctx == null) throw new IOException("没有 context");
+        if (ctx == null) throw new IOException("no context");
 
         synchronized (INSTALL_LOCK) {
             File tmp = new File(ctx.getFilesDir(), "feeddata.new");
@@ -331,9 +331,9 @@ public final class Source {
             } finally {
                 in.close();
             }
-            if (m.error != null) {
+            if (m.errorRes != 0) {
                 delete(tmp);
-                throw new Fail(Fail.Kind.BAD_FEED, m.error);
+                throw new Fail(Fail.Kind.BAD_FEED, m.errorDetail);
             }
             if (m.gameFiles.isEmpty()) {
                 delete(tmp);
@@ -372,7 +372,7 @@ public final class Source {
             // 4. 落盘成功才动「当前源」：按 url 找条目，没有就新建一条（名字空，用目录自报的名字）
             ensureEntry(base);
             Feed.reload();
-            Log.i(TAG, "内容源已切到 " + base + "（" + m.gameFiles.size() + " 个平台）");
+            Log.i(TAG, "feed source set to " + base + "（" + m.gameFiles.size() + " platforms)");
             return m.gameFiles.size();
         }
     }

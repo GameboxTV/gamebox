@@ -48,7 +48,7 @@ final class TlsSocket implements Closeable {
             is.close();
         }
         int r = nativeInit(ca);
-        if (r != 0) throw new IOException("mbedTLS 初始化失败：" + r);
+        if (r != 0) throw new IOException("mbedTLS init failed: " + r);
         inited = true;
     }
 
@@ -61,18 +61,18 @@ final class TlsSocket implements Closeable {
         if (this.handle == 0) {
             closeQuietly(sock);
             if (ioErr != null) throw ioErr;
-            throw new SSLHandshakeException(nativeErr != null ? nativeErr : "TLS 握手失败");
+            throw new SSLHandshakeException(nativeErr != null ? nativeErr : "TLS handshake failed");
         }
     }
 
     synchronized void write(byte[] b, int off, int len) throws IOException {
-        if (closed || handle == 0) throw new IOException("TLS 连接已关闭");
+        if (closed || handle == 0) throw new IOException("TLS connection closed");
         ioErr = null;
         nativeErr = null;
         int n = nativeWrite(handle, b, off, len);
         if (n < 0) {
             if (ioErr != null) throw ioErr;
-            throw new SSLException(nativeErr != null ? nativeErr : "TLS 写入失败");
+            throw new SSLException(nativeErr != null ? nativeErr : "TLS write failed");
         }
     }
 
@@ -84,7 +84,7 @@ final class TlsSocket implements Closeable {
         if (n == -1) return -1;
         if (n < 0) {
             if (ioErr != null) throw ioErr;
-            throw new SSLException(nativeErr != null ? nativeErr : "TLS 读取失败");
+            throw new SSLException(nativeErr != null ? nativeErr : "TLS read failed");
         }
         return n;
     }

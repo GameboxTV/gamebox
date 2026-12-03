@@ -213,4 +213,33 @@
     <string name="keymap_done">完成并保存</string>
     <string name="keymap_back_to_game">返回游戏</string>
     <string name="keymap_press">请按手柄键… (5s)</string>
+
+    <!-- 目录错误 / Flash 菜单 / 组件安装 -->
+    <string name="feed_err_no_platform">没有平台</string>
+    <string name="feed_err_not_downloaded">目录尚未下载</string>
+    <string name="feed_err_read_failed">目录读取失败</string>
+    <string name="feed_err_bad_schema">这份目录的格式不认识</string>
+    <string name="feed_err_no_platform_data">目录里没有这个平台</string>
+    <string name="feed_err_platform_read">平台 %1$s 读取失败</string>
+    <string name="feed_source_label">内容源 %1$s</string>
+    <string name="flash_menu_title">游戏菜单</string>
+    <string name="flash_menu_mode">切换输入模式</string>
+    <string name="flash_menu_keys">键位</string>
+    <string name="apk_downloading">正在下载%1$s…</string>
+    <string name="apk_start">开始下载%1$s%2$s</string>
+    <string name="apk_installing">%1$s已下载，正在安装…</string>
+    <string name="runtime_play_error">播放出错</string>
+    <string name="apk_no_url">没有可用地址</string>
+
+    <!-- 封面源 / 街机方向 -->
+    <string name="cover_source_label">封面源 · feed 里给的地址</string>
+    <string name="dir_label">方向：%1$s</string>
+    <string name="dir_auto">自动</string>
+    <string name="dir_never">不旋转</string>
+    <string name="dir_reverse">反向旋转</string>
+    <string name="dir_vertical">（竖屏游戏）</string>
+    <string name="dir_horizontal">（横屏游戏不受影响）</string>
+    <string name="cancel">取消</string>
+    <string name="runtime_mode_mouse">输入 · 鼠标（A=左键）</string>
+    <string name="runtime_mode_keys">输入 · 按键（按映射）</string>
 </resources>

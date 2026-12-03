@@ -221,4 +221,33 @@
     <string name="keymap_done">Done</string>
     <string name="keymap_back_to_game">Back to game</string>
     <string name="keymap_press">Press a pad button… (5s)</string>
+
+    <!-- 目录错误 / Flash 菜单 / 组件安装 -->
+    <string name="feed_err_no_platform">No platform</string>
+    <string name="feed_err_not_downloaded">Catalog not downloaded yet</string>
+    <string name="feed_err_read_failed">Could not read the catalog</string>
+    <string name="feed_err_bad_schema">Unrecognized catalog format</string>
+    <string name="feed_err_no_platform_data">This platform is missing from the catalog</string>
+    <string name="feed_err_platform_read">Could not read platform %1$s</string>
+    <string name="feed_source_label">Source %1$s</string>
+    <string name="flash_menu_title">Game menu</string>
+    <string name="flash_menu_mode">Switch input mode</string>
+    <string name="flash_menu_keys">Keys</string>
+    <string name="apk_downloading">Downloading %1$s…</string>
+    <string name="apk_start">Downloading %1$s%2$s</string>
+    <string name="apk_installing">%1$s downloaded, installing…</string>
+    <string name="runtime_play_error">Playback failed</string>
+    <string name="apk_no_url">no usable address</string>
+
+    <!-- 封面源 / 街机方向 -->
+    <string name="cover_source_label">Cover source · from the feed</string>
+    <string name="dir_label">Rotation: %1$s</string>
+    <string name="dir_auto">auto</string>
+    <string name="dir_never">never</string>
+    <string name="dir_reverse">reversed</string>
+    <string name="dir_vertical"> (vertical game)</string>
+    <string name="dir_horizontal"> (horizontal game unaffected)</string>
+    <string name="cancel">Cancel</string>
+    <string name="runtime_mode_mouse">Input · mouse (A = left click)</string>
+    <string name="runtime_mode_keys">Input · buttons (mapped)</string>
 </resources>

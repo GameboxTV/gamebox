@@ -292,8 +292,9 @@ public class SettingsActivity extends BaseActivity {
                                                 try {
                                                     // 只读清单（260 字节），不解析任何游戏
                                                     final Feed.Manifest m = Feed.reload();
-                                                    if (m.error != null)
-                                                        throw new Exception(m.error);
+                                                    if (m.errorRes != 0)
+                                                        throw new Fail(
+                                                                Fail.Kind.BAD_FEED, m.errorDetail);
                                                     final StringBuilder detail =
                                                             new StringBuilder();
                                                     int total = 0;
@@ -371,7 +372,7 @@ public class SettingsActivity extends BaseActivity {
         String detail =
                 none
                         ? getString(R.string.settings_no_source)
-                        : (m.error != null ? m.error : Source.label());
+                        : (m.errorRes != 0 ? m.error() : Source.label());
         row(
                 box,
                 Icons.CLOUD_DOWNLOAD,

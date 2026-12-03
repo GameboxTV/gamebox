@@ -56,11 +56,11 @@ final class Json {
     }
 
     void expect(char c) throws IOException {
-        if (peek() != c) throw err("期望 " + c);
+        if (peek() != c) throw err("expected " + c);
         i++;
     }
 
-    /** peek() == close 时吃掉并返回 true（用于 "还有下一项吗"）。 */
+    /** peek() == close 时吃掉并返回 true（用于 "trailing data"）。 */
     boolean closed(char close) {
         if (peek() == close) {
             i++;
@@ -79,7 +79,7 @@ final class Json {
     /** 读一个键（含冒号），和候选逐个比对，返回命中的下标；没命中返回 -1。 不分配字符串：键按字节比 ASCII 名字。 */
     int keyOf(String[] names) throws IOException {
         peek();
-        if (b[i] != '"') throw err("期望键");
+        if (b[i] != '"') throw err("expected key");
         i++;
         int start = i;
         boolean esc = false;
@@ -96,7 +96,7 @@ final class Json {
         int len = i - start;
         i++;
         peek();
-        if (b[i] != ':') throw err("期望 :");
+        if (b[i] != ':') throw err("expected :");
         i++;
         if (!esc) {
             for (int k = 0; k < names.length; k++) {
@@ -113,7 +113,7 @@ final class Json {
     String key() throws IOException {
         String s = string();
         peek();
-        if (b[i] != ':') throw err("期望 :");
+        if (b[i] != ':') throw err("expected :");
         i++;
         return s;
     }
@@ -131,7 +131,7 @@ final class Json {
 
     String string() throws IOException {
         peek();
-        if (b[i] != '"') throw err("期望字符串");
+        if (b[i] != '"') throw err("expected string");
         i++;
         int start = i;
         boolean esc = false;
@@ -165,7 +165,7 @@ final class Json {
             if (p > runStart)
                 sb.append(new String(b, runStart, p - runStart, StandardCharsets.UTF_8));
             p++; // 跳过反斜杠
-            if (p >= end) throw err("转义不完整");
+            if (p >= end) throw err("truncated escape");
             byte c = b[p++];
             switch (c) {
                 case '"':
@@ -193,13 +193,13 @@ final class Json {
                     sb.append('\t');
                     break;
                 case 'u':
-                    if (p + 4 > end) throw err("\\u 不完整");
+                    if (p + 4 > end) throw err("truncated \\u");
                     int v = 0;
                     for (int k = 0; k < 4; k++) v = v * 16 + hex(b[p++]);
                     sb.append((char) v);
                     break;
                 default:
-                    throw err("未知转义 \\" + (char) c);
+                    throw err("unknown escape \\" + (char) c);
             }
             runStart = p;
         }
@@ -212,7 +212,7 @@ final class Json {
         if (c >= '0' && c <= '9') return c - '0';
         if (c >= 'a' && c <= 'f') return c - 'a' + 10;
         if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        throw err("坏的 \\u");
+        throw err("bad \\u escape");
     }
 
     /** 整数（feed 里的 size 之类；负号与小数顺带兼容）。 */
@@ -236,7 +236,7 @@ final class Json {
                 i++;
             } else break;
         }
-        if (!any) throw err("期望数字");
+        if (!any) throw err("expected number");
         return neg ? -v : v;
     }
 
@@ -273,7 +273,7 @@ final class Json {
                 }
                 i++;
             }
-            throw err("对象没闭合");
+            throw err("unclosed object");
         }
         while (i < n) {
             byte d = b[i];
@@ -286,6 +286,6 @@ final class Json {
     private IOException err(String what) {
         int from = Math.max(0, i - 40);
         String near = new String(b, from, Math.min(90, n - from), StandardCharsets.UTF_8);
-        return new IOException("feed JSON: " + what + " @" + i + " 附近 " + near);
+        return new IOException("feed JSON: " + what + " @" + i + " near " + near);
     }
 }

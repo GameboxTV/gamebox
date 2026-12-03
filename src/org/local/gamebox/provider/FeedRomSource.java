@@ -2,6 +2,7 @@ package org.local.gamebox.provider;
 
 import android.util.Log;
 
+import org.local.gamebox.Fail;
 import org.local.gamebox.Net;
 import org.local.gamebox.Platform;
 import org.local.gamebox.feed.Feed;
@@ -33,8 +34,10 @@ public class FeedRomSource implements RomSource {
     }
 
     /** 下载页底部那行：说清现在是哪个源（官方默认还是自定义订阅）。 */
-    public String label() {
-        return "内容源 " + org.local.gamebox.feed.Source.label();
+    public String label(android.content.Context c) {
+        return c.getString(
+                org.local.gamebox.R.string.feed_source_label,
+                org.local.gamebox.feed.Source.label());
     }
 
     @Override
@@ -51,14 +54,15 @@ public class FeedRomSource implements RomSource {
         try {
             for (FeedGame g : check(platform).search(query, limit)) out.add(toEntry(g));
         } catch (Exception e) {
-            Log.w(TAG, "搜索失败：" + e);
+            Log.w(TAG, "search failed: " + e);
         }
         return out;
     }
 
     @Override
     public void download(RomEntry e, File dest, Progress cb) throws Exception {
-        if (e.urls == null || e.urls.length == 0) throw new Exception("这条没有下载地址");
+        if (e.urls == null || e.urls.length == 0)
+            throw new Fail(Fail.Kind.BAD_FEED, "no url for this entry");
         final Progress p = cb;
         Net.Progress adapter =
                 p == null
@@ -74,7 +78,7 @@ public class FeedRomSource implements RomSource {
             try {
                 File got = Net.getFile(url, dest, e.size, e.crc32, 60000, adapter);
                 if (got == null) { // 404：这个镜像没有，换下一个
-                    last = new Exception("上游没有这个文件：" + e.file);
+                    last = new Fail(Fail.Kind.NOT_FOUND, "404 " + e.file);
                     continue;
                 }
                 checkContainer(e, got);
@@ -83,19 +87,19 @@ public class FeedRomSource implements RomSource {
                 last = ex; // 传输失败 / crc 不符：换下一个镜像
             }
         }
-        throw last != null ? last : new Exception("下载失败：" + e.file);
+        throw last != null ? last : new Fail(Fail.Kind.NETWORK, "download failed: " + e.file);
     }
 
     @Override
     public long probe() throws Exception {
         String origin = Feed.manifest().romOrigin;
-        if (origin == null) throw new Exception("目录里没有可用地址");
+        if (origin == null) throw new Fail(Fail.Kind.BAD_FEED, "no usable url in catalog");
         long t0 = System.currentTimeMillis();
         try {
             int code = Net.status(origin + "/", 8000);
             if (code >= 400) throw new Exception("HTTP " + code);
         } catch (Exception e) {
-            Log.w(TAG, "ROM 源探活失败 " + origin + " -> " + e);
+            Log.w(TAG, "rom source probe failed " + origin + " -> " + e);
             throw e;
         }
         return System.currentTimeMillis() - t0;
@@ -129,7 +133,8 @@ public class FeedRomSource implements RomSource {
             zf = new ZipFile(dest);
         } catch (Exception ex) {
             // 裸 ROM（不是 zip）是合法的容器：字节数/crc 已经校验过，够了
-            if (looksZip) Log.w(TAG, "下载完成但打不开：" + dest.getName() + "（" + ex + "）");
+            if (looksZip)
+                Log.w(TAG, "downloaded but cannot open: " + dest.getName() + " (" + ex + ")");
             return;
         }
         try {
@@ -143,32 +148,38 @@ public class FeedRomSource implements RomSource {
                 }
             }
             if (inner == null) {
-                Log.w(TAG, "下载完成但包是空的：" + dest.getName());
+                Log.w(TAG, "downloaded but archive is empty: " + dest.getName());
                 return;
             }
             String have = crc32Of(zf, inner);
             FeedGame g = Feed.of(e.platform).find(e.name);
             if (g != null && g.romCrc32 != null && have != null) {
                 if (have.equalsIgnoreCase(g.romCrc32)) {
-                    Log.i(TAG, "下载 ok：" + e.name + "（内层 rom crc " + have + " 对上了）");
+                    Log.i(TAG, "download ok: " + e.name + " (inner rom crc " + have + " matches)");
                 } else {
                     Log.w(
                             TAG,
-                            "内层 rom crc 不符："
+                            "inner rom crc mismatch: "
                                     + e.name
-                                    + " 下到 "
+                                    + " got "
                                     + have
-                                    + "，feed 说 "
+                                    + ", feed says "
                                     + g.romCrc32
-                                    + "（另一份 dump，照常可用）");
+                                    + " (different dump, still usable)");
                 }
             } else {
                 Log.i(
                         TAG,
-                        "下载 ok：" + e.name + "（" + dest.length() + "B，内含 " + inner.getName() + "）");
+                        "download ok: "
+                                + e.name
+                                + "（"
+                                + dest.length()
+                                + "B, contains "
+                                + inner.getName()
+                                + "）");
             }
         } catch (Exception ex) {
-            Log.w(TAG, "校验 " + dest.getName() + " 时出错：" + ex);
+            Log.w(TAG, "verify " + dest.getName() + " failed: " + ex);
         } finally {
             try {
                 zf.close();

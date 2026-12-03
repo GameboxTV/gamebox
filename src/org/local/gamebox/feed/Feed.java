@@ -4,6 +4,7 @@ import android.util.Log;
 
 import org.local.gamebox.App;
 import org.local.gamebox.Platform;
+import org.local.gamebox.R;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -45,15 +46,23 @@ public final class Feed {
 
         public String updatedAt;
 
-        /** 平台 id → 分片的**绝对地址**（清单里写全，程序不拼接）。 */
+        /** platform id → 分片的**绝对地址**（清单里写全，程序不拼接）。 */
         public final Map<String, String> i18nFiles = new HashMap<>();
 
         public final Map<String, String> gameFiles = new HashMap<>();
         public String romOrigin;
         public String coverOrigin;
 
-        /** null = 正常。 */
-        public String error;
+        /** 0 = 正常；否则是给用户看的文案资源。 */
+        public int errorRes;
+
+        /** 给日志的技术细节（英文），不进界面。 */
+        public String errorDetail;
+
+        public String error() {
+            android.content.Context c = App.ctx();
+            return c == null || errorRes == 0 ? null : c.getString(errorRes);
+        }
     }
 
     private static Manifest manifest;
@@ -61,7 +70,13 @@ public final class Feed {
 
     private final Platform platform;
     private List<FeedGame> games = Collections.emptyList();
-    private String error;
+    private int errorRes;
+    private String errorDetail;
+
+    public String error() {
+        android.content.Context c = App.ctx();
+        return c == null || errorRes == 0 ? null : c.getString(errorRes);
+    }
 
     /**
      * platform.id → 语言 tag → 规范名 → {@link I18n}。人类可读的东西只有这一个来源 （当前为显示名，以后加简介等字段也只往 {@link I18n}
@@ -113,7 +128,7 @@ public final class Feed {
     public static Feed of(Platform platform) {
         if (platform == null) {
             Feed f = new Feed(null);
-            f.error = "没有平台";
+            f.errorRes = R.string.feed_err_no_platform;
             return f;
         }
         synchronized (Feed.class) {
@@ -164,8 +179,8 @@ public final class Feed {
         return platform;
     }
 
-    public String error() {
-        return error;
+    public String errorDetail() {
+        return errorDetail;
     }
 
     public int size() {
@@ -297,7 +312,7 @@ public final class Feed {
         long t0 = System.currentTimeMillis();
         if (!Source.hasCache()) {
             Manifest m = new Manifest();
-            m.error = "目录尚未下载";
+            m.errorRes = R.string.feed_err_not_downloaded;
             return m;
         }
         Manifest m;
@@ -310,17 +325,18 @@ public final class Feed {
             }
         } catch (Exception e) {
             m = new Manifest();
-            m.error = "清单读取失败：" + e;
-            Log.w(TAG, m.error);
+            m.errorRes = R.string.feed_err_read_failed;
+            m.errorDetail = "manifest read failed: " + e;
+            Log.w(TAG, m.errorDetail);
             return m;
         }
         Log.i(
                 TAG,
-                "feed 清单 "
+                "feed manifest "
                         + m.id
                         + ": "
                         + m.gameFiles.size()
-                        + " 个平台，"
+                        + " platforms, "
                         + (System.currentTimeMillis() - t0)
                         + " ms");
         return m;
@@ -330,7 +346,7 @@ public final class Feed {
     public static Manifest parseManifest(InputStream raw) {
         Manifest m = new Manifest();
         if (App.ctx() == null) {
-            m.error = "没有 context";
+            m.errorRes = R.string.feed_err_read_failed;
             return m;
         }
         try {
@@ -345,7 +361,8 @@ public final class Feed {
                         if (f == 1) {
                             String s = j.string();
                             if (!SCHEMA.equals(s)) {
-                                m.error = "不认识的 schema：" + s + "（只认 " + SCHEMA + "）";
+                                m.errorRes = R.string.feed_err_bad_schema;
+                                m.errorDetail = "unknown schema: " + s;
                                 return m;
                             }
                         } else if (f == 2) m.id = j.string();
@@ -363,7 +380,8 @@ public final class Feed {
                 j.commaUnlessEnd();
             }
         } catch (Exception e) {
-            m.error = "清单读取失败：" + e;
+            m.errorRes = R.string.feed_err_read_failed;
+            m.errorDetail = "manifest parse failed: " + e;
         }
         return m;
     }
@@ -472,12 +490,14 @@ public final class Feed {
     private static Feed load(Platform p) {
         Feed f = new Feed(p);
         Manifest m = manifest();
-        if (m.error != null) {
-            f.error = m.error;
+        if (m.errorRes != 0) {
+            f.errorRes = m.errorRes;
+            f.errorDetail = m.errorDetail;
             return f;
         }
         if (!m.gameFiles.containsKey(p.id)) {
-            f.error = "清单里没有平台 " + p.id;
+            f.errorRes = R.string.feed_err_no_platform_data;
+            f.errorDetail = "platform missing from manifest: " + p.id;
             return f;
         }
         String file = localPath(p.id, false);
@@ -504,14 +524,15 @@ public final class Feed {
                     TAG,
                     "feed "
                             + p.id
-                            + " 条目: "
+                            + " entries: "
                             + f.games.size()
-                            + " 条，"
+                            + " entries, "
                             + (System.currentTimeMillis() - t0)
                             + " ms");
         } catch (Exception e) {
-            f.error = "平台 " + p.id + " 读取失败：" + e;
-            Log.w(TAG, f.error);
+            f.errorRes = R.string.feed_err_platform_read;
+            f.errorDetail = "platform " + p.id + " read failed: " + e;
+            Log.w(TAG, f.errorDetail);
         }
         return f;
     }
@@ -520,8 +541,8 @@ public final class Feed {
     private static Map<String, Map<String, I18n>> loadI18n(Platform p) {
         Map<String, Map<String, I18n>> out = new HashMap<>();
         Manifest m = manifest();
-        if (m.error != null) {
-            Log.w(TAG, "i18n 跳过：" + m.error);
+        if (m.errorRes != 0) {
+            Log.w(TAG, "i18n skipped: " + m.errorDetail);
             return out;
         }
         if (!m.i18nFiles.containsKey(p.id)) return out;
@@ -544,11 +565,11 @@ public final class Feed {
                             + p.id
                             + " i18n: "
                             + n
-                            + " 条，"
+                            + " entries, "
                             + (System.currentTimeMillis() - t0)
                             + " ms");
         } catch (Exception e) {
-            Log.w(TAG, "平台 " + p.id + " i18n 读取失败：" + e);
+            Log.w(TAG, "platform " + p.id + " i18n read failed: " + e);
         }
         return out;
     }
@@ -584,10 +605,10 @@ public final class Feed {
             int k = j.keyOf(PART_KEYS);
             if (k == 1) { // schema
                 String s = j.string();
-                if (!SCHEMA.equals(s)) throw new IOException("不认识的 schema：" + s);
+                if (!SCHEMA.equals(s)) throw new IOException("unknown schema: " + s);
             } else if (k == 3) { // platform
                 String s = j.string();
-                if (!p.id.equals(s)) throw new IOException("平台对不上：" + s);
+                if (!p.id.equals(s)) throw new IOException("platform mismatch: " + s);
             } else {
                 j.skip(); // count / updatedAt / id：清单里已经有了
             }

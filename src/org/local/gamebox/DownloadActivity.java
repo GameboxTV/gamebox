@@ -179,7 +179,9 @@ public class DownloadActivity extends BaseActivity {
                                                     }
                                                     doFilter();
                                                     list.requestFocus();
-                                                    status(ProviderRegistry.rom().label());
+                                                    status(
+                                                            ProviderRegistry.rom()
+                                                                    .label(DownloadActivity.this));
                                                 }
                                             });
                                 } catch (final Exception e) {

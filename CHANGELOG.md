@@ -2,6 +2,23 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.10.0] - 2026-12-03
+
+### 新增
+
+- **真正的 i18n**：界面文案全部进 `res/values/strings.xml`（英文默认）与
+  `values-zh-rCN`，代码里用 `getString(R.string.…)`；`aapt2 link --java` 生成 `R.java`。
+- **失败分类**：数据层抛 `Fail`（`NETWORK` / `NOT_FOUND` / `BAD_FEED` / `VERIFY` /
+  `IO` / `BAD_INPUT`），界面按分类显示本地化原因，原始异常只进日志。
+- **显示名跟随设备语言**：`zh-CN/SG → zh-Hans`、`zh-TW/HK/MO → zh-Hant`、其它 → `en`，
+  都没有就落规范名。
+
+### 变更
+
+- 源码里不再有面向用户的中文字面量（`rg` 只剩注释）。
+- 日志与异常消息统一英文，不翻译；约定写进 `CONTRIBUTING.md`。
+- `Platform` 的短名、`Theme` 的主题名改成资源 id，跟随语言切换。
+
 ## [0.9.5] - 2026-12-03
 
 ### 新增

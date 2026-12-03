@@ -209,7 +209,7 @@ public class Net {
 
             BufferedInputStream bis = new BufferedInputStream(rawIn, 16384);
             String statusLine = readLine(bis);
-            if (statusLine == null) throw new EOFException("空响应（" + host + "）");
+            if (statusLine == null) throw new EOFException("empty response (" + host + "）");
             int code = parseStatusCode(statusLine);
 
             String location = null;
@@ -357,7 +357,8 @@ public class Net {
             if (remaining <= 0) return -1;
             int toRead = (int) Math.min(len, remaining);
             int n = in.read(b, off, toRead);
-            if (n < 0) throw new EOFException("响应提前结束（还缺 " + remaining + " 字节）");
+            if (n < 0)
+                throw new EOFException("response ended early (missing " + remaining + " bytes)");
             remaining -= n;
             return n;
         }
@@ -386,11 +387,11 @@ public class Net {
             if (chunkRemaining == 0) {
                 if (!firstChunk) {
                     String crlf = readLine(in);
-                    if (crlf == null) throw new EOFException("chunked 响应提前结束");
+                    if (crlf == null) throw new EOFException("chunked response ended early");
                 }
                 firstChunk = false;
                 String sizeLine = readLine(in);
-                if (sizeLine == null) throw new EOFException("chunked 响应提前结束");
+                if (sizeLine == null) throw new EOFException("chunked response ended early");
                 int semi = sizeLine.indexOf(';');
                 if (semi >= 0) sizeLine = sizeLine.substring(0, semi);
                 try {
@@ -407,7 +408,7 @@ public class Net {
             }
             int toRead = (int) Math.min(len, chunkRemaining);
             int n = in.read(b, off, toRead);
-            if (n < 0) throw new EOFException("chunked 响应提前结束");
+            if (n < 0) throw new EOFException("chunked response ended early");
             chunkRemaining -= n;
             return n;
         }

@@ -145,8 +145,8 @@ public class SourceActivity extends BaseActivity {
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
         status.setText(
-                m.error != null
-                        ? m.error
+                m.errorRes != 0
+                        ? m.error()
                         : getString(R.string.source_platforms, m.gameFiles.size()));
     }
 

@@ -13,7 +13,7 @@ import java.io.File;
 public interface CoverSource {
     String id();
 
-    String label();
+    String label(android.content.Context c);
 
     /** 本地缓存文件。可能不存在，调用方自己判断。 */
     File cached(Platform platform, String romBase);

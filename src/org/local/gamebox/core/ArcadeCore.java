@@ -32,7 +32,11 @@ public class ArcadeCore implements CoreSession {
 
     // 方向模式：竖屏游戏的方向输入在板子自己的坐标系里，要不要转、往哪转依赖板子
     private static final int DIR_AUTO = 0, DIR_NEVER = 1, DIR_REVERSE = 2;
-    private static final String[] DIR_LABELS = {"自动", "不旋转", "反向旋转"};
+    private static final int[] DIR_LABEL_RES = {
+        org.local.gamebox.R.string.dir_auto,
+        org.local.gamebox.R.string.dir_never,
+        org.local.gamebox.R.string.dir_reverse
+    };
 
     private final Context ctx;
     private final String romPath;
@@ -257,14 +261,20 @@ public class ArcadeCore implements CoreSession {
 
     @Override
     public String directionModeLabel() {
-        return "方向：" + DIR_LABELS[dirMode];
+        return ctx.getString(
+                org.local.gamebox.R.string.dir_label, ctx.getString(DIR_LABEL_RES[dirMode]));
     }
 
     @Override
     public String cycleDirectionMode() {
-        dirMode = (dirMode + 1) % DIR_LABELS.length;
+        dirMode = (dirMode + 1) % DIR_LABEL_RES.length;
         ctx.getSharedPreferences("gamebox", 0).edit().putInt("arcadeDirMode", dirMode).commit();
-        return "方向：" + DIR_LABELS[dirMode] + (vertical ? "（竖屏游戏）" : "（横屏游戏不受影响）");
+        return ctx.getString(
+                        org.local.gamebox.R.string.dir_label, ctx.getString(DIR_LABEL_RES[dirMode]))
+                + ctx.getString(
+                        vertical
+                                ? org.local.gamebox.R.string.dir_vertical
+                                : org.local.gamebox.R.string.dir_horizontal);
     }
 
     private String statePath() {

@@ -36,12 +36,12 @@ public final class ApkInstall {
             final String fileName,
             final String what) {
         if (busy) {
-            Notify.info("正在下载" + what + "…");
+            Notify.info(from.getString(R.string.apk_downloading, what));
             return;
         }
         busy = true;
         final String sizeText = size > 0 ? String.format("（%.1f MB）", size / 1048576f) : "";
-        Notify.info("开始下载" + what + sizeText);
+        Notify.info(from.getString(R.string.apk_start, what, sizeText));
         new Thread(
                         new Runnable() {
                             @Override
@@ -72,10 +72,15 @@ public final class ApkInstall {
                                     }
                                     if (apk == null) {
                                         Notify.error(
-                                                what + "下载失败：" + (last == null ? "没有可用地址" : null));
+                                                from.getString(
+                                                        R.string.download_fail,
+                                                        from.getString(
+                                                                last == null
+                                                                        ? R.string.apk_no_url
+                                                                        : Fail.textOf(last))));
                                         return;
                                     }
-                                    Notify.success(what + "已下载，正在安装…");
+                                    Notify.success(from.getString(R.string.apk_installing, what));
                                     Intent i = new Intent(Intent.ACTION_VIEW);
                                     i.setDataAndType(
                                             Uri.fromFile(apk),

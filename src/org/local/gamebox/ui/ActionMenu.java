@@ -76,7 +76,7 @@ public class ActionMenu {
         new Menu(a, title, null)
                 .addItems(
                         new Item[] {
-                            new Item(Icons.CLOSE, "取消"),
+                            new Item(Icons.CLOSE, a.getString(org.local.gamebox.R.string.cancel)),
                             new Item(Icons.DELETE, dangerLabel).danger(),
                         },
                         new OnPick() {

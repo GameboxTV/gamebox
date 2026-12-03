@@ -39,7 +39,7 @@ public interface RomSource {
 
     String id(); // "gamebox-feed"
 
-    String label(); // 设置页展示名
+    String label(android.content.Context c); // 设置页展示名
 
     /** 整个平台的目录。 */
     List<RomEntry> catalog(Platform platform) throws Exception;
