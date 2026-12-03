@@ -86,7 +86,7 @@
     <string name="download_count">目录共 %1$d 个游戏</string>
     <string name="download_searching">搜索「%1$s」…</string>
     <string name="download_no_match">没有匹配结果</string>
-    <string name="download_results">搜索「%1$s」：%1$d 个</string>
+    <string name="download_results">搜索「%1$s」：%2$d 个</string>
     <string name="download_row_downloaded">%1$d KB · 已下载</string>
     <string name="download_row_pending">未下载</string>
     <string name="download_exists">已存在：%1$s</string>
@@ -220,7 +220,7 @@
     <string name="feed_err_read_failed">目录读取失败</string>
     <string name="feed_err_bad_schema">这份目录的格式不认识</string>
     <string name="feed_err_no_platform_data">目录里没有这个平台</string>
-    <string name="feed_err_platform_read">平台 %1$s 读取失败</string>
+    <string name="feed_err_platform_read">这个平台读取失败</string>
     <string name="feed_source_label">内容源 %1$s</string>
     <string name="flash_menu_title">游戏菜单</string>
     <string name="flash_menu_mode">切换输入模式</string>

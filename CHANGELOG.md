@@ -2,6 +2,21 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号跟随 `AndroidManifest.xml`。
 
+## [0.10.1] - 2026-12-03
+
+### 修复
+
+- **搜索完崩溃**：`download_results` 的格式串写成了 `搜索「%1$s」：%1$d 个`，
+  第二个占位符指向了字符串参数，`getString` 直接抛 `IllegalFormatConversionException`。
+  改成 `%2$d`。
+- `feed_err_platform_read` 带 `%1$s` 但界面按无参取用，会抛
+  `MissingFormatArgumentException`；改成不带占位符，平台 id 留在日志里。
+
+### 新增
+
+- `tools/check-strings.py`：检查 `getString` / `str` 的参数与 strings.xml 的占位符是否对得上
+  （个数、`%d` 收到字符串字面量），已接进 `mise run check`。
+
 ## [0.10.0] - 2026-12-03
 
 ### 新增

@@ -42,7 +42,10 @@ if [ -n "$GJF" ]; then
     fi
 fi
 
+echo "--- strings"
+python3 tools/check-strings.py
+
 echo "--- pmd"
 pmd check --no-progress --no-cache -d src -R tools/pmd-ruleset.xml -f text
 
-echo "OK: 格式一致，编译无警告，PMD 无违规"
+echo "OK: 格式一致，编译无警告，字符串参数一致，PMD 无违规"

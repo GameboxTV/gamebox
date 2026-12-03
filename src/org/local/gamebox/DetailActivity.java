@@ -50,8 +50,7 @@ public class DetailActivity extends BaseActivity {
                         theme,
                         Icons.ARROW_BACK
                                 + "  "
-                                + getString(
-                                        R.string.detail_title, plat + " / " + g.displayName(), "")),
+                                + getString(R.string.detail_title, plat, g.displayName())),
                 new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout main = new LinearLayout(this);
