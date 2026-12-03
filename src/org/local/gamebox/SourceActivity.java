@@ -225,7 +225,10 @@ public class SourceActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status.setText("切换失败：" + ex.getMessage());
+                                                    android.util.Log.w(
+                                                            "gamebox", "switch source failed", ex);
+                                                    status.setText(
+                                                            getString(R.string.source_switch_fail));
                                                 }
                                             });
                                 }

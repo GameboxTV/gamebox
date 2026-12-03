@@ -328,12 +328,14 @@ public class SettingsActivity extends BaseActivity {
                                                             new Runnable() {
                                                                 @Override
                                                                 public void run() {
+                                                                    android.util.Log.w(
+                                                                            "gamebox",
+                                                                            "catalog verify failed",
+                                                                            e);
                                                                     Notify.error(
                                                                             getString(
                                                                                     R.string
-                                                                                            .settings_verify_fail,
-                                                                                    e
-                                                                                            .getMessage()));
+                                                                                            .settings_verify_fail));
                                                                 }
                                                             });
                                                 }
@@ -538,8 +540,7 @@ public class SettingsActivity extends BaseActivity {
                                                             "gamebox", "update check failed", e);
                                                     Notify.error(
                                                             getString(
-                                                                    R.string.settings_update_fail,
-                                                                    e.getMessage()));
+                                                                    R.string.settings_update_fail));
                                                 }
                                             });
                                 }

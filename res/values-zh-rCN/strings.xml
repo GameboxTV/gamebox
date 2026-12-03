@@ -21,7 +21,7 @@
     <string name="settings_verify_start">正在重读目录…</string>
     <string name="settings_verify_ok">目录正常 · %1$d 个游戏 · %2$s</string>
     <string name="settings_verify_ok_dated">目录正常 · %1$d 个游戏 · %2$s · %3$s</string>
-    <string name="settings_verify_fail">目录读取失败：%1$s</string>
+    <string name="settings_verify_fail">目录读取失败</string>
 
     <string name="settings_section_source">内容源</string>
     <string name="settings_source">内容源</string>
@@ -45,7 +45,7 @@
     <string name="settings_up_to_date">已是最新版 %1$s</string>
     <string name="settings_update_found">发现新版本 %1$s</string>
     <string name="settings_update_action">下载并安装</string>
-    <string name="settings_update_fail">检查更新失败：%1$s</string>
+    <string name="settings_update_fail">检查更新失败</string>
 
     <!-- 内容源网页（手机扫码打开的那一屏） -->
     <string name="source_page_title">内容源 · 游戏盒</string>
@@ -67,10 +67,10 @@
     <string name="source_added">已新增 %1$s</string>
     <string name="source_saved">已保存</string>
     <string name="source_saved_url">已保存，地址已更新</string>
-    <string name="source_save_fail">保存失败：%1$s</string>
+    <string name="source_save_fail">保存失败</string>
     <string name="source_deleted">已删除 %1$s</string>
     <string name="source_switched">已切到 %1$s</string>
-    <string name="source_switch_fail">切换失败：%1$s</string>
+    <string name="source_switch_fail">切换失败</string>
     <string name="source_downloading">下载中 %1$d/%2$d</string>
 
 
@@ -81,7 +81,7 @@
     <string name="hint_menu">操作菜单</string>
     <string name="download_reading">正在读取游戏目录…</string>
     <string name="download_fetching">正在下载游戏目录 %1$d/%2$d  %3$s</string>
-    <string name="download_read_fail">目录读取失败：%1$s</string>
+    <string name="download_read_fail">目录读取失败</string>
     <string name="download_empty">目录是空的</string>
     <string name="download_count">目录共 %1$d 个游戏</string>
     <string name="download_searching">搜索「%1$s」…</string>
@@ -94,7 +94,7 @@
     <string name="download_progress">下载中 %1$d/%2$d</string>
     <string name="download_done">完成：%1$s</string>
     <string name="download_done_full">下载完成：%1$s</string>
-    <string name="download_fail">下载失败：%1$s</string>
+    <string name="download_fail">下载失败</string>
     <string name="menu_play">开始游戏</string>
     <string name="menu_uninstall">删除本地文件</string>
     <string name="menu_detail">查看详情</string>

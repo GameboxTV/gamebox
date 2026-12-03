@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Environment;
 
 import org.local.gamebox.Net;
+import org.local.gamebox.R;
 
 import java.io.File;
 
@@ -70,11 +71,7 @@ public final class ApkInstall {
                                     }
                                     if (apk == null) {
                                         Notify.error(
-                                                what
-                                                        + "下载失败："
-                                                        + (last == null
-                                                                ? "没有可用地址"
-                                                                : last.getMessage()));
+                                                what + "下载失败：" + (last == null ? "没有可用地址" : null));
                                         return;
                                     }
                                     Notify.success(what + "已下载，正在安装…");
@@ -85,7 +82,7 @@ public final class ApkInstall {
                                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                     from.startActivity(i);
                                 } catch (Exception e) {
-                                    Notify.error(what + "下载失败：" + e.getMessage());
+                                    Notify.error(from.getString(R.string.download_fail));
                                 } finally {
                                     busy = false;
                                 }

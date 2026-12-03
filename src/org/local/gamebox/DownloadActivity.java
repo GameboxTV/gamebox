@@ -187,10 +187,9 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status(
-                                                            getString(
-                                                                    R.string.download_read_fail,
-                                                                    e.getMessage()));
+                                                    status(getString(R.string.download_read_fail));
+                                                    android.util.Log.w(
+                                                            "gamebox", "catalog read failed", e);
                                                 }
                                             });
                                 }
@@ -357,14 +356,10 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status(
-                                                            getString(
-                                                                    R.string.download_fail,
-                                                                    ex.getMessage()));
-                                                    Notify.error(
-                                                            getString(
-                                                                    R.string.download_fail,
-                                                                    ex.getMessage()));
+                                                    status(getString(R.string.download_fail));
+                                                    android.util.Log.w(
+                                                            "gamebox", "download failed", ex);
+                                                    Notify.error(getString(R.string.download_fail));
                                                 }
                                             });
                                 }

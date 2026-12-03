@@ -66,7 +66,7 @@ public final class SourceServer {
                 port = p;
                 break;
             } catch (IOException e) {
-                Log.i(TAG, "端口 " + p + " 不可用：" + e.getMessage());
+                Log.i(TAG, "port " + p + " unavailable: " + e.getMessage());
                 closeQuietly();
             }
         }
@@ -86,7 +86,7 @@ public final class SourceServer {
                         "source-server");
         thread.setDaemon(true);
         thread.start();
-        Log.i(TAG, "设置页已开在 " + url());
+        Log.i(TAG, "source page listening on " + url());
         return true;
     }
 
@@ -114,7 +114,7 @@ public final class SourceServer {
                 client = socket.accept();
                 handle(client);
             } catch (Exception e) {
-                if (running.get()) Log.w(TAG, "设置页请求出错：" + e);
+                if (running.get()) Log.w(TAG, "source page request failed: " + e);
             } finally {
                 if (client != null)
                     try {
@@ -214,7 +214,7 @@ public final class SourceServer {
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
-            String err = str(R.string.source_save_fail, ex.getMessage());
+            String err = str(R.string.source_save_fail);
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
@@ -246,7 +246,7 @@ public final class SourceServer {
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
-            String err = str(R.string.source_switch_fail, ex.getMessage());
+            String err = str(R.string.source_switch_fail);
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);

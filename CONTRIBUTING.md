@@ -38,6 +38,32 @@ mise run format     # 重排 src/ 下所有 .java
 3. **不留死代码**：`mise run check` 用 PMD 查未使用的字段/方法/变量/import。
 4. 第三方二进制（`jniLibs/*.so`、`assets/bios/*.zip`）已在仓库里，不要重新上传。
 
+## 文案与日志
+
+界面上的字和给开发者看的信息分开写，别混：
+
+| 内容 | 语言 | 放哪 |
+|---|---|---|
+| 界面文案 | 跟随设备语言 | `res/values/strings.xml`（英文默认）+ `values-zh-rCN`，代码里 `getString(R.string.…)` |
+| 日志（`Log.*`） | 固定英文 | 直接写，不进资源；允许带技术细节 |
+| 异常消息 | 固定英文短语 | 只给日志用，**不要拼进界面提示** |
+
+三条具体要求：
+
+1. 界面提示不接 `e.getMessage()`。捕获异常后，用资源里的一句话告诉用户，细节写日志：
+
+   ```java
+   catch (Exception e) {
+       Log.w(TAG, "download failed: " + e);        // 开发者
+       status(getString(R.string.download_fail));  // 用户
+   }
+   ```
+
+2. 需要区分失败原因时，别让用户读异常串：抛带分类的异常（`Fail.Kind.NETWORK` / `NOT_FOUND`…），
+   界面按分类取对应文案。
+
+3. 带参数的文案用位置索引（`%1$d` / `%1$s`），不要用 `+` 拼 —— 拼了译文就没法调整语序。
+
 ## 提交
 
 信息格式与历史一致：`<type>: <中文摘要>`
@@ -54,6 +80,32 @@ mise run format     # 重排 src/ 下所有 .java
 | `refactor` | 不改行为 |
 
 正文写清「为什么改」，一行一个要点。一个提交只做一件事。
+
+## 文案与日志
+
+界面上的字和给开发者看的信息分开写，别混：
+
+| 内容 | 语言 | 放哪 |
+|---|---|---|
+| 界面文案 | 跟随设备语言 | `res/values/strings.xml`（英文默认）+ `values-zh-rCN`，代码里 `getString(R.string.…)` |
+| 日志（`Log.*`） | 固定英文 | 直接写，不进资源；允许带技术细节 |
+| 异常消息 | 固定英文短语 | 只给日志用，**不要拼进界面提示** |
+
+三条具体要求：
+
+1. 界面提示不接 `e.getMessage()`。捕获异常后，用资源里的一句话告诉用户，细节写日志：
+
+   ```java
+   catch (Exception e) {
+       Log.w(TAG, "download failed: " + e);        // 开发者
+       status(getString(R.string.download_fail));  // 用户
+   }
+   ```
+
+2. 需要区分失败原因时，别让用户读异常串：抛带分类的异常（`Fail.Kind.NETWORK` / `NOT_FOUND`…），
+   界面按分类取对应文案。
+
+3. 带参数的文案用位置索引（`%1$d` / `%1$s`），不要用 `+` 拼 —— 拼了译文就没法调整语序。
 
 ## 提交 PR 之前
 
