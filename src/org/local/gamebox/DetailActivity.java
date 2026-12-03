@@ -48,7 +48,10 @@ public class DetailActivity extends BaseActivity {
                 TopBar.build(
                         this,
                         theme,
-                        Icons.ARROW_BACK + "  游戏盒 / " + plat + " / " + g.displayName()),
+                        Icons.ARROW_BACK
+                                + "  "
+                                + getString(
+                                        R.string.detail_title, plat + " / " + g.displayName(), "")),
                 new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout main = new LinearLayout(this);
@@ -89,10 +92,10 @@ public class DetailActivity extends BaseActivity {
         acts.setOrientation(LinearLayout.VERTICAL);
         acts.setPadding(0, Ui.dp(16), 0, 0);
         String[][] defs = {
-            {Icons.PLAY_ARROW, "开始游戏"},
-            {Icons.EDIT, "重命名"},
-            {Icons.REFRESH, "刷新封面"},
-            {Icons.DELETE, "删除游戏"},
+            {Icons.PLAY_ARROW, getString(R.string.menu_play)},
+            {Icons.EDIT, getString(R.string.menu_rename)},
+            {Icons.REFRESH, getString(R.string.menu_refresh_cover)},
+            {Icons.DELETE, getString(R.string.menu_delete_game)},
         };
         for (int i = 0; i < defs.length; i++) {
             final int idx = i;
@@ -149,7 +152,9 @@ public class DetailActivity extends BaseActivity {
                 HintBar.build(
                         this,
                         new String[][] {
-                            {"A", "确认"}, {"Y", "操作菜单"}, {"B", "返回"},
+                            {"A", getString(R.string.hint_ok)},
+                            {"Y", getString(R.string.hint_menu)},
+                            {"B", getString(R.string.hint_back)},
                         }));
         setContentView(root);
         render();
@@ -157,18 +162,26 @@ public class DetailActivity extends BaseActivity {
 
     private void render() {
         nameView.setText(g.displayName());
-        badgeView.setText(g.platform + "  ·  已下载");
+        badgeView.setText(g.platform + "  ·  " + getString(R.string.detail_downloaded));
 
         StringBuilder m = new StringBuilder();
-        m.append("ROM    ").append(g.romBase).append(".zip\n");
-        m.append("大小    ").append(g.size / 1024).append(" KB\n");
-        m.append("封面    ")
+        m.append(getString(R.string.detail_rom)).append("    ").append(g.romBase).append(".zip\n");
+        m.append(getString(R.string.detail_size))
+                .append("    ")
+                .append(g.size / 1024)
+                .append(" KB\n");
+        m.append(getString(R.string.detail_cover))
+                .append("    ")
                 .append(
                         "ok".equals(g.coverState)
-                                ? "已刮削"
-                                : ("missing".equals(g.coverState) ? "上游无封面" : "未刮削"))
+                                ? getString(R.string.detail_scraped)
+                                : ("missing".equals(g.coverState)
+                                        ? getString(R.string.detail_no_cover_upstream)
+                                        : getString(R.string.detail_not_scraped)))
                 .append("\n");
-        m.append("上次游玩    ").append(g.lastPlayed > 0 ? ago(g.lastPlayed) : "从未");
+        m.append(getString(R.string.detail_last_played))
+                .append("    ")
+                .append(g.lastPlayed > 0 ? ago(g.lastPlayed) : getString(R.string.detail_never));
         metaView.setText(m);
 
         cover.setImageBitmap(null);
@@ -177,12 +190,12 @@ public class DetailActivity extends BaseActivity {
         if (bm != null) cover.setImageBitmap(bm);
     }
 
-    private static String ago(long t) {
+    private String ago(long t) {
         long min = (System.currentTimeMillis() - t) / 60000;
-        if (min < 60) return min + " 分钟前";
+        if (min < 60) return getString(R.string.hall_minutes_ago, min);
         long h = min / 60;
-        if (h < 24) return h + " 小时前";
-        return (h / 24) + " 天前";
+        if (h < 24) return getString(R.string.hall_hours_ago, h);
+        return getString(R.string.hall_days_ago, h / 24);
     }
 
     private void doAction(int i) {
@@ -193,14 +206,14 @@ public class DetailActivity extends BaseActivity {
             case 1:
                 ActionMenu.input(
                         this,
-                        "重命名",
+                        getString(R.string.menu_rename),
                         g.displayName(),
                         new ActionMenu.OnText() {
                             @Override
                             public void onText(String text) {
                                 Library.rename(g, text);
                                 render();
-                                Notify.success("已重命名");
+                                Notify.success(getString(R.string.renamed));
                             }
                         });
                 break;
@@ -211,24 +224,26 @@ public class DetailActivity extends BaseActivity {
                             @Override
                             public void run() {
                                 render();
-                                if ("ok".equals(g.coverState)) Notify.success("封面已更新");
-                                else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
-                                else Notify.error("封面获取失败，请稍后重试");
+                                if ("ok".equals(g.coverState))
+                                    Notify.success(getString(R.string.cover_updated));
+                                else if ("missing".equals(g.coverState))
+                                    Notify.error(getString(R.string.cover_missing));
+                                else Notify.error(getString(R.string.cover_fail));
                             }
                         });
                 break;
             case 3:
                 ActionMenu.confirm(
                         this,
-                        "删除 " + g.displayName() + "？",
-                        "删除游戏",
+                        getString(R.string.delete_ask, g.displayName()),
+                        getString(R.string.menu_delete_game),
                         new Runnable() {
                             @Override
                             public void run() {
                                 if (Library.delete(g)) {
-                                    Notify.success("已删除");
+                                    Notify.success(getString(R.string.deleted));
                                     finish();
-                                } else Notify.error("删除失败");
+                                } else Notify.error(getString(R.string.delete_fail));
                             }
                         });
                 break;

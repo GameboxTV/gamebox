@@ -54,7 +54,8 @@ public class HallActivity extends BaseActivity {
         root.setBackgroundColor(Theme.BG1);
 
         root.addView(
-                TopBar.build(this, theme, "游戏盒  GAME BOX"), new LinearLayout.LayoutParams(-1, -2));
+                TopBar.build(this, theme, getString(R.string.hall_title)),
+                new LinearLayout.LayoutParams(-1, -2));
 
         tabsBar = new LinearLayout(this);
         tabsBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -72,7 +73,7 @@ public class HallActivity extends BaseActivity {
                     });
         }
         makeTab(
-                Icons.SEARCH + "  搜索",
+                Icons.SEARCH + "  " + getString(R.string.tab_search),
                 new Runnable() {
                     @Override
                     public void run() {
@@ -80,7 +81,7 @@ public class HallActivity extends BaseActivity {
                     }
                 });
         makeTab(
-                Icons.DOWNLOAD + "  下载",
+                Icons.DOWNLOAD + "  " + getString(R.string.tab_download),
                 new Runnable() {
                     @Override
                     public void run() {
@@ -88,7 +89,7 @@ public class HallActivity extends BaseActivity {
                     }
                 });
         makeTab(
-                Icons.SETTINGS + "  设置",
+                Icons.SETTINGS + "  " + getString(R.string.tab_settings),
                 new Runnable() {
                     @Override
                     public void run() {
@@ -141,7 +142,10 @@ public class HallActivity extends BaseActivity {
                 HintBar.build(
                         this,
                         new String[][] {
-                            {"A", "开始游戏"}, {"Y", "操作菜单"}, {"X", "下载"}, {"B", "退出"},
+                            {"A", getString(R.string.menu_play)},
+                            {"Y", getString(R.string.hint_menu)},
+                            {"X", getString(R.string.hint_download)},
+                            {"B", getString(R.string.hint_exit)},
                         }));
 
         setContentView(root);
@@ -174,7 +178,7 @@ public class HallActivity extends BaseActivity {
                                                 });
                                     }
                                 } catch (Exception e) {
-                                    android.util.Log.w("gamebox", "目录同步失败：" + e);
+                                    android.util.Log.w("gamebox", "feed sync failed: " + e);
                                 }
                                 try {
                                     ProviderRegistry.rom().probe();
@@ -250,7 +254,7 @@ public class HallActivity extends BaseActivity {
 
     private void loadGames(final boolean focusGridAfterLoad) {
         final long gen = ++scanGen;
-        detailName.setText("扫描中…");
+        detailName.setText(getString(R.string.hall_scanning));
         detailSub.setText("");
         new Thread(
                         new Runnable() {
@@ -279,13 +283,16 @@ public class HallActivity extends BaseActivity {
                                                         posterGrid.syncSelection();
                                                     }
                                                 } else {
-                                                    detailName.setText("这个平台还没有游戏");
+                                                    detailName.setText(
+                                                            getString(
+                                                                    R.string.hall_empty_platform));
                                                     detailSub.setText(
-                                                            "按 X 去下载，或把 zip 放进 "
-                                                                    + Library.romDir(
+                                                            getString(
+                                                                    R.string.hall_empty_hint,
+                                                                    Library.romDir(
                                                                                     PLATFORMS[
                                                                                             platform])
-                                                                            .getPath());
+                                                                            .getPath()));
                                                     if (focusGridAfterLoad
                                                             || cur == null
                                                             || cur == posterGrid) {
@@ -346,17 +353,18 @@ public class HallActivity extends BaseActivity {
                 .append("   ·   ")
                 .append(g.size / 1024)
                 .append(" KB");
-        if (g.lastPlayed > 0) sb.append("   ·   上次游玩 ").append(ago(g.lastPlayed));
+        if (g.lastPlayed > 0)
+            sb.append("   ·   ").append(getString(R.string.hall_last_played, ago(g.lastPlayed)));
         detailSub.setText(sb.toString());
     }
 
-    private static String ago(long t) {
+    private String ago(long t) {
         long d = System.currentTimeMillis() - t;
         long min = d / 60000;
-        if (min < 60) return min + " 分钟前";
+        if (min < 60) return getString(R.string.hall_minutes_ago, min);
         long h = min / 60;
-        if (h < 24) return h + " 小时前";
-        return (h / 24) + " 天前";
+        if (h < 24) return getString(R.string.hall_hours_ago, h);
+        return getString(R.string.hall_days_ago, h / 24);
     }
 
     private void launch(int pos) {
@@ -390,11 +398,12 @@ public class HallActivity extends BaseActivity {
                 this,
                 g.displayName(),
                 new ActionMenu.Item[] {
-                    new ActionMenu.Item(Icons.PLAY_ARROW, "开始游戏"),
-                    new ActionMenu.Item(Icons.INFO, "查看详情"),
-                    new ActionMenu.Item(Icons.EDIT, "重命名"),
-                    new ActionMenu.Item(Icons.REFRESH, "刷新封面"),
-                    new ActionMenu.Item(Icons.DELETE, "删除游戏").danger(),
+                    new ActionMenu.Item(Icons.PLAY_ARROW, getString(R.string.menu_play)),
+                    new ActionMenu.Item(Icons.INFO, getString(R.string.menu_detail)),
+                    new ActionMenu.Item(Icons.EDIT, getString(R.string.menu_rename)),
+                    new ActionMenu.Item(Icons.REFRESH, getString(R.string.menu_refresh_cover)),
+                    new ActionMenu.Item(Icons.DELETE, getString(R.string.menu_delete_game))
+                            .danger(),
                 },
                 new ActionMenu.OnPick() {
                     @Override
@@ -423,7 +432,7 @@ public class HallActivity extends BaseActivity {
     private void rename(final GameEntry g) {
         ActionMenu.input(
                 this,
-                "重命名",
+                getString(R.string.menu_rename),
                 g.displayName(),
                 new ActionMenu.OnText() {
                     @Override
@@ -431,7 +440,8 @@ public class HallActivity extends BaseActivity {
                         Library.rename(g, text);
                         posterGrid.notifyChanged();
                         showDetail(posterGrid.getSelectedItemPosition());
-                        if (g.customName.length() > 0) Notify.success("已重命名为 " + g.customName);
+                        if (g.customName.length() > 0)
+                            Notify.success(getString(R.string.hall_renamed, g.customName));
                     }
                 });
     }
@@ -444,9 +454,11 @@ public class HallActivity extends BaseActivity {
                     @Override
                     public void run() {
                         posterGrid.notifyChanged();
-                        if ("ok".equals(g.coverState)) Notify.success("封面已更新");
-                        else if ("missing".equals(g.coverState)) Notify.error("没有找到封面");
-                        else Notify.error("封面获取失败，请稍后重试");
+                        if ("ok".equals(g.coverState))
+                            Notify.success(getString(R.string.cover_updated));
+                        else if ("missing".equals(g.coverState))
+                            Notify.error(getString(R.string.cover_missing));
+                        else Notify.error(getString(R.string.cover_fail));
                     }
                 });
     }
@@ -454,16 +466,16 @@ public class HallActivity extends BaseActivity {
     private void delete(final GameEntry g) {
         ActionMenu.confirm(
                 this,
-                "删除 " + g.displayName() + "？此操作不可恢复",
-                "删除游戏",
+                getString(R.string.hall_delete_confirm, g.displayName()),
+                getString(R.string.menu_delete_game),
                 new Runnable() {
                     @Override
                     public void run() {
                         if (Library.delete(g)) {
-                            Notify.success("已删除 " + g.displayName());
+                            Notify.success(getString(R.string.hall_deleted, g.displayName()));
                             loadGames();
                         } else {
-                            Notify.error("删除失败");
+                            Notify.error(getString(R.string.delete_fail));
                         }
                     }
                 });

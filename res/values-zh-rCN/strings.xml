@@ -126,4 +126,33 @@
     <string name="fail_verify">下载到的文件不完整</string>
     <string name="fail_io">读写失败</string>
     <string name="fail_bad_address">这个地址不能用</string>
+
+    <!-- 大厅 -->
+    <string name="hall_title">游戏盒  GAME BOX</string>
+    <string name="tab_search">搜索</string>
+    <string name="tab_download">下载</string>
+    <string name="tab_settings">设置</string>
+    <string name="hint_exit">退出</string>
+    <string name="hall_scanning">扫描中…</string>
+    <string name="hall_empty_platform">这个平台还没有游戏</string>
+    <string name="hall_empty_hint">按 X 去下载，或把 zip 放进 %1$s</string>
+    <string name="hall_last_played">上次游玩 %1$s</string>
+    <string name="hall_minutes_ago">%1$d 分钟前</string>
+    <string name="hall_hours_ago">%1$d 小时前</string>
+    <string name="hall_days_ago">%1$d 天前</string>
+    <string name="hall_renamed">已重命名为 %1$s</string>
+    <string name="hall_delete_confirm">删除 %1$s？此操作不可恢复</string>
+    <string name="hall_deleted">已删除 %1$s</string>
+
+    <!-- 详情页 -->
+    <string name="detail_title">%1$s / %2$s</string>
+    <string name="detail_downloaded">已下载</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_cover">封面</string>
+    <string name="detail_rom">ROM</string>
+    <string name="detail_scraped">已刮削</string>
+    <string name="detail_no_cover_upstream">上游无封面</string>
+    <string name="detail_not_scraped">未刮削</string>
+    <string name="detail_last_played">上次游玩</string>
+    <string name="detail_never">从未</string>
 </resources>

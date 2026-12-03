@@ -134,4 +134,33 @@
     <string name="fail_verify">The downloaded file is incomplete</string>
     <string name="fail_io">File access failed</string>
     <string name="fail_bad_address">That address cannot be used</string>
+
+    <!-- 大厅 -->
+    <string name="hall_title">GameBox  GAME BOX</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_download">Download</string>
+    <string name="tab_settings">Settings</string>
+    <string name="hint_exit">Exit</string>
+    <string name="hall_scanning">Scanning…</string>
+    <string name="hall_empty_platform">No games for this platform yet</string>
+    <string name="hall_empty_hint">Press X to download, or drop a zip into %1$s</string>
+    <string name="hall_last_played">Last played %1$s</string>
+    <string name="hall_minutes_ago">%1$d min ago</string>
+    <string name="hall_hours_ago">%1$d h ago</string>
+    <string name="hall_days_ago">%1$d d ago</string>
+    <string name="hall_renamed">Renamed to %1$s</string>
+    <string name="hall_delete_confirm">Delete %1$s? This cannot be undone.</string>
+    <string name="hall_deleted">Deleted %1$s</string>
+
+    <!-- 详情页 -->
+    <string name="detail_title">%1$s / %2$s</string>
+    <string name="detail_downloaded">Downloaded</string>
+    <string name="detail_size">Size</string>
+    <string name="detail_cover">Cover</string>
+    <string name="detail_rom">ROM</string>
+    <string name="detail_scraped">Scraped</string>
+    <string name="detail_no_cover_upstream">No cover upstream</string>
+    <string name="detail_not_scraped">Not scraped</string>
+    <string name="detail_last_played">Last played</string>
+    <string name="detail_never">Never</string>
 </resources>
