@@ -50,7 +50,7 @@ public class Net {
         Response r = openHttp("GET", url, readTimeoutMs);
         try {
             if (r.code == 404) return null;
-            if (r.code != 200) throw new IOException("HTTP " + r.code);
+            if (r.code != 200) throw new Fail(Fail.Kind.NETWORK, "HTTP " + r.code);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             int n;
@@ -78,7 +78,7 @@ public class Net {
         try {
             if (r.code == 404) return null;
             if (r.code != 200)
-                throw new IOException("HTTP " + r.code + "（" + host(r.finalUrl) + "）");
+                throw new Fail(Fail.Kind.NETWORK, "HTTP " + r.code + " " + host(r.finalUrl));
 
             long total = r.contentLength;
             CRC32 crc = expectedCrc32 == null ? null : new CRC32();
@@ -100,18 +100,18 @@ public class Net {
             long got = tmp.length();
             if (expectedSize > 0 && got != expectedSize) {
                 tmp.delete();
-                throw new IOException("大小不符（" + got + " ≠ " + expectedSize + " 字节）");
+                throw new Fail(Fail.Kind.VERIFY, "size " + got + " != " + expectedSize);
             }
             if (crc != null) {
                 String have = String.format(Locale.US, "%08x", crc.getValue());
                 if (!have.equalsIgnoreCase(expectedCrc32)) {
                     tmp.delete();
-                    throw new IOException("crc32 不符（" + have + " ≠ " + expectedCrc32 + "）");
+                    throw new Fail(Fail.Kind.VERIFY, "crc32 " + have + " != " + expectedCrc32);
                 }
             }
             if (!tmp.renameTo(dest)) {
                 tmp.delete();
-                throw new IOException("重命名失败");
+                throw new Fail(Fail.Kind.IO, "rename failed");
             }
             return dest;
         } catch (IOException e) {
@@ -142,13 +142,13 @@ public class Net {
                 String loc = r.location;
                 r.close();
                 if (loc == null || loc.isEmpty())
-                    throw new IOException("HTTP " + r.code + " 缺少 Location");
+                    throw new Fail(Fail.Kind.NETWORK, "HTTP " + r.code + " without Location");
                 cur = new URL(new URL(cur), loc).toString();
                 continue;
             }
             return r;
         }
-        throw new IOException("重定向次数过多（" + host(cur) + "）");
+        throw new Fail(Fail.Kind.NETWORK, "too many redirects: " + host(cur));
     }
 
     private static Response openOnce(String method, String url, int readTimeoutMs)
@@ -158,7 +158,7 @@ public class Net {
         boolean isHttps;
         if ("https".equals(scheme)) isHttps = true;
         else if ("http".equals(scheme)) isHttps = false;
-        else throw new IOException("不支持的协议：" + scheme);
+        else throw new Fail(Fail.Kind.NETWORK, "unsupported scheme: " + scheme);
 
         String host = u.getHost();
         int port = u.getPort();
@@ -250,7 +250,7 @@ public class Net {
 
     private static int parseStatusCode(String statusLine) throws IOException {
         int sp1 = statusLine.indexOf(' ');
-        if (sp1 < 0) throw new IOException("非法 HTTP 响应行：" + statusLine);
+        if (sp1 < 0) throw new Fail(Fail.Kind.NETWORK, "bad status line: " + statusLine);
         int i = sp1 + 1;
         while (i < statusLine.length() && statusLine.charAt(i) == ' ') i++;
         int sp2 = statusLine.indexOf(' ', i);
@@ -258,7 +258,7 @@ public class Net {
         try {
             return Integer.parseInt(num);
         } catch (NumberFormatException e) {
-            throw new IOException("非法 HTTP 状态码：" + statusLine);
+            throw new Fail(Fail.Kind.NETWORK, "bad status code: " + statusLine);
         }
     }
 
@@ -269,7 +269,7 @@ public class Net {
         while ((b = in.read()) != -1) {
             any = true;
             if (b == '\n') break;
-            if (buf.size() >= 16384) throw new IOException("HTTP 响应头过长");
+            if (buf.size() >= 16384) throw new Fail(Fail.Kind.NETWORK, "response headers too long");
             buf.write(b);
         }
         if (!any) return null;
@@ -396,7 +396,7 @@ public class Net {
                 try {
                     chunkRemaining = Long.parseLong(sizeLine.trim(), 16);
                 } catch (NumberFormatException e) {
-                    throw new IOException("非法 chunk 长度：" + sizeLine);
+                    throw new Fail(Fail.Kind.NETWORK, "bad chunk size: " + sizeLine);
                 }
                 if (chunkRemaining == 0) {
                     String trailer;

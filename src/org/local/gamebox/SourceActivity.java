@@ -228,7 +228,9 @@ public class SourceActivity extends BaseActivity {
                                                     android.util.Log.w(
                                                             "gamebox", "switch source failed", ex);
                                                     status.setText(
-                                                            getString(R.string.source_switch_fail));
+                                                            getString(
+                                                                    R.string.source_switch_fail,
+                                                                    getString(Fail.textOf(ex))));
                                                 }
                                             });
                                 }

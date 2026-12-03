@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import org.local.gamebox.App;
+import org.local.gamebox.Fail;
 import org.local.gamebox.Net;
 
 import java.io.File;
@@ -137,7 +138,7 @@ public final class Source {
         java.util.List<Entry> list = all();
         String u = normalize(url);
         for (Entry old : list) {
-            if (u.equals(old.url)) throw new IOException("这个地址已经在列表里了");
+            if (u.equals(old.url)) throw new Fail(Fail.Kind.BAD_INPUT, "url already in list");
         }
         Entry e = new Entry();
         e.id = nextId(list);
@@ -248,7 +249,7 @@ public final class Source {
     public static InputStream open(String relPath) throws IOException {
         synchronized (DIR_LOCK) {
             File f = new File(dir(), relPath);
-            if (!f.isFile()) throw new IOException("目录文件不存在：" + relPath);
+            if (!f.isFile()) throw new Fail(Fail.Kind.IO, "missing cache file: " + relPath);
             return new FileInputStream(f);
         }
     }
@@ -276,7 +277,7 @@ public final class Source {
             return ensureInstalled(null);
         }
         Context ctx = App.ctx();
-        if (ctx == null) throw new IOException("没有 context");
+        if (ctx == null) throw new Fail(Fail.Kind.IO, "no context");
 
         Feed.Manifest cur = Feed.manifest();
         File tmpManifest = File.createTempFile("manifest-", ".json.gz", ctx.getCacheDir());
@@ -314,14 +315,14 @@ public final class Source {
         synchronized (INSTALL_LOCK) {
             File tmp = new File(ctx.getFilesDir(), "feeddata.new");
             delete(tmp);
-            if (!tmp.mkdirs()) throw new IOException("建不了目录");
+            if (!tmp.mkdirs()) throw new Fail(Fail.Kind.IO, "cannot create feed dir");
 
             // 1. 清单
             if (cb != null) cb.onStep(0, 1, "manifest.json.gz");
             File manifestFile = new File(tmp, Feed.MANIFEST);
             if (Net.getFile(base, manifestFile, 0, null, 30000, null) == null) {
                 delete(tmp);
-                throw new IOException("这个地址没有 manifest.json.gz");
+                throw new Fail(Fail.Kind.NOT_FOUND, "no manifest.json.gz");
             }
             Feed.Manifest m;
             InputStream in = new FileInputStream(manifestFile);
@@ -332,11 +333,11 @@ public final class Source {
             }
             if (m.error != null) {
                 delete(tmp);
-                throw new IOException(m.error);
+                throw new Fail(Fail.Kind.BAD_FEED, m.error);
             }
             if (m.gameFiles.isEmpty()) {
                 delete(tmp);
-                throw new IOException("清单里一个平台都没有");
+                throw new Fail(Fail.Kind.BAD_FEED, "manifest lists no platform");
             }
 
             // 2. 各分片（i18n / 条目）。清单里是绝对地址，落地目录按平台 id 定（本地布局是软件的事）。
@@ -358,12 +359,12 @@ public final class Source {
                 delete(old);
                 if (dir.exists() && !dir.renameTo(old)) {
                     delete(tmp);
-                    throw new IOException("切换失败（备份旧目录）");
+                    throw new Fail(Fail.Kind.IO, "cannot back up old feed dir");
                 }
                 if (!tmp.renameTo(dir)) {
                     if (old.exists()) old.renameTo(dir);
                     delete(tmp);
-                    throw new IOException("切换失败（重命名）");
+                    throw new Fail(Fail.Kind.IO, "cannot rename new feed dir");
                 }
             }
             delete(old);
@@ -406,18 +407,18 @@ public final class Source {
         File dest = new File(tmp, rel);
         File parent = dest.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-            throw new IOException("建不了目录 " + rel);
+            throw new Fail(Fail.Kind.IO, "cannot create dir " + rel);
         }
         if (Net.getFile(url, dest, 0, null, 60000, null) == null) {
-            throw new IOException("下载失败（404）：" + url);
+            throw new Fail(Fail.Kind.NOT_FOUND, "404 " + url);
         }
-        if (dest.length() <= 0) throw new IOException("下载到空文件：" + url);
+        if (dest.length() <= 0) throw new Fail(Fail.Kind.VERIFY, "empty file: " + url);
     }
 
     /** 规范化成清单地址：补 https://；目录形式补上 manifest.json.gz。 */
     static String normalize(String url) throws IOException {
         String u = url == null ? "" : url.trim();
-        if (u.length() == 0) throw new IOException("地址是空的");
+        if (u.length() == 0) throw new Fail(Fail.Kind.BAD_INPUT, "empty url");
         if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
         if (u.endsWith("/")) {
             u = u + Feed.MANIFEST;

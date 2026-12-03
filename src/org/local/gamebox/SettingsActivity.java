@@ -335,7 +335,11 @@ public class SettingsActivity extends BaseActivity {
                                                                     Notify.error(
                                                                             getString(
                                                                                     R.string
-                                                                                            .settings_verify_fail));
+                                                                                            .settings_verify_fail,
+                                                                                    getString(
+                                                                                            Fail
+                                                                                                    .textOf(
+                                                                                                            e))));
                                                                 }
                                                             });
                                                 }
@@ -540,7 +544,8 @@ public class SettingsActivity extends BaseActivity {
                                                             "gamebox", "update check failed", e);
                                                     Notify.error(
                                                             getString(
-                                                                    R.string.settings_update_fail));
+                                                                    R.string.settings_update_fail,
+                                                                    getString(Fail.textOf(e))));
                                                 }
                                             });
                                 }

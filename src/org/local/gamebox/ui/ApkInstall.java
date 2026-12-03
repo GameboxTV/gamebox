@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
 
+import org.local.gamebox.Fail;
 import org.local.gamebox.Net;
 import org.local.gamebox.R;
 
@@ -82,7 +83,10 @@ public final class ApkInstall {
                                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                     from.startActivity(i);
                                 } catch (Exception e) {
-                                    Notify.error(from.getString(R.string.download_fail));
+                                    Notify.error(
+                                            from.getString(
+                                                    R.string.download_fail,
+                                                    from.getString(Fail.textOf(e))));
                                 } finally {
                                     busy = false;
                                 }

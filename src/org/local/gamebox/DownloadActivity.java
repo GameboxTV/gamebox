@@ -187,7 +187,10 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status(getString(R.string.download_read_fail));
+                                                    status(
+                                                            getString(
+                                                                    R.string.download_read_fail,
+                                                                    getString(Fail.textOf(e))));
                                                     android.util.Log.w(
                                                             "gamebox", "catalog read failed", e);
                                                 }
@@ -356,10 +359,16 @@ public class DownloadActivity extends BaseActivity {
                                             new Runnable() {
                                                 @Override
                                                 public void run() {
-                                                    status(getString(R.string.download_fail));
+                                                    status(
+                                                            getString(
+                                                                    R.string.download_fail,
+                                                                    getString(Fail.textOf(ex))));
                                                     android.util.Log.w(
                                                             "gamebox", "download failed", ex);
-                                                    Notify.error(getString(R.string.download_fail));
+                                                    Notify.error(
+                                                            getString(
+                                                                    R.string.download_fail,
+                                                                    getString(Fail.textOf(ex))));
                                                 }
                                             });
                                 }

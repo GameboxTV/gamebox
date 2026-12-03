@@ -3,6 +3,7 @@ package org.local.gamebox.ui;
 import android.util.Log;
 
 import org.local.gamebox.App;
+import org.local.gamebox.Fail;
 import org.local.gamebox.R;
 import org.local.gamebox.Theme;
 import org.local.gamebox.feed.Feed;
@@ -214,7 +215,7 @@ public final class SourceServer {
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
-            String err = str(R.string.source_save_fail);
+            String err = str(R.string.source_save_fail, str(Fail.textOf(ex)));
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
@@ -246,7 +247,7 @@ public final class SourceServer {
             status.onChange(ok);
             redirect(s, "/?done=" + escape(ok));
         } catch (Exception ex) {
-            String err = str(R.string.source_switch_fail);
+            String err = str(R.string.source_switch_fail, str(Fail.textOf(ex)));
             Log.w(TAG, err);
             status.onChange(err);
             renderHome(s, err);
