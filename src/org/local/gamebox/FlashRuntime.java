@@ -81,23 +81,22 @@ public final class FlashRuntime {
             // 运行时够了，还差真正执行 SWF 的那个插件（Adobe 的不由我们分发）
             if (packageVersion(from, PLUGIN_PKG) < PLUGIN_MIN_VERSION) {
                 org.local.gamebox.ui.Notify.error(
-                        "需要先安装 Adobe Flash Player 11.1（" + PLUGIN_PKG + "）");
+                        from.getString(R.string.flash_need_adobe, PLUGIN_PKG));
                 return;
             }
             launch(from, g);
             return;
         }
         if (plugin == null) {
-            org.local.gamebox.ui.Notify.error("当前内容源没有提供 Flash 运行时组件");
+            org.local.gamebox.ui.Notify.error(from.getString(R.string.flash_no_component));
             return;
         }
         if (!plugin.runnableOn(android.os.Build.VERSION.SDK_INT, abi())) {
             org.local.gamebox.ui.Notify.error(
-                    "这台机器装不了 Flash 组件（"
-                            + (plugin.abi != null ? plugin.abi : "?")
-                            + " / minSdk "
-                            + plugin.minSdk
-                            + "）");
+                    from.getString(
+                            R.string.flash_unsupported,
+                            plugin.abi != null ? plugin.abi : "?",
+                            plugin.minSdk));
             return;
         }
         // 需要装 / 需要升级
@@ -124,7 +123,9 @@ public final class FlashRuntime {
                 plugin.size,
                 plugin.crc32,
                 "gamebox-flash-runtime.apk",
-                upgrade ? "Flash 组件升级" : "Flash 组件");
+                upgrade
+                        ? from.getString(R.string.flash_component_upgrade)
+                        : from.getString(R.string.flash_component));
     }
 
     /**
@@ -135,7 +136,7 @@ public final class FlashRuntime {
     public static boolean launch(Activity from, GameEntry g) {
         if (g == null || g.file == null) return false;
         if (!installed(from)) {
-            org.local.gamebox.ui.Notify.error("需要先安装 Flash 运行时组件");
+            org.local.gamebox.ui.Notify.error(from.getString(R.string.flash_runtime_missing));
             return false;
         }
         Intent i = new Intent(Intent.ACTION_VIEW);
@@ -169,6 +170,8 @@ public final class FlashRuntime {
     /** 供设置页/提示用的一句话状态。 */
     public static String status(Context c) {
         int v = versionCode(c);
-        return v > 0 ? "Flash 运行时已安装（versionCode " + v + "）" : "Flash 运行时未安装";
+        return v > 0
+                ? c.getString(R.string.flash_installed, v)
+                : c.getString(R.string.flash_not_installed);
     }
 }

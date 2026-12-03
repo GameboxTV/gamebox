@@ -44,7 +44,8 @@ public class SourceActivity extends BaseActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Theme.BG1);
         root.addView(
-                TopBar.build(this, theme, Icons.ARROW_BACK + "  游戏盒 / 内容源"),
+                TopBar.build(
+                        this, theme, Icons.ARROW_BACK + "  " + getString(R.string.source_tv_title)),
                 new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout body = new LinearLayout(this);
@@ -58,7 +59,7 @@ public class SourceActivity extends BaseActivity {
         TextView current = new TextView(this);
         current.setTextSize(13);
         current.setTextColor(Theme.TEXT3);
-        current.setText("当前源");
+        current.setText(getString(R.string.source_tv_current));
         left.addView(current);
 
         where = new TextView(this);
@@ -76,14 +77,14 @@ public class SourceActivity extends BaseActivity {
         how.setTextSize(13);
         how.setTextColor(Theme.TEXT2);
         how.setPadding(0, Ui.dp(10), 0, 0);
-        how.setText("确认键切换。新增、改名、删除在手机网页上做。");
+        how.setText(getString(R.string.source_tv_hint));
         left.addView(how);
 
         TextView addrLabel = new TextView(this);
         addrLabel.setTextSize(13);
         addrLabel.setTextColor(Theme.TEXT3);
         addrLabel.setPadding(0, Ui.dp(18), 0, Ui.dp(4));
-        addrLabel.setText("手机扫码管理内容源");
+        addrLabel.setText(getString(R.string.source_tv_scan));
         left.addView(addrLabel);
 
         addr = new TextView(this);
@@ -106,7 +107,7 @@ public class SourceActivity extends BaseActivity {
         body.addView(qr, qlp);
 
         root.addView(body, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(HintBar.build(this, new String[][] {{"B", "返回"}}));
+        root.addView(HintBar.build(this, new String[][] {{"B", getString(R.string.hint_back)}}));
         setContentView(root);
 
         where.setText(Source.label());
@@ -134,8 +135,8 @@ public class SourceActivity extends BaseActivity {
         String url = ok ? server.url() : null;
         refresh();
         if (url == null) {
-            addr.setText("没有网络");
-            status.setText("连上 WiFi 后再进这一屏");
+            addr.setText(getString(R.string.source_no_network));
+            status.setText(getString(R.string.source_need_wifi));
             qr.setVisibility(View.GONE);
             return;
         }
@@ -143,18 +144,21 @@ public class SourceActivity extends BaseActivity {
         qr.setVisibility(View.VISIBLE);
         qr.setImageBitmap(qrBitmap(url));
         Feed.Manifest m = Feed.manifest();
-        status.setText(m.error != null ? m.error : ("目录 " + m.gameFiles.size() + " 个平台"));
+        status.setText(
+                m.error != null
+                        ? m.error
+                        : getString(R.string.source_platforms, m.gameFiles.size()));
     }
 
     /** 重画「当前源 + 源列表」。 */
     private void refresh() {
         java.util.List<Source.Entry> entries = Source.all();
-        where.setText(entries.isEmpty() ? "还没有内容源" : Source.label());
+        where.setText(entries.isEmpty() ? getString(R.string.source_empty) : Source.label());
         if (list == null) return;
         list.removeAllViews();
         if (entries.isEmpty()) {
             TextView hint = new TextView(this);
-            hint.setText("用手机网页新增一条");
+            hint.setText(getString(R.string.source_empty_hint_tv));
             hint.setTextSize(14);
             hint.setTextColor(Theme.TEXT3);
             hint.setPadding(Ui.dp(4), Ui.dp(6), 0, 0);
@@ -187,7 +191,7 @@ public class SourceActivity extends BaseActivity {
 
     /** 切到这条源：先整份下载，成功了才算切换（旧的目录继续可用）。 */
     private void switchTo(final Source.Entry e) {
-        status.setText("正在切换到 " + Source.displayName(e) + "…");
+        status.setText(getString(R.string.source_switching, Source.displayName(e)));
         new Thread(
                         new Runnable() {
                             @Override
@@ -206,8 +210,11 @@ public class SourceActivity extends BaseActivity {
                                                                 @Override
                                                                 public void run() {
                                                                     status.setText(
-                                                                            "下载中 " + done + "/"
-                                                                                    + total);
+                                                                            getString(
+                                                                                    R.string
+                                                                                            .source_downloading,
+                                                                                    done,
+                                                                                    total));
                                                                 }
                                                             });
                                                 }
@@ -217,7 +224,10 @@ public class SourceActivity extends BaseActivity {
                                                 @Override
                                                 public void run() {
                                                     refresh();
-                                                    status.setText("已切到 " + Source.label());
+                                                    status.setText(
+                                                            getString(
+                                                                    R.string.source_switched_tv,
+                                                                    Source.label()));
                                                 }
                                             });
                                 } catch (final Exception ex) {

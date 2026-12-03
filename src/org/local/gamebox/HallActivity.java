@@ -63,7 +63,7 @@ public class HallActivity extends BaseActivity {
         for (int i = 0; i < PLATFORMS.length; i++) {
             final int idx = i;
             makeTab(
-                    PLATFORMS[i].label + " " + PLATFORMS[i].id,
+                    getString(PLATFORMS[i].labelRes) + " " + PLATFORMS[i].id,
                     new Runnable() {
                         @Override
                         public void run() {

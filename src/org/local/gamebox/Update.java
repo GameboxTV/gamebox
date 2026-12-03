@@ -9,8 +9,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.local.gamebox.ui.ApkInstall;
 
-import java.io.IOException;
-
 /** 从 GitHub Releases 检查更新。 */
 public final class Update {
     private static final String API =
@@ -30,7 +28,7 @@ public final class Update {
     public static Info check() throws Exception {
         String json = Net.getText(API, 15000);
         if (json == null) {
-            throw new IOException("没有已发布的版本");
+            throw new Fail(Fail.Kind.NOT_FOUND, "no published release");
         }
         JSONObject o = new JSONObject(json);
         Info info = new Info();
@@ -52,9 +50,9 @@ public final class Update {
             }
         }
         if (info.url == null || info.url.length() == 0) {
-            throw new IOException("这个 release 里没有 APK");
+            throw new Fail(Fail.Kind.NOT_FOUND, "release has no apk asset");
         }
-        Log.i("gamebox", "更新检查：最新 " + info.tag + " (code " + info.code + ")");
+        Log.i("gamebox", "update check: latest " + info.tag + " (code " + info.code + ")");
         return info;
     }
 
@@ -84,7 +82,7 @@ public final class Update {
         try {
             return c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
         } catch (PackageManager.NameNotFoundException e) {
-            throw new IllegalStateException("自己没装？");
+            throw new IllegalStateException("package not found");
         }
     }
 
@@ -96,6 +94,6 @@ public final class Update {
                 info.size,
                 null,
                 "gamebox-" + info.tag + ".apk",
-                "新版本");
+                from.getString(R.string.update_new_version));
     }
 }

@@ -155,4 +155,62 @@
     <string name="detail_not_scraped">未刮削</string>
     <string name="detail_last_played">上次游玩</string>
     <string name="detail_never">从未</string>
+
+    <!-- 平台与主题 -->
+    <string name="platform_fc">红白机</string>
+    <string name="platform_sfc">超任</string>
+    <string name="platform_md">世嘉</string>
+    <string name="platform_arcade">街机</string>
+    <string name="platform_flash">小游戏</string>
+    <string name="theme_amber">琥珀橙</string>
+    <string name="theme_cyan">青</string>
+    <string name="theme_violet">紫罗兰</string>
+    <string name="theme_green">松绿</string>
+    <string name="theme_red">珊瑚红</string>
+
+    <!-- 内容源页（电视端）-->
+    <string name="source_tv_title">游戏盒 / 内容源</string>
+    <string name="source_tv_current">当前源</string>
+    <string name="source_tv_hint">确认键切换。新增、改名、删除在手机网页上做。</string>
+    <string name="source_tv_scan">手机扫码管理内容源</string>
+    <string name="source_no_network">没有网络</string>
+    <string name="source_need_wifi">连上 WiFi 后再进这一屏</string>
+    <string name="source_platforms">目录 %1$d 个平台</string>
+    <string name="source_empty_hint_tv">用手机网页新增一条</string>
+    <string name="source_switching">正在切换到 %1$s…</string>
+    <string name="source_switched_tv">已切到 %1$s</string>
+
+    <!-- 模拟器页 / Flash 组件 / 更新 -->
+    <string name="emu_pad_connected">%1$dP 手柄已连接</string>
+    <string name="emu_pad_disconnected">%1$dP 手柄已断开</string>
+    <string name="emu_menu_title">游戏菜单</string>
+    <string name="emu_menu_resume">继续游戏</string>
+    <string name="emu_menu_save">保存进度</string>
+    <string name="emu_menu_load">读取进度</string>
+    <string name="emu_menu_restart">重新开始</string>
+    <string name="emu_menu_exit">退出游戏</string>
+    <string name="emu_saved">进度已保存</string>
+    <string name="emu_loaded">进度已读取</string>
+    <string name="emu_restarted">游戏已重新开始</string>
+    <string name="emu_boot_failed">这个 ROM 跑不起来，换个源的游戏包试试</string>
+    <string name="flash_need_adobe">需要先安装 Adobe Flash Player 11.1（%1$s）</string>
+    <string name="flash_no_component">当前内容源没有提供 Flash 运行时组件</string>
+    <string name="flash_unsupported">这台机器装不了 Flash 组件（%1$s / minSdk %2$d）</string>
+    <string name="flash_component_upgrade">Flash 组件升级</string>
+    <string name="flash_component">Flash 组件</string>
+    <string name="flash_runtime_missing">需要先安装 Flash 运行时组件</string>
+    <string name="flash_installed">Flash 运行时已安装（versionCode %1$d）</string>
+    <string name="flash_not_installed">Flash 运行时未安装</string>
+    <string name="update_new_version">新版本</string>
+
+    <!-- 键位弹窗 -->
+    <string name="keymap_title">键位 · %1$s</string>
+    <string name="keymap_change">修改</string>
+    <string name="keymap_switch_player">切换 1P/2P</string>
+    <string name="keymap_restore">恢复默认</string>
+    <string name="keymap_save_back">保存返回</string>
+    <string name="keymap_reset_hint">重置 %1$s 键位</string>
+    <string name="keymap_done">完成并保存</string>
+    <string name="keymap_back_to_game">返回游戏</string>
+    <string name="keymap_press">请按手柄键… (5s)</string>
 </resources>

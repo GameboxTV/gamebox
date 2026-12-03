@@ -187,7 +187,9 @@ public class SettingsActivity extends BaseActivity {
                         public void onClick(View v) {
                             Theme.save(SettingsActivity.this, idx);
                             Notify.info(
-                                    getString(R.string.settings_theme_changed, Theme.LABELS[idx]));
+                                    getString(
+                                            R.string.settings_theme_changed,
+                                            getString(Theme.LABEL_RES[idx])));
                             recreate();
                         }
                     });
@@ -204,7 +206,8 @@ public class SettingsActivity extends BaseActivity {
                             items[i] =
                                     new ActionMenu.Item(
                                             Icons.PALETTE,
-                                            Theme.LABELS[i] + (i == theme.index ? "  ✓" : ""));
+                                            getString(Theme.LABEL_RES[i])
+                                                    + (i == theme.index ? "  ✓" : ""));
                         ActionMenu.show(
                                 SettingsActivity.this,
                                 getString(R.string.settings_theme_pick),
@@ -217,7 +220,7 @@ public class SettingsActivity extends BaseActivity {
                                         Notify.info(
                                                 getString(
                                                         R.string.settings_theme_changed,
-                                                        Theme.LABELS[i]));
+                                                        getString(Theme.LABEL_RES[i])));
                                     }
                                 });
                     }
@@ -299,7 +302,7 @@ public class SettingsActivity extends BaseActivity {
                                                         total += n;
                                                         if (detail.length() > 0)
                                                             detail.append(" · ");
-                                                        detail.append(p.label)
+                                                        detail.append(getString(p.labelRes))
                                                                 .append(' ')
                                                                 .append(n);
                                                     }
@@ -392,7 +395,7 @@ public class SettingsActivity extends BaseActivity {
                                 final StringBuilder counts = new StringBuilder();
                                 for (Platform p : Platform.all()) {
                                     if (counts.length() > 0) counts.append(" · ");
-                                    counts.append(p.label)
+                                    counts.append(getString(p.labelRes))
                                             .append(' ')
                                             .append(Library.scan(p).size());
                                 }

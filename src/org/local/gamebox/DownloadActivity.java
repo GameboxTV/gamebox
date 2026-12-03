@@ -55,7 +55,7 @@ public class DownloadActivity extends BaseActivity {
                         theme,
                         Icons.ARROW_BACK
                                 + "  "
-                                + getString(R.string.download_title, platform.label)),
+                                + getString(R.string.download_title, getString(platform.labelRes))),
                 new LinearLayout.LayoutParams(-1, -2));
 
         input =

@@ -6,7 +6,16 @@ import android.content.SharedPreferences;
 /** 全 App 的颜色词表：主题预设（可选）+ 固定中性色 + 语义色 + 手柄键色。 界面上不要写色号，从这里取名字。 */
 public class Theme {
     public static final String[] NAMES = {"amber", "cyan", "violet", "green", "red"};
-    public static final String[] LABELS = {"琥珀橙", "青", "紫罗兰", "松绿", "珊瑚红"};
+
+    /** 主题名（资源 id），跟随设备语言。 */
+    public static final int[] LABEL_RES = {
+        R.string.theme_amber,
+        R.string.theme_cyan,
+        R.string.theme_violet,
+        R.string.theme_green,
+        R.string.theme_red
+    };
+
     private static final int[][] PRESETS = {
         // primary,      onPrimary
         {0xFFF5A623, 0xFF14161A},

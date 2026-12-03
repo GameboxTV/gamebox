@@ -11,18 +11,21 @@ package org.local.gamebox;
  * <p>刻意不放在这里的东西：怎么从 archive.org 下、封面在 libretro 里叫什么。 那是「哪个内容源」的知识，属于 provider，换成别的源时平台表不该动。
  */
 public final class Platform {
-    public static final Platform FC = new Platform("FC", "红白机", false, "nesmain");
-    public static final Platform SFC = new Platform("SFC", "超任", false, "snesmain");
-    public static final Platform MD = new Platform("MD", "世嘉", false, "mdmain");
+    public static final Platform FC = new Platform("FC", R.string.platform_fc, false, "nesmain");
+    public static final Platform SFC =
+            new Platform("SFC", R.string.platform_sfc, false, "snesmain");
+    public static final Platform MD = new Platform("MD", R.string.platform_md, false, "mdmain");
 
     /** 街机的内核不走 coreLib()：bridge 自己 dlopen libfba.so。 */
-    public static final Platform ARCADE = new Platform("ARCADE", "街机", true, null);
+    public static final Platform ARCADE =
+            new Platform("ARCADE", R.string.platform_arcade, true, null);
 
     /**
      * Flash 小游戏：App 自己不跑，交给外部运行时（{@code com.gamebox.runtime.flash}）。 没有内核 .so、不参与 BIOS/封面刮削；键位等默认值在
      * feed 的 controls 里（ADR-0011）。
      */
-    public static final Platform FLASH = new Platform("FLASH", "小游戏", false, null, true);
+    public static final Platform FLASH =
+            new Platform("FLASH", R.string.platform_flash, false, null, true);
 
     /** 界面上的顺序（大厅 tab 就按这个来）。 */
     private static final Platform[] ALL = {FC, SFC, MD, ARCADE, FLASH};
@@ -43,8 +46,8 @@ public final class Platform {
     /** "FC"。同时是 ROM 目录名、Intent extra 的值、GameDb 的文件名。 */
     public final String id;
 
-    /** 界面上的中文名。 */
-    public final String label;
+    /** 界面上的名字（资源 id，跟随设备语言）。 */
+    public final int labelRes;
 
     public final boolean arcade;
 
@@ -53,13 +56,13 @@ public final class Platform {
 
     private final String coreLib;
 
-    private Platform(String id, String label, boolean arcade, String coreLib) {
-        this(id, label, arcade, coreLib, false);
+    private Platform(String id, int labelRes, boolean arcade, String coreLib) {
+        this(id, labelRes, arcade, coreLib, false);
     }
 
-    private Platform(String id, String label, boolean arcade, String coreLib, boolean external) {
+    private Platform(String id, int labelRes, boolean arcade, String coreLib, boolean external) {
         this.id = id;
-        this.label = label;
+        this.labelRes = labelRes;
         this.arcade = arcade;
         this.coreLib = coreLib;
         this.external = external;

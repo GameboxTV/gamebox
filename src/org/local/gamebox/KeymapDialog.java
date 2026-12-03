@@ -171,7 +171,7 @@ public class KeymapDialog extends Dialog {
         header.addView(icon);
 
         TextView title = new TextView(c);
-        title.setText("键位 · " + game.displayName());
+        title.setText(c.getString(R.string.keymap_title, game.displayName()));
         title.setTextSize(17);
         title.setTextColor(Theme.TEXT);
         title.getPaint().setFakeBoldText(true);
@@ -239,12 +239,12 @@ public class KeymapDialog extends Dialog {
         bar.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(10));
         bar.setBackgroundDrawable(roundBottom(Theme.BG0, 14));
 
-        addHint(bar, c, "A", "修改", Theme.KEY_A);
+        addHint(bar, c, "A", c.getString(R.string.keymap_change), Theme.KEY_A);
         if (playerKeys.size() > 1) {
-            addHint(bar, c, "←/→", "切换 1P/2P", Theme.KEY_NEUTRAL);
+            addHint(bar, c, "←/→", c.getString(R.string.keymap_switch_player), Theme.KEY_NEUTRAL);
         }
-        addHint(bar, c, "X", "恢复默认", Theme.KEY_X);
-        addHint(bar, c, "B", "保存返回", Theme.KEY_B);
+        addHint(bar, c, "X", c.getString(R.string.keymap_restore), Theme.KEY_X);
+        addHint(bar, c, "B", c.getString(R.string.keymap_save_back), Theme.KEY_B);
         return bar;
     }
 
@@ -368,7 +368,12 @@ public class KeymapDialog extends Dialog {
         scrollContent.addView(actionsBox, actLp);
 
         LinearLayout reset =
-                actionRowView(c, Icons.RESTORE, "恢复默认", "重置 " + currentPlayer() + " 键位", false);
+                actionRowView(
+                        c,
+                        Icons.RESTORE,
+                        c.getString(R.string.keymap_restore),
+                        c.getString(R.string.keymap_reset_hint, currentPlayer()),
+                        false);
         reset.setOnClickListener(
                 new View.OnClickListener() {
                     @Override
@@ -382,7 +387,13 @@ public class KeymapDialog extends Dialog {
 
         actionsBox.addView(hairline(0x0DFFFFFF, 10));
 
-        LinearLayout done = actionRowView(c, Icons.CHECK_CIRCLE, "完成并保存", "返回游戏", true);
+        LinearLayout done =
+                actionRowView(
+                        c,
+                        Icons.CHECK_CIRCLE,
+                        c.getString(R.string.keymap_done),
+                        c.getString(R.string.keymap_back_to_game),
+                        true);
         done.setOnClickListener(
                 new View.OnClickListener() {
                     @Override
@@ -479,7 +490,7 @@ public class KeymapDialog extends Dialog {
             int idx = e.getKey();
             TextView v = e.getValue();
             if (idx >= 0 && idx == recording) {
-                v.setText("请按手柄键… (5s)");
+                v.setText(v.getContext().getString(R.string.keymap_press));
                 v.setTextColor(Theme.DANGER);
                 v.setBackgroundDrawable(Ui.card(0x28FF5A5F, 6, Theme.DANGER));
             } else if (idx >= 0 && idx < pairs.length && pairs[idx][1] > 0) {

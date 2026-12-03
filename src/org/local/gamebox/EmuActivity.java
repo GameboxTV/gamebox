@@ -98,7 +98,8 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                 new GamepadPorts.Listener() {
                     @Override
                     public void onConnected(int player, int deviceId, String name) {
-                        org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已连接");
+                        org.local.gamebox.ui.Notify.info(
+                                getString(R.string.emu_pad_connected, player + 1));
                     }
 
                     @Override
@@ -110,7 +111,8 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                                     session.key(player, STICK_CODES[i], false);
                             }
                         }
-                        org.local.gamebox.ui.Notify.info((player + 1) + "P 手柄已断开");
+                        org.local.gamebox.ui.Notify.info(
+                                getString(R.string.emu_pad_disconnected, player + 1));
                     }
                 });
 
@@ -256,20 +258,31 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
 
         java.util.ArrayList<org.local.gamebox.ui.ActionMenu.Item> items =
                 new java.util.ArrayList<>();
-        items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.PLAY_ARROW, "继续游戏"));
-        items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.SAVE, "保存进度"));
-        items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.RESTORE, "读取进度"));
-        items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.REFRESH, "重新开始"));
+        items.add(
+                new org.local.gamebox.ui.ActionMenu.Item(
+                        Icons.PLAY_ARROW, getString(R.string.emu_menu_resume)));
+        items.add(
+                new org.local.gamebox.ui.ActionMenu.Item(
+                        Icons.SAVE, getString(R.string.emu_menu_save)));
+        items.add(
+                new org.local.gamebox.ui.ActionMenu.Item(
+                        Icons.RESTORE, getString(R.string.emu_menu_load)));
+        items.add(
+                new org.local.gamebox.ui.ActionMenu.Item(
+                        Icons.REFRESH, getString(R.string.emu_menu_restart)));
         final String dirLabel = session.directionModeLabel();
         if (dirLabel != null) {
             items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.TUNE, dirLabel));
         }
         final int exitIndex = items.size();
-        items.add(new org.local.gamebox.ui.ActionMenu.Item(Icons.LOGOUT, "退出游戏").danger());
+        items.add(
+                new org.local.gamebox.ui.ActionMenu.Item(
+                                Icons.LOGOUT, getString(R.string.emu_menu_exit))
+                        .danger());
 
         org.local.gamebox.ui.ActionMenu.show(
                 this,
-                "游戏菜单",
+                getString(R.string.emu_menu_title),
                 items.toArray(new org.local.gamebox.ui.ActionMenu.Item[0]),
                 new org.local.gamebox.ui.ActionMenu.OnPick() {
                     @Override
@@ -287,15 +300,18 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                             switch (i) {
                                 case 1:
                                     session.saveState();
-                                    org.local.gamebox.ui.Notify.success("进度已保存");
+                                    org.local.gamebox.ui.Notify.success(
+                                            getString(R.string.emu_saved));
                                     break;
                                 case 2:
                                     session.loadState();
-                                    org.local.gamebox.ui.Notify.success("进度已读取");
+                                    org.local.gamebox.ui.Notify.success(
+                                            getString(R.string.emu_loaded));
                                     break;
                                 case 3:
                                     session.restart();
-                                    org.local.gamebox.ui.Notify.info("游戏已重新开始");
+                                    org.local.gamebox.ui.Notify.info(
+                                            getString(R.string.emu_restarted));
                                     break;
                             }
                         }
@@ -447,7 +463,7 @@ public class EmuActivity extends org.local.gamebox.ui.BaseActivity {
                 started = true;
                 coreReady = session.start();
                 if (!coreReady) {
-                    org.local.gamebox.ui.Notify.error("这个 ROM 跑不起来，换个源的游戏包试试");
+                    org.local.gamebox.ui.Notify.error(getString(R.string.emu_boot_failed));
                 }
                 vertexInit = false; // 内核起来了，重新读一次帧缓冲尺寸
             }

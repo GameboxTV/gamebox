@@ -188,7 +188,7 @@ public class SearchActivity extends BaseActivity {
         StringBuilder names = new StringBuilder();
         for (Platform p : Platform.all()) {
             if (names.length() > 0) names.append(" / ");
-            names.append(p.label);
+            names.append(getString(p.labelRes));
         }
         return getString(R.string.search_scope, all.size(), names.toString());
     }
@@ -200,7 +200,9 @@ public class SearchActivity extends BaseActivity {
         h.name.setText(name);
         // 和下载页同一规则：标题是显示名，规范名放副标题，相同时不重复
         h.sub.setText(
-                name.equals(g.romBase) ? g.platform.label : (g.platform.label + " · " + g.romBase));
+                name.equals(g.romBase)
+                        ? getString(g.platform.labelRes)
+                        : (getString(g.platform.labelRes) + " · " + g.romBase));
         h.state.setText(Icons.PLAY_ARROW);
         h.state.setTextColor(theme.primary);
         list.cover().load(h, g.platform, g.romBase);

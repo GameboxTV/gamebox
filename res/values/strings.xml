@@ -163,4 +163,62 @@
     <string name="detail_not_scraped">Not scraped</string>
     <string name="detail_last_played">Last played</string>
     <string name="detail_never">Never</string>
+
+    <!-- 平台与主题 -->
+    <string name="platform_fc">NES</string>
+    <string name="platform_sfc">SNES</string>
+    <string name="platform_md">Genesis</string>
+    <string name="platform_arcade">Arcade</string>
+    <string name="platform_flash">Flash</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_cyan">Cyan</string>
+    <string name="theme_violet">Violet</string>
+    <string name="theme_green">Green</string>
+    <string name="theme_red">Coral</string>
+
+    <!-- 内容源页（电视端）-->
+    <string name="source_tv_title">GameBox / Sources</string>
+    <string name="source_tv_current">Current source</string>
+    <string name="source_tv_hint">Press OK to switch. Add, rename and delete from the phone page.</string>
+    <string name="source_tv_scan">Scan to manage sources</string>
+    <string name="source_no_network">No network</string>
+    <string name="source_need_wifi">Connect to Wi-Fi first</string>
+    <string name="source_platforms">%1$d platforms</string>
+    <string name="source_empty_hint_tv">Add one from the phone page</string>
+    <string name="source_switching">Switching to %1$s…</string>
+    <string name="source_switched_tv">Switched to %1$s</string>
+
+    <!-- 模拟器页 / Flash 组件 / 更新 -->
+    <string name="emu_pad_connected">%1$dP pad connected</string>
+    <string name="emu_pad_disconnected">%1$dP pad disconnected</string>
+    <string name="emu_menu_title">Game menu</string>
+    <string name="emu_menu_resume">Resume</string>
+    <string name="emu_menu_save">Save state</string>
+    <string name="emu_menu_load">Load state</string>
+    <string name="emu_menu_restart">Restart</string>
+    <string name="emu_menu_exit">Quit game</string>
+    <string name="emu_saved">State saved</string>
+    <string name="emu_loaded">State loaded</string>
+    <string name="emu_restarted">Game restarted</string>
+    <string name="emu_boot_failed">This ROM cannot start; try a package from another source</string>
+    <string name="flash_need_adobe">Adobe Flash Player 11.1 is required (%1$s)</string>
+    <string name="flash_no_component">This source provides no Flash runtime</string>
+    <string name="flash_unsupported">This device cannot run the Flash runtime (%1$s / minSdk %2$d)</string>
+    <string name="flash_component_upgrade">Flash runtime update</string>
+    <string name="flash_component">Flash runtime</string>
+    <string name="flash_runtime_missing">The Flash runtime is not installed</string>
+    <string name="flash_installed">Flash runtime installed (versionCode %1$d)</string>
+    <string name="flash_not_installed">Flash runtime not installed</string>
+    <string name="update_new_version">new version</string>
+
+    <!-- 键位弹窗 -->
+    <string name="keymap_title">Keys · %1$s</string>
+    <string name="keymap_change">Change</string>
+    <string name="keymap_switch_player">Switch 1P/2P</string>
+    <string name="keymap_restore">Restore defaults</string>
+    <string name="keymap_save_back">Save and back</string>
+    <string name="keymap_reset_hint">Reset %1$s keys</string>
+    <string name="keymap_done">Done</string>
+    <string name="keymap_back_to_game">Back to game</string>
+    <string name="keymap_press">Press a pad button… (5s)</string>
 </resources>
